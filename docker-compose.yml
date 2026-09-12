@@ -98,6 +98,13 @@ services:
       WHATSAPP_PHONE_NUMBER_ID: "${WHATSAPP_PHONE_NUMBER_ID:-}"
       WHATSAPP_TEMPLATE_NAME: "${WHATSAPP_TEMPLATE_NAME:-rappel_rendez_vous}"
       WHATSAPP_TEMPLATE_LANG: "${WHATSAPP_TEMPLATE_LANG:-fr}"
+      # Kill switch for the daily poller (see reminders/apps.py). "true" keeps
+      # the service running and queryable but sends nothing: used to hold
+      # reminders while a replacement template is still PENDING Meta review,
+      # so patients don't keep receiving the previous wording meanwhile.
+      # `docker exec ... manage.py send_reminders` still works, so this does
+      # not block a deliberate manual test.
+      WHATSAPP_REMINDER_DISABLE_SCHEDULER: "${WHATSAPP_REMINDER_DISABLE_SCHEDULER:-}"
     # No published port: internal only (manual testing via `docker exec`, see README).
 
   # Local LLM for the patient summary. The compose file upstream assumes Ollama
