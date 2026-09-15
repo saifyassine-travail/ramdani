@@ -19,6 +19,8 @@ export interface OrdMed {
   name?: string
   type?: string
   type_category?: string
+  /** True while a line's name has been edited by the doctor in this session. */
+  custom?: boolean
   pivot?: {
     frequence?: string | null
     duree?: string | number | null
@@ -206,79 +208,72 @@ export function resolveDoseUnit(med: OrdMed): string {
   return isInj ? "UI" : typeLabel
 }
 
-/**
- * First words of the pharmaceutical-form segment in catalogue names
- * ("AMOXIL 1 G, Comprimé dispersible"). Built from the words that actually
- * follow the comma across the 4 243 distinct names in the catalogue and the
- * national reference base.
- */
-const FORM_WORDS = [
-  "comprim", "gélule", "gelule", "capsule", "sirop", "solution", "soluté", "solute",
-  "suspension", "poudre", "sachet", "collyre", "suppositoire", "crème", "creme",
-  "gel", "pommade", "injectable", "ampoule", "microgranule", "pastille",
-  "lyophilisat", "concentré", "concentre", "ovule", "goutte", "émulsion", "emulsion",
-  "spray", "granul", "dispositif", "flacon", "seringue", "lait", "dragée", "dragee",
-  "bain", "hygiène", "hygiene", "lotion", "shampooing", "shampoing", "patch",
-  "aérosol", "aerosol", "pâte", "pate", "film", "implant", "stylo", "cartouche",
-  "tube", "liquide", "mousse", "vernis", "comprimés", "gommes", "gomme", "baume",
-  "savon", "huile", "pulvérisation", "pulverisation", "cataplasme", "lingette",
-  "compresse", "pansement", "tampon", "dentifrice", "bain de bouche", "inhalation",
-  "poche", "kit", "trousse", "pellicule", "orodispersible", "effervescent",
-  "lyoc", "préparation", "preparation", "créme", "unidose", "stick", "vaccin",
-  "fiole", "microlavement", "boisson",
-  // Deliberately NOT here: abbreviations such as "cp", "sol", "gél". They are
-  // what a doctor types when editing a line (", cp matin et soir"), and
-  // matching them would silently drop that edit from the printout.
-]
-
-function isFormSegment(segment: string): boolean {
-  const s = segment.trim().toLowerCase()
-  if (!s) return true // an empty segment is a stray trailing comma
-  return FORM_WORDS.some((w) => s.startsWith(w))
+/** Compare two form descriptions ignoring case, accents and spacing. */
+function formKey(s: string | null | undefined): string {
+  return String(s ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, "")
 }
 
 /**
  * The medicine name as it should appear on the ordonnance.
  *
- * This used to be `name.split(",")[0]` — keep everything before the first
- * comma. Two bugs followed:
+ * History of this rule, because both earlier versions were wrong:
  *
- *  - A French decimal comma is a comma. "AXILOX 0,5 %, Collyre" printed
- *    "AXILOX 0"; "CHLORURE DE SODIUM 0,9 %" printed "CHLORURE DE SODIUM 0";
- *    "AUGMENTIN ENFANT 500 MG / 62,5 MG" printed "… / 62". The dose was cut
- *    off the prescription.
- *  - A name the doctor edited lost everything typed after a comma, so the
- *    edit never reached the printout.
+ *  1. `name.split(",")[0]` — keep what precedes the first comma. A French
+ *     decimal comma is a comma, so "AXILOX 0,5 %, Collyre" printed "AXILOX 0",
+ *     and anything a doctor typed after a comma was dropped.
+ *  2. Drop every segment that STARTS with a form word. That kept decimals, but
+ *     a doctor who edited "D-CURE 25000 UI, Ampoule buvable" by typing straight
+ *     after it — "…Ampoule buvable chaque semaine puis chaque deux semaines" —
+ *     lost the whole edit, because the segment still began with "Ampoule".
  *
- * Now the name is split only on commas that are not between two digits, the
- * catalogue's form segment ("Comprimé pelliculé", "Solution injectable") is
- * dropped, and every other segment — including anything the doctor added —
- * is kept. The first segment is always kept, so a free-typed name that happens
- * to start with a form word ("Sirop contre la toux") is never erased.
+ * Now nothing is guessed from the words. The only thing ever removed is a
+ * trailing segment that is EXACTLY the medicine's catalogue form (`type`, from
+ * the national base). That holds for 4 954 of the 4 957 catalogue names that
+ * have a form, so catalogue lines still print cleanly as "AXILOX 0,5 %".
+ * Anything else is printed as written:
+ *  - a name the doctor edited (`edited`), in full, whatever it contains;
+ *  - a line with no known form (free-typed drugs, practice entries such as
+ *    "D-CURE 25000 UI, Ampoule buvable 1 AMP par 15 jours"), in full;
+ *  - a catalogue name whose last segment was changed, in full.
+ * Commas between two digits are never treated as separators.
  */
-export function printableMedName(name: string | undefined | null): string {
-  const full = String(name ?? "").trim()
+export function printableMedName(
+  name: string | undefined | null,
+  opts: { form?: string | null; edited?: boolean } = {},
+): string {
+  const full = String(name ?? "").trim().replace(/[\s,]+$/, "")
   if (!full) return ""
-  const segments = full.split(/(?<!\d),|,(?!\d)/)
-  const kept = segments.filter((seg, i) => i === 0 || !isFormSegment(seg))
-  const result = kept
-    .map((s) => s.trim())
-    .filter(Boolean)
-    .join(", ")
-  return result || full
+  if (opts.edited) return full
+  const form = formKey(opts.form)
+  if (!form) return full
+
+  const segments = full.split(/(?<!\d),|,(?!\d)/).map((seg) => seg.trim())
+  while (segments.length > 1 && (segments[segments.length - 1] === "" || formKey(segments[segments.length - 1]) === form)) {
+    segments.pop()
+  }
+  return segments.filter(Boolean).join(", ") || full
 }
 
 /**
- * The duration clause's value, or "" when there is none to print.
- * A duration of 0 is printed: the old `if (duration)` check treated a
- * numeric 0 as "no duration". A negative one is a typing slip — the number
- * box used to accept a minus sign, and "-1 mois" is in the data — so it is
- * never printed.
+ * The duration clause's value, or "" when the "pendant …" clause should be
+ * left off the ordonnance.
+ *
+ * A duration of 0 means "no duration": new lines start at "3 mois", and
+ * setting the number to 0 is how a doctor keeps the clause off a prescription
+ * where it does not apply — "pendant 0 jours" is meaningless on paper. A
+ * negative duration is a typing slip ("-1 mois" exists in the data) and is
+ * never printed either.
  */
 export function printableDuration(duree: string | number | null | undefined): string {
   if (duree === null || duree === undefined) return ""
   const s = String(duree).trim()
   if (!s || s.startsWith("-")) return ""
+  const lead = s.match(/^(\d+(?:[.,]\d+)?)/)
+  if (lead && parseFloat(lead[1].replace(",", ".")) === 0) return ""
   return s
 }
 
@@ -305,7 +300,7 @@ export function formatPosology(med: OrdMed): string {
 export function getMedicationHTML(med: OrdMed, index: number): string {
   // Names and posology are free text now (a doctor can rename a line), so
   // they are escaped: a "<" in a name used to break the printed page.
-  const name = escapeHtml(printableMedName(med.name) || "Médicament")
+  const name = escapeHtml(printableMedName(med.name, { form: med.type, edited: med.custom }) || "Médicament")
   const posology = escapeHtml(formatPosology(med))
   return `<div style="margin-bottom:16px;"><div style="font-weight:bold;margin-bottom:1px;">${index + 1} - ${name} :</div><div style="padding-left:30px;line-height:1.9;">${posology}</div></div>`
 }

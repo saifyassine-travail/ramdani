@@ -62,6 +62,7 @@ import {
   getMedTypeLabel,
   normalizeDoseInput,
   resolveDoseUnit,
+  printableDuration,
   getMedicationHTML as formatMedicationHTML,
   printableDuration,
 } from "../../../lib/ordonnance-format"
@@ -92,6 +93,8 @@ interface LastAppointmentData {
   medicaments: Array<{
     id: number
     name: string
+    type?: string
+    type_category?: string
     dosage?: string
     frequence?: string
     duree?: string
@@ -998,6 +1001,11 @@ export default function AppointmentDetailsPage() {
             ;(groups[no] ||= []).push({
               ID_Medicament: med?.ID_Medicament || "",
               name: med?.name || "",
+              // The form is what lets the printout drop exactly ", Comprimé" from a
+              // catalogue name and nothing else; it also drives the Auto dose unit.
+              // It was never loaded, so after a reload both had to be guessed.
+              type: med?.type || undefined,
+              type_category: med?.type_category || undefined,
               pivot: {
                 dosage: med?.pivot?.dosage || "",
                 frequence: med?.pivot?.frequence || "",
@@ -1048,6 +1056,12 @@ export default function AppointmentDetailsPage() {
               medicaments = actualData.medicaments.map((med: any) => ({
                 id: med.id || med.ID_Medicament,
                 name: med.name,
+                // The pharmaceutical form. Without it the unit shown next to a
+                // previous visit's dose was guessed from the name instead of
+                // derived from the real form, so it could differ from what the
+                // ordonnance printed.
+                type: med.type || undefined,
+                type_category: med.type_category || undefined,
                 dosage: med.pivot?.dosage || med.dosage || "",
                 frequence: med.pivot?.frequence || med.frequence || "",
                 // ?? not ||: a stored "0" is falsy, and `|| ""` silently turned
@@ -1166,6 +1180,8 @@ export default function AppointmentDetailsPage() {
     const newMedication: MedicationForm = {
       ID_Medicament: medicament.id,
       name: medicament.name,
+      type: medicament.type,
+      type_category: medicament.type_category,
       pivot: {
         dosage: medicament.dosage || "",
         frequence: medicament.frequence || "",
@@ -2601,7 +2617,7 @@ export default function AppointmentDetailsPage() {
                                       setDuree(digits, dureeUnit)
                                     }}
                                     placeholder="D"
-                                    title="Durée (0 accepté)"
+                                    title="Durée — 0 ou vide : pas de durée sur l'ordonnance"
                                     className="h-7 text-[10px] w-12 px-1 border-blue-200"
                                   />
                                   <select
@@ -2862,6 +2878,7 @@ export default function AppointmentDetailsPage() {
                                     {(() => {
                                       const times = med.frequence ? med.frequence.split(',').filter(t => t.trim()) : []
                                       const meal = med.dosage || ""
+                                      // Same rule as the printout: 0 or blank means no duration.
                                       const dur = printableDuration(med.duree)
 
                                       let text = "1 comprimé"

@@ -40,6 +40,7 @@ import {
   getMedTypeLabel,
   normalizeDoseInput,
   resolveDoseUnit,
+  printableDuration,
   getMedicationHTML as formatMedicationHTML,
   type MedDose,
 } from "../../../../lib/ordonnance-format"
@@ -418,6 +419,11 @@ export default function AppointmentDetailsPage() {
             appt.medicaments.map((med) => ({
               ID_Medicament: med?.ID_Medicament || "",
               name: med?.name || "",
+              // The form is what lets the printout drop exactly ", Comprimé" from a
+              // catalogue name and nothing else; it also drives the Auto dose unit.
+              // It was never loaded, so after a reload both had to be guessed.
+              type: med?.type || undefined,
+              type_category: med?.type_category || undefined,
               pivot: {
                 dosage: med?.pivot?.dosage || "",
                 frequence: med?.pivot?.frequence || "",
@@ -744,7 +750,13 @@ export default function AppointmentDetailsPage() {
                       {lastAppointment.medicaments.map((med) => (
                         <div key={med.id} className="flex items-center justify-between bg-gray-50 p-3 rounded border">
                           <span>
-                            {med.name} - {med.dosage} - {med.frequence} - {med.duree}
+                            {/* Join only what is filled in: the duration is
+                                optional, and an absent one used to leave a
+                                dangling " - " at the end of the line. */}
+                            {[med.name, med.dosage, med.frequence, printableDuration(med.duree)]
+                              .map((p) => (p || "").trim())
+                              .filter(Boolean)
+                              .join(" - ")}
                           </span>
                           <Button
                             type="button"
@@ -1097,8 +1109,8 @@ export default function AppointmentDetailsPage() {
                           <Input
                             value={med.pivot.duree}
                             onChange={(e) => updateMedication(index, "duree", e.target.value)}
-                            placeholder="ex: 5 jours, 2 semaines, 0 jours..."
-                            title="Durée (0 accepté ; une durée négative n'est pas imprimée)"
+                            placeholder="ex: 5 jours, 2 semaines (0 = aucune)"
+                            title="Durée — 0 ou vide : pas de durée sur l'ordonnance"
                             className="h-10 flex-1"
                           />
                           <select
