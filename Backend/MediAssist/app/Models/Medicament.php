@@ -22,7 +22,7 @@ class Medicament extends Model
     public function appointments()
     {
         return $this->belongsToMany(Appointment::class, 'appointment_medicament', 'ID_Medicament', 'ID_RV')
-            ->withPivot('dosage', 'frequence', 'duree')
+            ->withPivot('dosage', 'frequence', 'duree', 'unite')
             ->withTimestamps();
     }
 

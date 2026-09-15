@@ -836,7 +836,9 @@ export default function PatientDetailsPage() {
         name: m.name || "Médicament",
         type: m.type,
         type_category: m.type_category,
-        pivot: { frequence: m.frequence || "", duree: m.duree || "", dosage: m.dosage || "" },
+        // unite carries the doctor's chosen dose unit, so a reprint from the
+        // patient file matches the ordonnance printed during the visit.
+        pivot: { frequence: m.frequence || "", duree: m.duree ?? "", dosage: m.dosage || "", unite: m.unite || "" },
       }))
       const medicationsHTML = meds.map((m, i) => getMedicationHTML(m, i)).join("")
 

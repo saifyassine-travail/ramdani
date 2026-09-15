@@ -301,6 +301,9 @@ export interface Medicament {
     dosage?: string
     frequence?: string
     duree?: string
+    /** Dose unit chosen for this prescription line (cp, UI, ml…); "" = derived. */
+    unite?: string
+    ordonnance_no?: number
   }
 }
 
@@ -619,6 +622,9 @@ class ApiClient {
         dosage?: string
         frequence?: string
         duree?: string
+        /** Dose unit chosen by the doctor (cp, UI, ml…); "" = derived from the form. */
+        unite?: string
+        ordonnance_no?: number
       }>
       analyses?: Array<{
         ID_Analyse: number

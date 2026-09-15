@@ -28,6 +28,21 @@ import {
 } from "lucide-react"
 import { cn } from "../../../../lib/utils"
 import { apiClient, resolveDocumentBackgroundUrl, type Appointment, type Medicament, type Analysis } from "../../../../lib/api"
+import {
+  TIME_ORDER,
+  MEAL_TIMINGS,
+  DOSE_UNITS,
+  isInjType,
+  parseMedFrequence,
+  buildMedFrequence,
+  parseMealTiming,
+  buildMealTiming,
+  getMedTypeLabel,
+  normalizeDoseInput,
+  resolveDoseUnit,
+  getMedicationHTML as formatMedicationHTML,
+  type MedDose,
+} from "../../../../lib/ordonnance-format"
 import OrdonnancePrintPreview from "../../../../components/ordonnance-print-preview"
 import { printableDuration } from "../../../../lib/ordonnance-format"
 
@@ -40,6 +55,8 @@ interface MedicationForm {
     dosage: string
     frequence: string
     duree: string
+    /** Dose unit the doctor picked (cp, UI, ml…); "" = derived from the form. */
+    unite?: string
   }
 }
 
@@ -65,163 +82,18 @@ interface LastAppointmentData {
 }
 
 // ── Posology helpers ────────────────────────────────────────────────────────
-const TIME_ORDER = ['Matin', 'Midi', 'Soir'] as const
-const MEAL_TIMINGS = ['avant repas', 'pendant repas', 'après repas'] as const
+/**
+ * Duration a new ordonnance line starts with. Must keep the
+ * "<n> jours|mois" shape the number/unit widget parses back out.
+ * A default, not a requirement — the field can be emptied.
+ */
+const DEFAULT_DUREE = "3 mois"
 
-interface MedDose {
-  time: string
-  units: string
-}
-
-// Resolve the short pharmaceutical form label (cp, sirop, inj, ...)
-function getMedTypeLabel(med: { type?: string; type_category?: string; name?: string }): string {
-  const cat = (med.type_category || '').toLowerCase()
-  const raw = (med.type || '').toLowerCase()
-  const src = cat || raw
-  if (!src) {
-    const afterComma = (med.name || '').split(',').pop()?.trim().toLowerCase() || ''
-    if (afterComma.includes('comprim')) return 'cp'
-    if (afterComma.includes('sirop')) return 'sirop'
-    if (afterComma.includes('gélule') || afterComma.includes('gelule') || afterComma.includes('capsule')) return 'gél'
-    if (afterComma.includes('gel')) return 'fois'
-    if (afterComma.includes('inject')) return 'inj'
-    return afterComma.split(' ')[0] || 'cp'
-  }
-  if (src.includes('comprim')) return 'cp'
-  if (src.includes('sirop')) return 'sirop'
-  if (src.includes('gelule') || src.includes('gélule') || src.includes('capsule')) return 'gél'
-  if (src.includes('gel')) return 'fois'
-  if (src.includes('suspension injectable')) return 'susp inj'
-  if (src.includes('injectable') || src.includes('injection')) return 'inj'
-  if (src.includes('perfusion')) return 'perf'
-  if (src.includes('solution')) return 'sol'
-  if (src.includes('suspension')) return 'susp'
-  if (src.includes('sachet')) return 'sachet'
-  if (src.includes('creme') || src.includes('crème') || src.includes('pommade')) return 'crème'
-  if (src.includes('spray') || src.includes('aerosol') || src.includes('aérosol')) return 'spray'
-  if (src.includes('suppositoire')) return 'supp'
-  if (src.includes('goutte') || src.includes('collyre')) return 'gouttes'
-  if (src.includes('patch')) return 'patch'
-  if (src.includes('poudre')) return 'pdr'
-  return cat.split(' ')[0] || raw.split(' ')[0] || 'cp'
-}
-
-function isInjType(med: { type?: string; type_category?: string; name?: string }): boolean {
-  const src = `${med.type_category || ''} ${med.type || ''} ${med.name || ''}`.toLowerCase()
-  // Insulins (tagged "[Ins]" in the catalog) and any injectable/parenteral form
-  // are dosed in international units (UI), not counted like tablets.
-  return src.includes('injectable') || src.includes('injection') ||
-    src.includes('parenteral') || src.includes('parentéral') ||
-    src.includes('insulin') || src.includes('[ins]')
-}
-
-// Parse the `frequence` field into per-time units + a single meal timing.
-// New format: "Matin:2,Midi:1,Soir:2;après repas"
-// Stays tolerant of the legacy "Matin:après repas" / "Matin:2:après repas" formats.
-function parseMedFrequence(frequence: string): { doses: MedDose[]; mealTiming: string } {
-  if (!frequence) return { doses: [], mealTiming: '' }
-  let mealTiming = ''
-  let dosePart = frequence
-  const semiIdx = frequence.indexOf(';')
-  if (semiIdx >= 0) {
-    dosePart = frequence.slice(0, semiIdx)
-    mealTiming = frequence.slice(semiIdx + 1).trim()
-  }
-  const doses = dosePart
-    .split(',')
-    .map((part) => {
-      const seg = part.split(':')
-      const time = (seg[0] || '').trim()
-      let units = (seg[1] || '').trim()
-      // A dose value may be a whole number (2), a decimal (1.5) or a fraction
-      // (1/2, 1/4, 3/4). Anything else is legacy meal-timing text.
-      // Accept whole numbers, decimals (incl. the partial "1." typed mid-entry) and
-      // fractions (1/2). Commas are normalized to dots before this runs.
-      const looksLikeDose = /^\d+(?:\.\d*)?$|^\d+\/\d*$/.test(units)
-      if (units && !looksLikeDose) {
-        if (!mealTiming) mealTiming = units
-        units = ''
-      }
-      if (seg.length >= 3 && !mealTiming) mealTiming = seg.slice(2).join(':').trim()
-      return { time, units }
-    })
-    .filter((d) => (TIME_ORDER as readonly string[]).includes(d.time))
-  return { doses, mealTiming }
-}
-
-function buildMedFrequence(doses: MedDose[], mealTiming: string): string {
-  const sorted = [...doses].sort(
-    (a, b) => TIME_ORDER.indexOf(a.time as any) - TIME_ORDER.indexOf(b.time as any),
-  )
-  const dosePart = sorted.map((d) => `${d.time}:${d.units}`).join(',')
-  return mealTiming ? `${dosePart};${mealTiming}` : dosePart
-}
-
-// The meal timing can carry an optional offset, stored/printed as "1h avant repas"
-// or "2h après repas". "pendant repas" never has an offset.
-function parseMealTiming(mealTiming: string): { base: string; offset: string } {
-  const mt = (mealTiming || '').trim()
-  if (!mt) return { base: '', offset: '' }
-  for (const base of MEAL_TIMINGS) {
-    if (mt === base) return { base, offset: '' }
-    if (mt.endsWith(base)) return { base, offset: mt.slice(0, mt.length - base.length).trim() }
-  }
-  return { base: mt, offset: '' }
-}
-
-function buildMealTiming(base: string, offset: string): string {
-  if (!base) return ''
-  const o = (offset || '').trim()
-  if (!o || base === 'pendant repas') return base
-  return `${o} ${base}`
-}
-
-// Render a dose quantity in French: 1.5 -> "1 et demi", 1/2 -> "un demi", etc.
-function formatDoseQty(raw: string): string {
-  const s = String(raw ?? "").trim()
-  if (!s) return "1"
-  let whole = 0
-  let frac = 0
-  const fr = s.match(/^(\d+)\/(\d+)$/)
-  if (fr) {
-    const den = Number(fr[2])
-    if (!den) return s
-    const val = Number(fr[1]) / den
-    whole = Math.floor(val)
-    frac = +(val - whole).toFixed(2)
-  } else {
-    const n = parseFloat(s.replace(",", "."))
-    if (isNaN(n)) return s
-    whole = Math.floor(n)
-    frac = +(n - whole).toFixed(2)
-  }
-  const word = frac === 0.5 ? "demi" : frac === 0.25 ? "quart" : frac === 0.75 ? "trois quarts" : null
-  if (!word) return s
-  if (whole === 0) return word === "trois quarts" ? "trois quarts" : `un ${word}`
-  return `${whole} et ${word}`
-}
-
-function escapeHtml(s: string): string {
-  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-}
-
-// One medication block for the ordonnance (2 lines: name + posology).
+// Posology parsing and ordonnance formatting come from lib/ordonnance-format,
+// shared with the appointment page and the patient-file quick print. This page
+// used to carry its own copy, which cut names at the first comma.
 function getMedicationHTML(med: MedicationForm, index: number): string {
-  const { doses, mealTiming } = parseMedFrequence(med.pivot?.frequence || '')
-  const duration = printableDuration(med.pivot?.duree)
-  const fullName = med.name || 'Médicament'
-  const typeLabel = getMedTypeLabel(med)
-  const isInj = isInjType(med) || typeLabel === 'inj' || typeLabel === 'susp inj'
-  const baseName = fullName.includes(',') ? fullName.split(',')[0].trim() : fullName
-  const parts = doses.map((d) => {
-    const qty = formatDoseQty(d.units || '1')
-    const label = isInj ? 'UI' : typeLabel
-    return `${qty} ${label} ${d.time.toLowerCase()}`
-  })
-  if (mealTiming) parts.push(mealTiming)
-  if (duration) parts.push(`pendant ${duration}`)
-  const posology = escapeHtml(parts.join(', '))
-  return `<div style="margin-bottom:14px;"><div style="font-weight:bold;margin-bottom:2px;">${index + 1} - ${escapeHtml(baseName)} :</div><div style="padding-left:20px;line-height:1.8;">${posology}</div></div>`
+  return formatMedicationHTML(med, index)
 }
 
 export default function AppointmentDetailsPage() {
@@ -549,7 +421,8 @@ export default function AppointmentDetailsPage() {
               pivot: {
                 dosage: med?.pivot?.dosage || "",
                 frequence: med?.pivot?.frequence || "",
-                duree: med?.pivot?.duree || "",
+                duree: med?.pivot?.duree ?? "",
+                unite: med?.pivot?.unite || "",
               },
             })),
           )
@@ -584,7 +457,8 @@ export default function AppointmentDetailsPage() {
                 name: med.name,
                 dosage: med.pivot?.dosage || med.dosage || "",
                 frequence: med.pivot?.frequence || med.frequence || "",
-                duree: med.pivot?.duree || med.duree || "",
+                duree: med.pivot?.duree ?? med.duree ?? "",
+                unite: med.pivot?.unite || med.unite || "",
               }))
             } else if (rawData.data?.medicaments && Array.isArray(rawData.data.medicaments)) {
               medicaments = rawData.data.medicaments.map((med: any) => ({
@@ -592,7 +466,8 @@ export default function AppointmentDetailsPage() {
                 name: med.name,
                 dosage: med.pivot?.dosage || med.dosage || "",
                 frequence: med.pivot?.frequence || med.frequence || "",
-                duree: med.pivot?.duree || med.duree || "",
+                duree: med.pivot?.duree ?? med.duree ?? "",
+                unite: med.pivot?.unite || med.unite || "",
               }))
             }
 
@@ -647,7 +522,8 @@ export default function AppointmentDetailsPage() {
       pivot: {
         dosage: medicament.dosage || "",
         frequence: medicament.frequence || "",
-        duree: medicament.duree || "",
+        duree: medicament.duree ?? "",
+        unite: (medicament as any).unite || "",
       },
     }
     setMedications([...medications, newMedication])
@@ -658,21 +534,30 @@ export default function AppointmentDetailsPage() {
   }
 
   const updateMedication = (index: number, field: string, value: string) => {
-    const updated = [...medications]
-    if (field === "ID_Medicament") {
-      updated[index].ID_Medicament = value
-      const med = availableMedicaments.find((m) => m.ID_Medicament.toString() === value)
-      if (med) {
-        updated[index].name = med.name
-        updated[index].type = med.type || undefined
-        updated[index].type_category = med.type_category || undefined
+    // Functional update on a NEW line object. This used to copy the array and
+    // assign into the object the previous state still held (mutating React
+    // state in place), and read `medications` from the render's closure, so two
+    // quick edits could each start from the same stale list and one was lost.
+    setMedications((prev) => {
+      const current = prev[index]
+      if (!current) return prev
+      let next: MedicationForm
+      if (field === "ID_Medicament") {
+        const med = availableMedicaments.find((m) => m.ID_Medicament.toString() === value)
+        next = {
+          ...current,
+          ID_Medicament: value,
+          ...(med ? { name: med.name, type: med.type || undefined, type_category: med.type_category || undefined } : {}),
+        }
+      } else if (field === "name") {
+        next = { ...current, name: value }
+      } else {
+        next = { ...current, pivot: { ...current.pivot, [field]: value } }
       }
-    } else if (field === "name") {
-      updated[index].name = value
-    } else {
-      updated[index].pivot = { ...updated[index].pivot, [field]: value }
-    }
-    setMedications(updated)
+      const updated = [...prev]
+      updated[index] = next
+      return updated
+    })
   }
 
   const addAnalysis = () => {
@@ -725,6 +610,7 @@ export default function AppointmentDetailsPage() {
           dosage: med.pivot.dosage,
           frequence: med.pivot.frequence,
           duree: med.pivot.duree,
+          unite: med.pivot.unite || "",
         }))
 
       // Prepare analyses data
@@ -1054,7 +940,7 @@ export default function AppointmentDetailsPage() {
                   }
                   const setUnits = (time: string, raw: string) => {
                     // Comma is the internal dose separator, so use a dot for decimals (1,5 -> 1.5).
-                    const units = raw.replace(',', '.')
+                    const units = normalizeDoseInput(raw)
                     updateMedication(index, 'frequence', buildMedFrequence(doses.map(d => d.time === time ? { ...d, units } : d), mealTiming))
                   }
                   const { base: mealBase, offset: mealOffset } = parseMealTiming(mealTiming)
@@ -1206,13 +1092,28 @@ export default function AppointmentDetailsPage() {
 
                       {/* Duration */}
                       <div>
-                        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">Durée du traitement</p>
-                        <Input
-                          value={med.pivot.duree}
-                          onChange={(e) => updateMedication(index, "duree", e.target.value)}
-                          placeholder="ex: 5 jours, 2 semaines..."
-                          className="h-10"
-                        />
+                        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">Durée du traitement · unité de la dose</p>
+                        <div className="flex gap-2">
+                          <Input
+                            value={med.pivot.duree}
+                            onChange={(e) => updateMedication(index, "duree", e.target.value)}
+                            placeholder="ex: 5 jours, 2 semaines, 0 jours..."
+                            title="Durée (0 accepté ; une durée négative n'est pas imprimée)"
+                            className="h-10 flex-1"
+                          />
+                          <select
+                            value={med.pivot.unite || ""}
+                            onChange={(e) => updateMedication(index, "unite", e.target.value)}
+                            title="Unité de la dose imprimée sur l'ordonnance (cp, UI, ml…)"
+                            className="h-10 w-36 rounded-md border border-input bg-white px-2 text-sm"
+                          >
+                            {DOSE_UNITS.map((u) => (
+                              <option key={u.value || "auto"} value={u.value}>
+                                {u.value ? u.label : `Auto (${resolveDoseUnit({ ...med, pivot: { ...med.pivot, unite: "" } })})`}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
                       </div>
                     </div>
                   )

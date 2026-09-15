@@ -382,7 +382,13 @@ class AppointmentController extends Controller
         try {
             DB::beginTransaction();
 
-            $appointment = Appointment::findOrFail($id);
+            // Row lock for the whole save. Every save deletes and re-inserts all
+            // of this appointment's prescription lines; two saves overlapping
+            // (a second device, or an autosave racing the Enregistrer button)
+            // could interleave that delete/insert and leave lines duplicated,
+            // missing, or rejected by the database. Serialised here, the second
+            // save simply waits for the first to commit.
+            $appointment = Appointment::whereKey($id)->lockForUpdate()->firstOrFail();
 
             $validated = $request->validate([
                 'case_description' => 'nullable|string',
@@ -401,9 +407,14 @@ class AppointmentController extends Controller
                 // (a drug not yet in the catalog) is accepted for each row.
                 'medicaments.*.ID_Medicament' => 'nullable|integer|exists:medicaments,ID_Medicament',
                 'medicaments.*.custom_name' => 'nullable|string|max:255',
-                'medicaments.*.dosage' => 'nullable|string|max:50',
-                'medicaments.*.frequence' => 'nullable|string|max:50',
-                'medicaments.*.duree' => 'nullable|string|max:50',
+                // The columns are varchar(255). A max of 50 rejected a detailed
+                // posology — "Matin:1/2,Midi:1/2,Soir:1/2;30min avant repas" runs
+                // close — and the 422 failed the WHOLE save (every line, the case
+                // notes, the diagnostic) without a single line in the error log.
+                'medicaments.*.dosage' => 'nullable|string|max:255',
+                'medicaments.*.frequence' => 'nullable|string|max:255',
+                'medicaments.*.duree' => 'nullable|string|max:255',
+                'medicaments.*.unite' => 'nullable|string|max:20',
                 // Which ordonnance (1, 2, 3…) this medicament belongs to. One RDV
                 // can have several independent ordonnances.
                 'medicaments.*.ordonnance_no' => 'nullable|integer|min:1',
@@ -475,13 +486,19 @@ if (!empty($caseData)) {
                         // Incremental timestamp preserves the doctor's ordering inside
                         // each ordonnance (all rows are inserted in one save).
                         $ts = $now->copy()->addMilliseconds($medOrder++);
-                        $medRows["{$medId}_{$ordNo}"] = [
+                        // A plain list, one row per line on screen. Rows used to be
+                        // keyed by "{medicine}_{ordonnance}", so the same medicine
+                        // entered twice in one ordonnance overwrote the earlier line
+                        // and one line vanished on every save.
+                        $unite = isset($med['unite']) ? trim((string) $med['unite']) : '';
+                        $medRows[] = [
                             'ID_RV' => $appointment->ID_RV,
                             'ID_Medicament' => $medId,
                             'ordonnance_no' => $ordNo,
                             'dosage' => $med['dosage'] ?? null,
                             'frequence' => $med['frequence'] ?? null,
                             'duree' => $med['duree'] ?? null,
+                            'unite' => $unite !== '' ? $unite : null,
                             'created_at' => $ts,
                             'updated_at' => $ts,
                         ];
@@ -490,7 +507,7 @@ if (!empty($caseData)) {
             }
             DB::table('appointment_medicament')->where('ID_RV', $appointment->ID_RV)->delete();
             if (!empty($medRows)) {
-                DB::table('appointment_medicament')->insert(array_values($medRows));
+                DB::table('appointment_medicament')->insert($medRows);
             }
 
             // Save analyses grouped by request number (same idea as ordonnances):
@@ -575,7 +592,7 @@ if (!empty($caseData)) {
                 })
                 ->with([
                     'medicaments' => function ($q) {
-                        $q->withPivot('dosage', 'frequence', 'duree');
+                        $q->withPivot('dosage', 'frequence', 'duree', 'unite');
                     },
                     'analyses',
                     'caseDescription'
@@ -1313,7 +1330,7 @@ public function getLastMedicamentsByPatient($patientId)
         $appointment = Appointment::where('ID_patient', $patientId)
             ->whereHas('medicaments')
             ->with(['medicaments' => function ($q) {
-                $q->withPivot('dosage', 'frequence', 'duree');
+                $q->withPivot('dosage', 'frequence', 'duree', 'unite');
             }])
             ->orderBy('appointment_date', 'desc')
             ->first();
@@ -1330,9 +1347,13 @@ public function getLastMedicamentsByPatient($patientId)
             return [
                 'id' => $med->ID_Medicament,
                 'name' => $med->name,
+                // The form, so a reprint derives the same unit as the visit did.
+                'type' => $med->type,
+                'type_category' => $med->type_category,
                 'dosage' => $med->pivot->dosage,
                 'frequence' => $med->pivot->frequence,
                 'duree' => $med->pivot->duree,
+                'unite' => $med->pivot->unite,
             ];
         });
 
