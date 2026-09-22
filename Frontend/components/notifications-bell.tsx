@@ -29,6 +29,7 @@ function typeIcon(type: string) {
     case "credit":
       return Wallet
     case "account":
+    case "security":
       return ShieldAlert
     case "backup":
       return Database

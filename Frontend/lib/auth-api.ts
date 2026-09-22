@@ -29,7 +29,7 @@ function saveAuthToken(token: string): void {
   localStorage.setItem(TOKEN_KEY, token)
 }
 
-function clearAuthToken(): void {
+export function clearAuthToken(): void {
   localStorage.removeItem(TOKEN_KEY)
 }
 

@@ -70,7 +70,7 @@ class PatientDocumentController extends Controller
     public function download($patientId, $documentId)
     {
         try {
-            $document = PatientDocument::findOrFail($documentId);
+            $document = PatientDocument::where('ID_patient', $patientId)->findOrFail($documentId);
 
             if (!Storage::exists($document->file_path)) {
                 return response()->json([
@@ -92,7 +92,7 @@ class PatientDocumentController extends Controller
     public function destroy($patientId, $documentId)
     {
         try {
-            $document = PatientDocument::findOrFail($documentId);
+            $document = PatientDocument::where('ID_patient', $patientId)->findOrFail($documentId);
 
             // Delete file from storage
             if (Storage::exists($document->file_path)) {

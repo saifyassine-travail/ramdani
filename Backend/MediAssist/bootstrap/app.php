@@ -12,8 +12,21 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        $middleware->alias([
+            'role' => \App\Http\Middleware\EnsureRole::class,
+            'permission' => \App\Http\Middleware\EnsurePermission::class,
+        ]);
+
+        // This app is a JSON API with no web login page: Laravel's default
+        // guest-redirect target is a "login" named route that doesn't exist
+        // here, which would turn every 401 into a 500. Never redirect.
+        $middleware->redirectGuestsTo(fn () => null);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        // This app is a JSON API with no web login page: every /api/* request
+        // must get a JSON error response (401/403/404/...), never a redirect
+        // to a "login" named route that doesn't exist (which throws a 500).
+        $exceptions->shouldRenderJsonWhen(function ($request, \Throwable $e) {
+            return $request->is('api/*') || $request->expectsJson();
+        });
     })->create();

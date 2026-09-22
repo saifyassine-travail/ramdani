@@ -2,6 +2,7 @@
 
 import { createContext, useState, useEffect, type ReactNode } from "react"
 import { authApiClient, type User } from "@/lib/auth-api"
+import { clearRequestCache } from "@/lib/api"
 
 export interface AuthContextType {
   user: User | null
@@ -74,6 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = async (email: string, password: string) => {
     const response = await authApiClient.login(email, password)
     if (response.success && response.user) {
+      clearRequestCache() // never show a previous session's cached data under the new user
       setUser(response.user)
       // Store user in localStorage
       localStorage.setItem("user", JSON.stringify(response.user))
@@ -86,6 +88,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Clear local state immediately for UI responsiveness
     setUser(null)
     localStorage.removeItem("user")
+    clearRequestCache()
 
     // Then attempt server-side logout
     try {

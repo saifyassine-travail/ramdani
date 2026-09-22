@@ -19,22 +19,6 @@ use Illuminate\Support\Facades\Log;
  */
 class ClosedDayController extends Controller
 {
-    /** Seul le médecin (compte admin) décide des jours de fermeture. */
-    private function denyIfNotDoctor(Request $request)
-    {
-        $user = $request->user();
-        if (!$user) {
-            return response()->json(['success' => false, 'message' => 'Non authentifié'], 401);
-        }
-        if (($user->role ?? null) !== 'admin') {
-            return response()->json([
-                'success' => false,
-                'message' => "Seul le médecin peut modifier les jours de fermeture.",
-            ], 403);
-        }
-        return null;
-    }
-
     /** Le jour est-il fermé ? Utilisé par la prise de rendez-vous. */
     public static function isClosed(string $date): ?ClosedDay
     {
@@ -124,10 +108,6 @@ class ClosedDayController extends Controller
     /** POST /api/closed-days  { date, reason? } */
     public function store(Request $request)
     {
-        if ($deny = $this->denyIfNotDoctor($request)) {
-            return $deny;
-        }
-
         $validated = $request->validate([
             'date' => 'required|date',
             'reason' => 'nullable|string|max:255',
@@ -162,10 +142,6 @@ class ClosedDayController extends Controller
     /** DELETE /api/closed-days/{date} — rouvre la journée. */
     public function destroy(Request $request, $date)
     {
-        if ($deny = $this->denyIfNotDoctor($request)) {
-            return $deny;
-        }
-
         try {
             $day = Carbon::parse($date)->toDateString();
         } catch (\Throwable $e) {

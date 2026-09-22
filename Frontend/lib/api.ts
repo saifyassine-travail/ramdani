@@ -1,4 +1,4 @@
-import { getAuthToken } from "@/lib/auth-api"
+import { getAuthToken, clearAuthToken } from "@/lib/auth-api"
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://192.168.1.3:8000/api"
 
@@ -44,6 +44,16 @@ export function resolveDocumentBackgroundUrl(value?: string | null): string | nu
 
 const requestCache = new Map<string, { data: any; timestamp: number }>()
 const CACHE_DURATION = 30000 // 30 seconds
+
+// The cache above is keyed only by URL, not by who's logged in. If a user
+// logs out and a different one logs in within the same tab (no full reload),
+// a still-fresh cached response from the previous session's token would be
+// served straight from memory, bypassing the backend's real auth/role check
+// for up to CACHE_DURATION. Call this on every login/logout so a session
+// switch never displays another user's data.
+export function clearRequestCache(): void {
+  requestCache.clear()
+}
 
 export interface UserProfile {
   id: number
@@ -372,6 +382,18 @@ class ApiClient {
       })
 
       if (!response.ok) {
+        if (response.status === 401) {
+          // Token missing/invalid/expired on a now-protected endpoint: the
+          // session is over server-side, so clear it and send the user back
+          // to login instead of leaving every page showing a raw "Unauthenticated."
+          // error. Skip on the login/setup screens themselves to avoid a loop.
+          clearAuthToken()
+          requestCache.clear()
+          if (typeof window !== "undefined" && !["/login", "/setup"].includes(window.location.pathname)) {
+            window.location.href = "/login"
+          }
+        }
+
         try {
           const errorData = await response.json()
           return {
@@ -1933,6 +1955,17 @@ class ApiClient {
 
   async markAllNotificationsRead(): Promise<ApiResponse<any>> {
     return this.request("/notifications/read-all", { method: "POST" })
+  }
+
+  // Called by layout-wrapper's page guard when it blocks a page the user
+  // lacks permission for — the real page API is never called in that case,
+  // so this is what makes the attempt show up in the admin's audit log.
+  async reportPageAccessDenied(path: string, permission: string): Promise<ApiResponse<any>> {
+    return this.request(
+      "/security/log-page-access-denied",
+      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path, permission }) },
+      true,
+    )
   }
 
   /**

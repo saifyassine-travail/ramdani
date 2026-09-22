@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\ActivityLog;
+use App\Models\AppNotification;
 use App\Models\User;
 use Illuminate\Support\Facades\Log;
 
@@ -48,5 +49,41 @@ class ActivityLogger
         } catch (\Throwable $e) {
             return null;
         }
+    }
+
+    /**
+     * Called by EnsureRole / EnsurePermission whenever an authenticated user
+     * is denied by a 403 — i.e. someone with a valid session tried a page or
+     * action they're not allowed to use, as opposed to a bare "not logged
+     * in" 401 (which every bot/crawler produces and isn't worth logging).
+     * Writes an audit entry AND raises a bell notification so an admin
+     * actually sees it, not just someone who happens to browse the log.
+     *
+     * $method/$path default to the current Laravel request, but are passed
+     * explicitly by ActivityController::reportPageAccessDenied() — there,
+     * "the request" is a self-report call to a logging endpoint, not the
+     * frontend page the user actually tried to open, which the frontend
+     * sends as data instead.
+     */
+    public static function logAccessDenied(User $user, string $requirement, string $requirementLabel, ?string $method = null, ?string $path = null): void
+    {
+        $method ??= request()?->method() ?? '?';
+        $path   ??= request()?->path() ?? '?';
+
+        self::log(
+            'security.access_denied',
+            "{$user->name} ({$user->role}) a tenté d'accéder à {$method} /{$path} — {$requirementLabel} requis.",
+            $user,
+            $user,
+        );
+
+        AppNotification::record(
+            'security',
+            'Tentative d\'accès non autorisée',
+            "{$user->name} ({$user->role}) a tenté d'accéder à une ressource nécessitant : {$requirementLabel}.",
+            'warning',
+            null,
+            ['user_id' => $user->id, 'method' => $method, 'path' => $path, 'requirement' => $requirement],
+        );
     }
 }
