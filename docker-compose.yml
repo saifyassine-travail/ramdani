@@ -49,6 +49,25 @@ services:
     ports:
       - "6379:6379"
 
+  # "Résumé Intelligent du Dossier Patient" AI microservice (design
+  # docs/patient-summary-ai-design.md). Stateless (no volume, no DB
+  # link) — Laravel calls it directly over the internal Docker network
+  # at http://patient-summary-ai:8002, not through nginx: this
+  # container-to-container hop never leaves the compose network, so
+  # nginx's TLS-termination role (design §13) only matters for a
+  # genuinely multi-host production deployment, not this single-host
+  # compose topology (see IMPLEMENTATION_PROGRESS.md étape 15).
+  patient-summary-ai:
+    build:
+      context: ./patient-summary-ai
+      dockerfile: Dockerfile
+    container_name: patient_summary_ai
+    restart: unless-stopped
+    env_file:
+      - ./patient-summary-ai/.env
+    ports:
+      - "8002:8002"
+
   nginx:
     image: nginx:latest
     container_name: nginx_proxy

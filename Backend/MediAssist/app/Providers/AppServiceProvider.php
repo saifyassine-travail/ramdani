@@ -8,6 +8,9 @@ use App\Models\Medicament;
 use App\Models\Patient;
 use App\Models\User;
 use App\Observers\ActivityObserver;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -29,5 +32,14 @@ class AppServiceProvider extends ServiceProvider
         foreach ([Patient::class, Appointment::class, Medicament::class, Analysis::class, User::class] as $model) {
             $model::observe(ActivityObserver::class);
         }
+
+        // Patient AI summary endpoints (design §13): each generation
+        // can trigger an LLM call, so this is deliberately stricter
+        // than a generic API limit. Keyed by user, falling back to IP
+        // for the (theoretically unreachable, auth:sanctum-protected)
+        // unauthenticated case.
+        RateLimiter::for('patient-summary', function (Request $request) {
+            return Limit::perMinute(5)->by($request->user()?->id ?? $request->ip());
+        });
     }
 }

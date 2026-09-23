@@ -67,6 +67,13 @@ Route::prefix('patients')->group(function () {
         Route::delete('/{documentId}', [App\Http\Controllers\PatientDocumentController::class, 'destroy']);
     });
 
+    // AI-generated patient summary ("Résumé Intelligent du Dossier Patient", design §9)
+    Route::prefix('{id}/summary')->middleware(['auth:sanctum', 'throttle:patient-summary'])->group(function () {
+        Route::post('/', [App\Http\Controllers\PatientSummaryController::class, 'generate']);
+        Route::get('/', [App\Http\Controllers\PatientSummaryController::class, 'show']);
+        Route::delete('/', [App\Http\Controllers\PatientSummaryController::class, 'destroy']);
+    });
+
 });
 
 // MEDICAMENTS

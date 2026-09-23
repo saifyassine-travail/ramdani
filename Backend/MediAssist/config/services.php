@@ -36,4 +36,15 @@ return [
         'redirect'      => env('GOOGLE_REDIRECT_URI', 'http://127.0.0.1:8000/auth/google/callback'),
     ],
 
+    // Patient-summary-ai microservice (Django) — see DjangoSummaryClient.
+    // api_key has no default on purpose: never fall back to an empty
+    // string, an empty X-API-Key would just be rejected by Django anyway
+    // but making the misconfiguration explicit here is safer.
+    'django_ai' => [
+        'base_uri'        => env('DJANGO_AI_BASE_URL', 'http://127.0.0.1:8002'),
+        'api_key'         => env('DJANGO_AI_API_KEY'),
+        'timeout'         => env('DJANGO_AI_TIMEOUT', 25),
+        'connect_timeout' => env('DJANGO_AI_CONNECT_TIMEOUT', 5),
+    ],
+
 ];

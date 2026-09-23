@@ -122,6 +122,44 @@ export interface PatientDocument {
   uploaded_at: string
 }
 
+// AI patient summary — mirrors PatientSummaryResource on the Laravel side
+// (Backend/MediAssist/app/Http/Resources/PatientSummaryResource.php).
+export interface AiSummaryContent {
+  overview: string
+  active_problems: string[]
+  chronic_conditions: string[]
+  allergies: string[]
+  risk_factors: string[]
+  current_treatment: string[]
+  key_findings: string[]
+  notable_evolutions: string[]
+  past_history: string[]
+  attention_flags: string[]
+  recommended_followup: string | null
+  timeline_highlights: Array<{ date: string; event: string }>
+}
+
+export interface PatientSummary {
+  id: number
+  patient_id: number
+  status: "pending" | "completed" | "failed"
+  summary?: AiSummaryContent
+  meta?: {
+    provider: string | null
+    model: string | null
+    tokens_prompt: number | null
+    tokens_completion: number | null
+    latency_ms: number | null
+  }
+  error?: {
+    code: string | null
+    message: string | null
+  }
+  disclaimer: string
+  requested_at: string | null
+  completed_at: string | null
+}
+
 export interface ApiResponse<T> {
   success: boolean
   message?: string
@@ -1234,6 +1272,66 @@ class ApiClient {
       success: res.success,
       message: res.message || (res.data && res.data.message),
     }
+  }
+
+  // ── AI Patient Summary ─────────────────────────────────────────────────────
+  // These two methods use a direct fetch (not the generic request()) on
+  // purpose: request() collapses the HTTP status into a string message,
+  // but the summary UX needs the exact code to tell apart 422 (dossier
+  // incomplet), 429 (rate limit), 503 (service IA indisponible) and 404
+  // (aucun résumé encore). Same direct-fetch style as uploadPatientDocument,
+  // plus the Bearer token (these routes are behind auth:sanctum — étape 13).
+  private async summaryFetch(
+    endpoint: string,
+    options: RequestInit = {},
+  ): Promise<ApiResponse<PatientSummary> & { status?: number }> {
+    try {
+      const headers: Record<string, string> = {
+        Accept: "application/json",
+        ...(options.body ? { "Content-Type": "application/json" } : {}),
+        ...((options.headers as Record<string, string>) || {}),
+      }
+      const token = getAuthToken()
+      if (token) headers["Authorization"] = `Bearer ${token}`
+
+      const response = await fetch(`${API_BASE_URL}${endpoint}`, { ...options, headers })
+      const data = await response.json().catch(() => null)
+
+      if (!response.ok) {
+        return {
+          success: false,
+          status: response.status,
+          message: (data && data.message) || `HTTP ${response.status}`,
+        }
+      }
+      return { success: true, status: response.status, data: data as PatientSummary }
+    } catch (error) {
+      return {
+        success: false,
+        message: "Impossible de contacter le serveur.",
+        error: error instanceof Error ? error.message : String(error),
+      }
+    }
+  }
+
+  // POST /patients/{id}/summary — generates a new summary (or returns the
+  // cached one server-side if the dossier is unchanged and force=false).
+  async generatePatientSummary(
+    patientId: number,
+    options: { force?: boolean; language?: "fr" | "en" } = {},
+  ): Promise<ApiResponse<PatientSummary> & { status?: number }> {
+    return this.summaryFetch(`/patients/${patientId}/summary`, {
+      method: "POST",
+      body: JSON.stringify(options),
+    })
+  }
+
+  // GET /patients/{id}/summary — last persisted summary, no Django call.
+  // 404 (aucun résumé encore) is an expected, non-error state for the UI.
+  async getPatientSummary(
+    patientId: number,
+  ): Promise<ApiResponse<PatientSummary> & { status?: number }> {
+    return this.summaryFetch(`/patients/${patientId}/summary`)
   }
 
   // ── Google Drive / Backup ──────────────────────────────────────────────────

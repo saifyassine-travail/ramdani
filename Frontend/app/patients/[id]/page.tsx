@@ -16,6 +16,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { useToast } from "@/hooks/use-toast"
 import { ArrowLeft, Edit, User, Phone, Mail, FileText, AlertCircle, Heart, Calendar, CalendarCheck, History, Search, Zap, FileCheck, BarChart3, Clock, Plus, Save, Trash2, Printer, Shield, Check, Download, Upload, FileUp } from 'lucide-react'
 import { apiClient, type PatientDocument } from "@/lib/api"
+import PatientSummaryCard from "@/components/patient-summary-card"
 import { formatGlobalDate } from "@/lib/format-date"
 import { formatName } from "@/lib/utils"
 import { isMinor } from "@/lib/age"
@@ -1419,6 +1420,9 @@ export default function PatientDetailsPage() {
               </div>
             </CardContent>
           </Card>
+
+          {/* AI Patient Summary */}
+          <PatientSummaryCard patientId={patientId} />
 
         </div>
 
