@@ -1,0 +1,42 @@
+name: Security audit
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    # Every Monday at 06:00 UTC — catches advisories published since the last push.
+    - cron: '0 6 * * 1'
+
+jobs:
+  composer-audit:
+    name: Composer audit (Laravel backend)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          tools: composer
+
+      - name: Audit PHP dependencies
+        working-directory: Backend/MediAssist
+        run: composer audit --no-interaction
+
+  npm-audit:
+    name: npm audit (Next.js frontend)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: Frontend/package-lock.json
+
+      - name: Audit JS dependencies
+        working-directory: Frontend
+        run: npm audit --audit-level=high
