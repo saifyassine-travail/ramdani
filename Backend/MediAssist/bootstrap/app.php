@@ -21,6 +21,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // guest-redirect target is a "login" named route that doesn't exist
         // here, which would turn every 401 into a 500. Never redirect.
         $middleware->redirectGuestsTo(fn () => null);
+
+        $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // This app is a JSON API with no web login page: every /api/* request
