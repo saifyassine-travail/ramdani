@@ -172,8 +172,9 @@ Route::prefix('medecin')->middleware('auth:sanctum')->group(function () {
 Route::get('/setup/status', [SetupController::class, 'status']);
 Route::post('/setup/create-admin', [SetupController::class, 'createAdmin']);
 
-Route::post('/login', [AuthController::class, 'login']);
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth:sanctum');
+Route::post('/logout-all', [AuthController::class, 'logoutAll'])->middleware('auth:sanctum');
 Route::get('/user', [AuthController::class, 'user'])->middleware('auth:sanctum');
 Route::put('/user/profile', [AuthController::class, 'updateProfile'])->middleware('auth:sanctum');
 

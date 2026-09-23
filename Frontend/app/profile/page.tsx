@@ -11,7 +11,8 @@ import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
 import { apiClient, UserProfile } from "@/lib/api"
 import { useToast } from "@/hooks/use-toast"
-import { Loader2 } from "lucide-react"
+import { useAuth } from "@/hooks/use-auth"
+import { Loader2, ShieldAlert } from "lucide-react"
 
 // Icons - unchanged
 const UserIcon = () => (
@@ -67,7 +68,9 @@ const EditIcon = () => (
 export default function ProfilePage() {
   const [isEditing, setIsEditing] = useState(false)
   const [loading, setLoading] = useState(true)
+  const [loggingOutAll, setLoggingOutAll] = useState(false)
   const { toast } = useToast()
+  const { logoutAllDevices } = useAuth()
 
   const [profile, setProfile] = useState<UserProfile>({
     id: 0,
@@ -174,6 +177,18 @@ export default function ProfilePage() {
     setIsEditing(false)
   }
 
+  const handleLogoutAllDevices = async () => {
+    if (!confirm("Déconnecter tous vos appareils ? Vous devrez vous reconnecter partout, y compris ici.")) {
+      return
+    }
+    setLoggingOutAll(true)
+    try {
+      await logoutAllDevices()
+    } finally {
+      setLoggingOutAll(false)
+    }
+  }
+
   const stats = [
     { label: "Patients traités", value: "1,247", icon: <UserIcon /> },
     { label: "Rendez-vous ce mois", value: "89", icon: <CalendarIcon /> },
@@ -263,6 +278,27 @@ export default function ProfilePage() {
                 </Card>
               ))}
             </div>
+
+            {/* Security */}
+            <Card className="mt-6">
+              <CardHeader>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <ShieldAlert className="h-4 w-4 text-amber-600" />
+                  Sécurité
+                </CardTitle>
+                <CardDescription>Gérez vos sessions actives</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Button
+                  variant="outline"
+                  className="w-full text-red-600 hover:text-red-700 hover:bg-red-50 bg-transparent"
+                  onClick={handleLogoutAllDevices}
+                  disabled={loggingOutAll}
+                >
+                  {loggingOutAll ? "Déconnexion..." : "Déconnecter tous les appareils"}
+                </Button>
+              </CardContent>
+            </Card>
           </div>
 
           {/* Profile Details */}

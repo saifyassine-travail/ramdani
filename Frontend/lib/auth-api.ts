@@ -171,6 +171,35 @@ class AuthApiClient {
     }
   }
 
+  async logoutAllDevices(): Promise<AuthResponse> {
+    try {
+      const response = await fetch(`${this.baseURL}/logout-all`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+          ...this.authHeaders(),
+        },
+      })
+
+      clearAuthToken()
+
+      const data = await response.json()
+
+      return {
+        success: true,
+        message: data.message,
+      }
+    } catch (error) {
+      clearAuthToken()
+      return {
+        success: false,
+        message: "Erreur réseau. Veuillez réessayer.",
+        error: error instanceof Error ? error.message : "Unknown error",
+      }
+    }
+  }
+
   async getUser(): Promise<AuthResponse> {
     try {
       const token = getAuthToken()

@@ -8,6 +8,7 @@ use App\Models\AppNotification;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rules\Password;
 
 class SettingsController extends Controller
 {
@@ -190,7 +191,7 @@ class SettingsController extends Controller
             $validator = Validator::make($request->all(), [
                 'name' => 'required|string|max:255',
                 'email' => 'required|string|email|max:255|unique:users',
-                'password' => 'required|string|min:6',
+                'password' => ['required', 'string', Password::min(8)->uncompromised()],
                 'role' => 'required|in:admin,doctor,nurse,receptionist'
             ]);
 
@@ -241,7 +242,7 @@ class SettingsController extends Controller
                 'name' => 'sometimes|string|max:255',
                 'email' => 'sometimes|string|email|max:255|unique:users,email,' . $id,
                 'role' => 'sometimes|in:admin,doctor,nurse,receptionist',
-                'password' => 'sometimes|string|min:6'
+                'password' => ['sometimes', 'string', Password::min(8)->uncompromised()]
             ]);
 
             if ($validator->fails()) {

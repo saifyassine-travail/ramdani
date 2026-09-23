@@ -10,6 +10,7 @@ export interface AuthContextType {
   isAuthenticated: boolean
   login: (email: string, password: string) => Promise<{ success: boolean; message?: string }>
   logout: () => Promise<void>
+  logoutAllDevices: () => Promise<void>
   checkAuth: () => Promise<void>
 }
 
@@ -98,6 +99,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  const logoutAllDevices = async () => {
+    // Clear local state immediately for UI responsiveness
+    setUser(null)
+    localStorage.removeItem("user")
+    clearRequestCache()
+
+    // Then attempt server-side revocation of every token for this user
+    try {
+      await authApiClient.logoutAllDevices()
+    } catch (error) {
+      console.error("Logout-all API call failed:", error)
+    }
+  }
+
   return (
     <AuthContext.Provider
       value={{
@@ -106,6 +121,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isAuthenticated: !!user,
         login,
         logout,
+        logoutAllDevices,
         checkAuth,
       }}
     >

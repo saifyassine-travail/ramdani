@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rules\Password;
 use App\Models\User;
 use App\Models\AppNotification;
 use App\Services\ActivityLogger;
@@ -16,7 +17,7 @@ class AuthController extends Controller
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|string|email|unique:users',
-            'password' => 'required|string|min:6|confirmed',
+            'password' => ['required', 'string', 'confirmed', Password::min(8)->uncompromised()],
         ]);
 
         $user = User::create([
@@ -65,6 +66,15 @@ class AuthController extends Controller
         ActivityLogger::log('auth.logout', "Déconnexion de {$user->name}", $user, $user);
         $request->user()->currentAccessToken()->delete();
         return response()->json(['message' => 'Logged out']);
+    }
+
+    public function logoutAll(Request $request)
+    {
+        $user = $request->user();
+        $count = $user->tokens()->count();
+        $user->tokens()->delete();
+        ActivityLogger::log('auth.logout_all', "Déconnexion de tous les appareils de {$user->name} ({$count} session(s))", $user, $user);
+        return response()->json(['message' => 'Déconnecté de tous les appareils']);
     }
 
     public function user(Request $request)
