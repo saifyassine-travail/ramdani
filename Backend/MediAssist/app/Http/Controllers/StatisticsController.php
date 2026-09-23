@@ -172,7 +172,8 @@ class StatisticsController extends Controller
             ]);
 
         } catch (\Exception $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
+            \Log::error('StatisticsController@getDashboardStats error: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => 'Erreur serveur'], 500);
         }
     }
 
@@ -345,7 +346,8 @@ class StatisticsController extends Controller
                 'max_year' => $maxYear ? Carbon::parse($maxYear)->year : Carbon::now()->year,
             ]);
         } catch (\Exception $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
+            \Log::error('StatisticsController@getAvailableRange error: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => 'Erreur serveur'], 500);
         }
     }
 
@@ -440,7 +442,8 @@ class StatisticsController extends Controller
                 'data' => $appointments,
             ]);
         } catch (\Exception $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
+            \Log::error('StatisticsController@getAppointmentsDetail error: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => 'Erreur serveur'], 500);
         }
     }
 
@@ -511,7 +514,8 @@ class StatisticsController extends Controller
             ]);
 
         } catch (\Exception $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
+            \Log::error('StatisticsController@getChartData error: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => 'Erreur serveur'], 500);
         }
     }
 }

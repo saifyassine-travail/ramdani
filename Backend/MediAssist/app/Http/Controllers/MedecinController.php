@@ -131,7 +131,6 @@ class MedecinController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => "Erreur lors du chargement du dashboard",
-                'error'   => $e->getMessage()
             ], 500);
         }
     }

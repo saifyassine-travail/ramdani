@@ -9,6 +9,10 @@ import { Printer, X, Type, Calendar, List, ChevronUp, ChevronDown, Eye, EyeOff }
 const MM_TO_PX = 96 / 25.4
 const DISPLAY_W = 540 // on-screen width of the previewed page, in px
 
+function escapeHtml(s: string): string {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+}
+
 type ElId = "patient_name" | "date" | "medications"
 
 interface El {
@@ -77,7 +81,7 @@ function buildPrintHTML(
 <html>
 <head>
   <meta charset="UTF-8">
-  <title>Ordonnance - ${patientName}</title>
+  <title>Ordonnance - ${escapeHtml(patientName)}</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     @page { size: ${paper.width}mm ${paper.height}mm; margin: 0; }
@@ -103,8 +107,8 @@ function buildPrintHTML(
 </head>
 <body>
   ${background ? '<div class="page-bg"></div>' : ""}
-  ${els.patient_name.hidden ? "" : `<div class="element" style="left:${els.patient_name.x}%; top:${pnTop}mm; font-size:${els.patient_name.fontSize}px; white-space:nowrap;">${patientName}</div>`}
-  ${els.date.hidden ? "" : `<div class="element" style="left:${els.date.x}%; top:${dtTop}mm; font-size:${els.date.fontSize}px; white-space:nowrap;">${dateStr}</div>`}
+  ${els.patient_name.hidden ? "" : `<div class="element" style="left:${els.patient_name.x}%; top:${pnTop}mm; font-size:${els.patient_name.fontSize}px; white-space:nowrap;">${escapeHtml(patientName)}</div>`}
+  ${els.date.hidden ? "" : `<div class="element" style="left:${els.date.x}%; top:${dtTop}mm; font-size:${els.date.fontSize}px; white-space:nowrap;">${escapeHtml(dateStr)}</div>`}
   ${els.medications.hidden ? "" : `<div id="meds">${medicationsHTML || '<div style="color:#999">Aucun médicament</div>'}</div>`}
   ${paginationScript(paper.height, page2Top, page2Left, page2Width)}
 </body>

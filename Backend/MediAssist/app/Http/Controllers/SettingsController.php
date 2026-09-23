@@ -68,9 +68,10 @@ class SettingsController extends Controller
                 'data' => $settings
             ]);
         } catch (\Exception $e) {
+            \Log::error('SettingsController@getUserSettings error: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
-                'message' => $e->getMessage()
+                'message' => 'Erreur serveur'
             ], 500);
         }
     }
@@ -157,7 +158,7 @@ class SettingsController extends Controller
             ]);
             return response()->json([
                 'success' => false,
-                'message' => $e->getMessage()
+                'message' => 'Erreur serveur'
             ], 500);
         }
     }
@@ -174,9 +175,10 @@ class SettingsController extends Controller
                 'data' => $users
             ]);
         } catch (\Exception $e) {
+            \Log::error('SettingsController@getUsers error: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
-                'message' => $e->getMessage()
+                'message' => 'Erreur serveur'
             ], 500);
         }
     }
@@ -221,9 +223,10 @@ class SettingsController extends Controller
                 'data' => $user
             ]);
         } catch (\Exception $e) {
+            \Log::error('SettingsController@createUser error: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
-                'message' => $e->getMessage()
+                'message' => 'Erreur serveur'
             ], 500);
         }
     }
@@ -261,9 +264,10 @@ class SettingsController extends Controller
                 'data' => $user
             ]);
         } catch (\Exception $e) {
+            \Log::error('SettingsController@updateUser error: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
-                'message' => $e->getMessage()
+                'message' => 'Erreur serveur'
             ], 500);
         }
     }
@@ -288,9 +292,10 @@ class SettingsController extends Controller
                 'message' => 'Utilisateur supprimé avec succès'
             ]);
         } catch (\Exception $e) {
+            \Log::error('SettingsController@deleteUser error: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
-                'message' => $e->getMessage()
+                'message' => 'Erreur serveur'
             ], 500);
         }
     }
@@ -331,9 +336,10 @@ class SettingsController extends Controller
                 'data' => $user
             ]);
         } catch (\Exception $e) {
+            \Log::error('SettingsController@updateUserPermissions error: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
-                'message' => $e->getMessage()
+                'message' => 'Erreur serveur'
             ], 500);
         }
     }
@@ -351,6 +357,10 @@ class SettingsController extends Controller
                 return response()->json(['success' => false, 'message' => 'Aucun fichier reçu'], 400);
             }
 
+            $request->validate([
+                'background' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
+            ]);
+
             $file = $request->file('background');
             $filename = 'ordonnance_bg_' . $userId . '_' . time() . '.' . $file->getClientOriginalExtension();
             $path = $file->storeAs('ordonnances', $filename, 'public');
@@ -367,8 +377,11 @@ class SettingsController extends Controller
                 'success' => true,
                 'url' => url('/api/settings/ordonnance-background/' . $filename)
             ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json(['success' => false, 'message' => $e->errors()], 422);
         } catch (\Exception $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
+            \Log::error('SettingsController@uploadOrdonnanceBackground error: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => 'Erreur serveur'], 500);
         }
     }
 
@@ -408,6 +421,10 @@ class SettingsController extends Controller
                 return response()->json(['success' => false, 'message' => 'Aucun fichier reçu'], 400);
             }
 
+            $request->validate([
+                'background' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
+            ]);
+
             $file = $request->file('background');
             $filename = 'facture_bg_' . $userId . '_' . time() . '.' . $file->getClientOriginalExtension();
             $path = $file->storeAs('factures', $filename, 'public');
@@ -424,8 +441,11 @@ class SettingsController extends Controller
                 'success' => true,
                 'url' => url('/api/settings/facture-background/' . $filename)
             ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json(['success' => false, 'message' => $e->errors()], 422);
         } catch (\Exception $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
+            \Log::error('SettingsController@uploadFactureBackground error: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => 'Erreur serveur'], 500);
         }
     }
 
@@ -463,6 +483,10 @@ class SettingsController extends Controller
                 return response()->json(['success' => false, 'message' => 'Aucun fichier reçu'], 400);
             }
 
+            $request->validate([
+                'background' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
+            ]);
+
             $file = $request->file('background');
             $filename = 'analyse_bg_' . $userId . '_' . time() . '.' . $file->getClientOriginalExtension();
             $file->storeAs('analyses', $filename, 'public');
@@ -477,8 +501,11 @@ class SettingsController extends Controller
                 'success' => true,
                 'url' => url('/api/settings/analyse-background/' . $filename)
             ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json(['success' => false, 'message' => $e->errors()], 422);
         } catch (\Exception $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
+            \Log::error('SettingsController@uploadAnalyseBackground error: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => 'Erreur serveur'], 500);
         }
     }
 
@@ -516,6 +543,10 @@ class SettingsController extends Controller
                 return response()->json(['success' => false, 'message' => 'Aucun fichier reçu'], 400);
             }
 
+            $request->validate([
+                'background' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
+            ]);
+
             $file = $request->file('background');
             $filename = 'certificate_bg_' . $userId . '_' . time() . '.' . $file->getClientOriginalExtension();
             $path = $file->storeAs('certificates', $filename, 'public');
@@ -530,8 +561,11 @@ class SettingsController extends Controller
                 'success' => true,
                 'url' => url('/api/settings/certificate-background/' . $filename)
             ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json(['success' => false, 'message' => $e->errors()], 422);
         } catch (\Exception $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
+            \Log::error('SettingsController@uploadCertificateBackground error: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => 'Erreur serveur'], 500);
         }
     }
 
