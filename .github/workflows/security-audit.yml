@@ -40,3 +40,25 @@ jobs:
       - name: Audit JS dependencies
         working-directory: Frontend
         run: npm audit --audit-level=high
+
+  pip-audit:
+    name: pip-audit (${{ matrix.service }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service:
+          - Backend/extraction-service
+          - Backend/patient-summary-ai
+          - Backend/whatsapp-reminder-service
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Audit Python dependencies
+        working-directory: ${{ matrix.service }}
+        run: |
+          python -m pip install --quiet pip-audit
+          python -m pip-audit -r requirements.txt
