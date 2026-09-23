@@ -60,7 +60,7 @@ class Appointment extends Model
 
     public function compteRendus()
     {
-        return $this->hasMany(CompteRendu::class, 'id');
+        return $this->hasMany(CompteRendu::class, 'ID_RV');
     }
 
     public function caseDescription()

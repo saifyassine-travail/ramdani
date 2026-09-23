@@ -123,6 +123,22 @@ return [
             'handler' => NullHandler::class,
         ],
 
+        // Dedicated channel for the "Résumé Intelligent du Dossier
+        // Patient" feature (design §14). Separate from the default
+        // 'laravel.log' so this feature's audit-adjacent trail
+        // (patient_ref haché, request_id, provider, latence,
+        // error_code) can be inspected/rotated independently.
+        // PatientSummaryService is the only writer — see its
+        // logging calls for what is (and, importantly, is never)
+        // logged: no summary content, no raw payload, ever.
+        'patient_summary' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/patient_summary.log'),
+            'level' => env('LOG_LEVEL', 'debug'),
+            'days' => env('LOG_DAILY_DAYS', 14),
+            'replace_placeholders' => true,
+        ],
+
         'emergency' => [
             'path' => storage_path('logs/laravel.log'),
         ],

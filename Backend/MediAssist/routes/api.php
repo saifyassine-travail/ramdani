@@ -66,15 +66,19 @@ Route::prefix('patients')->middleware(['auth:sanctum', 'permission:patients'])->
     Route::patch('/{id}/archive', [PatientController::class, 'archive']); // PATCH archive/unarchive
     Route::get('/{id}/last-medicaments', [AppointmentController::class, 'getLastMedicamentsByPatient']);
     Route::get('/{patientId}/case-history', [AppointmentController::class, 'getCaseHistoryByPatient']);
-    // AI dossier summary (proxies to the internal patient-summary microservice)
-    Route::post('/{id}/summary', [App\Http\Controllers\PatientSummaryController::class, 'summarize']);
-
     // Patient Documents
     Route::prefix('{patientId}/documents')->group(function () {
         Route::get('/', [App\Http\Controllers\PatientDocumentController::class, 'index']);
         Route::post('/', [App\Http\Controllers\PatientDocumentController::class, 'store']);
         Route::get('/{documentId}/download', [App\Http\Controllers\PatientDocumentController::class, 'download']);
         Route::delete('/{documentId}', [App\Http\Controllers\PatientDocumentController::class, 'destroy']);
+    });
+
+    // AI-generated patient summary ("Résumé Intelligent du Dossier Patient", design §9)
+    Route::prefix('{id}/summary')->middleware(['auth:sanctum', 'throttle:patient-summary'])->group(function () {
+        Route::post('/', [App\Http\Controllers\PatientSummaryController::class, 'generate']);
+        Route::get('/', [App\Http\Controllers\PatientSummaryController::class, 'show']);
+        Route::delete('/', [App\Http\Controllers\PatientSummaryController::class, 'destroy']);
     });
 
 });

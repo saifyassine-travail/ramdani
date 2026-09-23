@@ -20,15 +20,21 @@ return new class extends Migration
             });
         }
 
-        // Rebuild the composite primary key to include ordonnance_no (Postgres).
-        DB::statement('ALTER TABLE appointment_medicament DROP CONSTRAINT IF EXISTS appointment_medicament_pkey');
-        DB::statement('ALTER TABLE appointment_medicament ADD CONSTRAINT appointment_medicament_pkey PRIMARY KEY ("ID_RV", "ID_Medicament", ordonnance_no)');
+        // Rebuild the composite primary key to include ordonnance_no. Postgres-only
+        // syntax (ALTER TABLE ... DROP CONSTRAINT) — no-op on SQLite, which the test
+        // suite uses; SQLite has no separate named PK constraint to rebuild here.
+        if (DB::connection()->getDriverName() === 'pgsql') {
+            DB::statement('ALTER TABLE appointment_medicament DROP CONSTRAINT IF EXISTS appointment_medicament_pkey');
+            DB::statement('ALTER TABLE appointment_medicament ADD CONSTRAINT appointment_medicament_pkey PRIMARY KEY ("ID_RV", "ID_Medicament", ordonnance_no)');
+        }
     }
 
     public function down(): void
     {
-        DB::statement('ALTER TABLE appointment_medicament DROP CONSTRAINT IF EXISTS appointment_medicament_pkey');
-        DB::statement('ALTER TABLE appointment_medicament ADD CONSTRAINT appointment_medicament_pkey PRIMARY KEY ("ID_RV", "ID_Medicament")');
+        if (DB::connection()->getDriverName() === 'pgsql') {
+            DB::statement('ALTER TABLE appointment_medicament DROP CONSTRAINT IF EXISTS appointment_medicament_pkey');
+            DB::statement('ALTER TABLE appointment_medicament ADD CONSTRAINT appointment_medicament_pkey PRIMARY KEY ("ID_RV", "ID_Medicament")');
+        }
 
         if (Schema::hasColumn('appointment_medicament', 'ordonnance_no')) {
             Schema::table('appointment_medicament', function ($table) {

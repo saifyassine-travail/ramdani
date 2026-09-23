@@ -2,7 +2,7 @@
 #  - adds a Postgres container instead of a native host PostgreSQL
 #  - points the backend at that container
 #  - Ollama is NOT installed: extraction runs in Tesseract-only OCR mode and
-#    the patient-summary service is not started.
+#    patient-summary-ai is not started (its default LLM_PROVIDER=ollama needs it).
 #  - whatsapp-reminder is not started here; it now talks to Meta's Cloud API
 #    over the internet, so it needs no extra docker network — just the
 #    WHATSAPP_* values from Backend/whatsapp-reminder-service/.env.example.

@@ -60,4 +60,9 @@ public function documents()
 {
     return $this->hasMany(PatientDocument::class, 'ID_patient', 'ID_patient');
 }
+
+public function summaries()
+{
+    return $this->hasMany(PatientSummary::class, 'ID_patient', 'ID_patient');
+}
 }

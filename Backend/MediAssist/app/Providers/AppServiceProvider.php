@@ -39,5 +39,14 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('login', function (Request $request) {
             return Limit::perMinute(5)->by($request->input('email') . '|' . $request->ip());
         });
+
+        // Patient AI summary endpoints (design §13): each generation
+        // can trigger an LLM call, so this is deliberately stricter
+        // than a generic API limit. Keyed by user, falling back to IP
+        // for the (theoretically unreachable, auth:sanctum-protected)
+        // unauthenticated case.
+        RateLimiter::for('patient-summary', function (Request $request) {
+            return Limit::perMinute(5)->by($request->user()?->id ?? $request->ip());
+        });
     }
 }
