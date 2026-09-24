@@ -139,6 +139,21 @@ return [
             'replace_placeholders' => true,
         ],
 
+        // OWASP C9 : trail dédié aux événements security.* (échec de
+        // connexion, rate-limit dépassé, accès refusé — voir
+        // ActivityLogger::log()), en plus de la table activity_logs.
+        // Rétention plus longue que le défaut (90j vs 14j) car c'est un
+        // journal d'audit de sécurité, pas un log de debug applicatif —
+        // et défense en profondeur : falsifier la piste d'audit demande
+        // alors de compromettre la base ET le filesystem.
+        'security' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/security.log'),
+            'level' => 'info',
+            'days' => env('LOG_SECURITY_DAYS', 90),
+            'replace_placeholders' => true,
+        ],
+
         'emergency' => [
             'path' => storage_path('logs/laravel.log'),
         ],

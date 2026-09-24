@@ -22,20 +22,56 @@ class ActivityLogger
     {
         try {
             $user ??= self::actingUser();
+            $cleanDescription = self::sanitizeForLog($description);
 
-            return ActivityLog::create([
+            $entry = ActivityLog::create([
                 'user_id'      => $user?->id,
-                'user_name'    => $user?->name,
+                'user_name'    => self::sanitizeForLog($user?->name),
                 'action'       => $action,
-                'description'  => $description,
+                'description'  => $cleanDescription,
                 'subject_type' => $subject ? class_basename($subject) : null,
                 'subject_id'   => $subject ? (string) ($subject->getKey() ?? null) : null,
                 'ip_address'   => request()?->ip(),
             ]);
+
+            // Defense in depth (OWASP C9) : les événements de sécurité vont
+            // aussi dans un fichier dédié, séparé de la table activity_logs
+            // — un attaquant qui altère la base doit alors aussi compromettre
+            // le filesystem pour effacer complètement ses traces. Utilise la
+            // description déjà assainie : sans ça, un \r\n dans une valeur
+            // utilisateur casserait quand même l'intégrité ligne-par-ligne
+            // de ce fichier, même si la table activity_logs, elle, est propre.
+            if (str_starts_with($action, 'security.')) {
+                Log::channel('security')->info($action, [
+                    'description' => $cleanDescription,
+                    'user_id' => $user?->id,
+                    'ip' => request()?->ip(),
+                ]);
+            }
+
+            return $entry;
         } catch (\Throwable $e) {
             Log::warning('ActivityLogger::log failed: ' . $e->getMessage());
             return null;
         }
+    }
+
+    /**
+     * Retire les caractères de contrôle (dont \r\n) d'une chaîne avant de
+     * l'écrire dans un journal — empêche l'injection de fausses entrées de
+     * log ou la corruption de l'affichage/export (OWASP C9). Échappe plutôt
+     * que supprime le contenu utile : remplace par un espace, ne tronque
+     * l'information que si elle dépasse $maxLength.
+     */
+    private static function sanitizeForLog(?string $value, int $maxLength = 500): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $clean = preg_replace('/[\x00-\x1F\x7F]/', ' ', $value);
+
+        return mb_substr(trim($clean), 0, $maxLength);
     }
 
     /**

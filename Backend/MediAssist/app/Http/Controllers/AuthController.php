@@ -40,6 +40,13 @@ class AuthController extends Controller
         ]);
 
         if (!Auth::attempt(['email' => $credentials['email'], 'password' => $credentials['password']])) {
+            // OWASP C9 : trace un échec de connexion (aucun user_id — le
+            // compte n'est pas résolu ici, seulement l'email tenté + l'IP,
+            // capturée automatiquement par ActivityLogger::log).
+            ActivityLogger::log(
+                'security.login_failed',
+                "Échec de connexion pour {$credentials['email']}"
+            );
             return response()->json(['message' => 'Invalid credentials'], 401);
         }
 
