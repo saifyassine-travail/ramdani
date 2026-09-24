@@ -150,13 +150,71 @@ class NewsController extends Controller
 
     // ── HTTP ────────────────────────────────────────────────────────────
 
-    private function get(string $url, int $timeout = 25): string
+    /**
+     * OWASP C10 (SSRF) : rejette toute URL dont l'hôte résout vers une IP
+     * privée/loopback/link-local/réservée. Nécessaire car enrichImages()
+     * fait une deuxième requête serveur vers une URL EXTRAITE DU CONTENU
+     * externe (le <link> d'un item RSS/HTML) — pas une constante fixe. Si
+     * une des sources est compromise/usurpée, elle pourrait sinon faire
+     * pointer cette URL vers le réseau interne (ex. endpoint metadata
+     * cloud 169.254.169.254, un service Docker interne, etc.). Appliqué
+     * aussi aux 8 sources fixes en défense en profondeur.
+     */
+    private function assertSafeUrl(string $url): void
     {
-        return Http::withHeaders([
+        $parts = parse_url($url);
+        if (!$parts || !in_array($parts['scheme'] ?? '', ['http', 'https'], true) || empty($parts['host'])) {
+            throw new \RuntimeException('URL non autorisée (schéma ou hôte invalide)');
+        }
+
+        $host = $parts['host'];
+        $ips = filter_var($host, FILTER_VALIDATE_IP) ? [$host] : (gethostbynamel($host) ?: []);
+        if (empty($ips)) {
+            throw new \RuntimeException('URL non autorisée (résolution DNS impossible)');
+        }
+        foreach ($ips as $ip) {
+            if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+                throw new \RuntimeException('URL non autorisée (IP privée ou réservée)');
+            }
+        }
+    }
+
+    /**
+     * $verifyTls = false désactive la vérification du certificat TLS —
+     * n'est utilisé que pour sante.gov.ma (voir fetchSanteGov), le seul
+     * des 8 flux dont la chaîne de certificats est incomplète en
+     * conditions réelles ("SSL certificate problem: unable to get local
+     * issuer certificate", testé le 2026-09-24). Les 7 autres sources
+     * répondent avec un certificat valide et gardent la vérification
+     * activée (OWASP C10 : un attaquant MITM pourrait sinon injecter
+     * lui-même le <link> malveillant exploité par enrichImages()).
+     */
+    private function get(string $url, int $timeout = 25, bool $verifyTls = true): string
+    {
+        $this->assertSafeUrl($url);
+
+        $request = Http::withHeaders([
             'User-Agent' => self::UA,
             'Accept' => 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
             'Accept-Language' => 'fr-FR,fr;q=0.9,en;q=0.8',
-        ])->timeout($timeout)->withoutVerifying()->get($url)->throw()->body();
+        ])->timeout($timeout)->withOptions([
+            'allow_redirects' => [
+                'max' => 3,
+                'protocols' => ['http', 'https'],
+                // Revalide CHAQUE saut de redirection — empêche le
+                // contournement classique où l'URL initiale est saine mais
+                // redirige ensuite vers une IP interne.
+                'on_redirect' => function ($request, $response, $uri) {
+                    $this->assertSafeUrl((string) $uri);
+                },
+            ],
+        ]);
+
+        if (!$verifyTls) {
+            $request = $request->withoutVerifying();
+        }
+
+        return $request->get($url)->throw()->body();
     }
 
     // ── Parseurs ────────────────────────────────────────────────────────
@@ -167,7 +225,11 @@ class NewsController extends Controller
         $body = $this->get($src['url'], 20);
 
         $prev = libxml_use_internal_errors(true);
-        $xml = simplexml_load_string($body);
+        // LIBXML_NONET (OWASP C10) : interdit tout accès réseau pendant le
+        // parsing (chargement d'entités externes/DTD via URL) — défense en
+        // profondeur contre XXE, même si PHP ≥ 8 désactive déjà la
+        // substitution d'entités externes par défaut.
+        $xml = simplexml_load_string($body, 'SimpleXMLElement', LIBXML_NONET);
         libxml_use_internal_errors($prev);
         if (!$xml || !isset($xml->channel->item)) {
             return [];
@@ -234,7 +296,10 @@ class NewsController extends Controller
     /** Ministère de la Santé : appels à candidature et activités (SharePoint). */
     private function fetchSanteGov(string $code, array $src): array
     {
-        $html = $this->get($src['url'], 35);
+        // Chaîne de certificats incomplète côté serveur (testé en conditions
+        // réelles) — pas de vérification TLS possible pour cette source
+        // précise. Voir le commentaire de get() pour le détail.
+        $html = $this->get($src['url'], 35, verifyTls: false);
         $re = '/<span>\s*(\d{2}\/\d{2}\/\d{4})\s*<\/span>\s*-?\s*<a[^>]*href="([^"]+)"[^>]*title="([^"]{10,200})"/s';
         if (!preg_match_all($re, $html, $m, PREG_SET_ORDER)) {
             return [];
