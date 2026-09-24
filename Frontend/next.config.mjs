@@ -43,6 +43,13 @@ const nextConfig = {
     ]
   },
   async headers() {
+    // Origine backend réelle (au-delà du proxy /api/* de rewrites() ci-dessus),
+    // utilisée par ex. pour charger des images de dossier directement depuis
+    // NEXT_PUBLIC_API_URL — même dérivation que Frontend/lib/api.ts.
+    const backendOrigin = new URL(
+      process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api"
+    ).origin
+
     return [
       {
         source: "/:path*",
@@ -51,6 +58,41 @@ const nextConfig = {
           { key: "X-Frame-Options", value: "DENY" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Permissions-Policy", value: "geolocation=(), microphone=(), camera=()" },
+          {
+            // OWASP C8 : un CSP par nonce a été testé et abandonné — la
+            // majorité des pages sont pré-rendues statiquement au build
+            // (rendu ○ Static), et un nonce doit être unique par requête,
+            // ce qui est impossible à injecter dans une page figée au
+            // build (testé : ça casse l'hydratation Next.js sur toutes les
+            // pages statiques). 'unsafe-inline' est donc accepté sur
+            // script-src comme sur style-src — compromis documenté dans
+            // docs/SECURITE-C8-*.md. Le CSP reste utile pour object-src,
+            // frame-ancestors, base-uri, form-action, connect-src, img-src.
+            key: "Content-Security-Policy",
+            value: [
+              "default-src 'self'",
+              "script-src 'self' 'unsafe-inline'",
+              "style-src 'self' 'unsafe-inline'",
+              `img-src 'self' data: ${backendOrigin}`,
+              `connect-src 'self' ${backendOrigin}`,
+              "font-src 'self'",
+              "object-src 'none'",
+              "frame-ancestors 'none'",
+              "base-uri 'self'",
+              "form-action 'self'",
+            ].join("; "),
+          },
+        ],
+      },
+      {
+        // Strict-Transport-Security : uniquement quand un proxy amont
+        // signale du HTTPS (x-forwarded-proto) — l'app tourne en HTTP
+        // simple en dev, l'émettre inconditionnellement n'aurait aucun
+        // effet protecteur et pourrait piéger un déploiement sans TLS.
+        source: "/:path*",
+        has: [{ type: "header", key: "x-forwarded-proto", value: "https" }],
+        headers: [
+          { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
         ],
       },
     ]
