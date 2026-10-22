@@ -11,6 +11,8 @@ services:
       - /var/www/vendor
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    depends_on:
+      - redis
     environment:
       DB_CONNECTION: pgsql
       # Uses the native Windows PostgreSQL install (real data), not a container DB.
@@ -18,11 +20,24 @@ services:
       DB_PORT: 5432
       DB_DATABASE: mediassist
       DB_USERNAME: postgres
-      DB_PASSWORD: root
+      # OWASP C2: externalized like WHATSAPP_TOKEN below — `root` stays the
+      # local-dev default so nothing breaks without a .env override, but a
+      # real deployment can now set DB_PASSWORD without editing this
+      # committed file.
+      DB_PASSWORD: "${DB_PASSWORD:-root}"
       # Internal docker hostname for the CIN OCR proxy route (/api/extract-cin)
       EXTRACTION_SERVICE_URL: http://extraction:8100
       # Internal docker hostname for the patient-summary-ai proxy route (/api/patients/{id}/summary)
       DJANGO_AI_BASE_URL: http://patient-summary-ai:8002
+      # Rate limiting (OWASP A04) reads the default cache store. On a shared
+      # Redis it stays global; on the per-container file/database store it
+      # would silently become per-instance as soon as this scales out.
+      # Note: CACHE_STORE, not CACHE_DRIVER — the latter is a dead Laravel 10
+      # key that Laravel 11+ ignores. phpredis is already built into the image
+      # (see Backend/MediAssist/Dockerfile), so no REDIS_CLIENT override.
+      CACHE_STORE: redis
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
 
   extraction:
     build:
@@ -67,7 +82,7 @@ services:
       DB_PORT: 5432
       DB_DATABASE: mediassist
       DB_USERNAME: postgres
-      DB_PASSWORD: root
+      DB_PASSWORD: "${DB_PASSWORD:-root}"
       CLINIC_TIMEZONE: Africa/Casablanca
       DEFAULT_COUNTRY_CODE: "212"
       # Meta WhatsApp Cloud API (official) — see Backend/whatsapp-reminder-service/

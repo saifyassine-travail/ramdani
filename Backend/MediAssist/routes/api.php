@@ -17,6 +17,7 @@ use App\Http\Controllers\ClosedDayController;
 use App\Http\Controllers\CustomDocumentController;
 use App\Http\Controllers\StatisticsController;
 use App\Http\Controllers\ResearchCaseController;
+use App\Http\Controllers\TwoFactorController;
 
 
 
@@ -30,11 +31,15 @@ Route::middleware(['api', 'auth:sanctum'])->group(function () {
         Route::post('/update-status', [AppointmentController::class, 'updateStatus']);
         Route::post('/reorder', [AppointmentController::class, 'reorder']);
         Route::post('/toggle-mutuelle', [AppointmentController::class, 'toggleMutuelle']);
-        Route::post('/toggle-free-consultation', [AppointmentController::class, 'toggleFreeConsultation']);
+        // OWASP A04: financial actions were auth:sanctum only — any staff
+        // role (incl. receptionist) could set an arbitrary price or zero
+        // out a due payment. Restricted to the roles who actually decide
+        // pricing; update-status stays open to all staff (queue management).
+        Route::post('/toggle-free-consultation', [AppointmentController::class, 'toggleFreeConsultation'])->middleware('role:admin,doctor');
         Route::put('/{id}/details', [AppointmentController::class, 'editAppointmentDetails']);
         Route::get('/{id}/last-info', [AppointmentController::class, 'getLastAppointmentInfo']);
-        Route::post('/update-price', [AppointmentController::class, 'updatePrice']);
-        Route::post('/update-credit', [AppointmentController::class, 'updateCredit']);
+        Route::post('/update-price', [AppointmentController::class, 'updatePrice'])->middleware('role:admin,doctor');
+        Route::post('/update-credit', [AppointmentController::class, 'updateCredit'])->middleware('role:admin,doctor');
         Route::get('/{id}/edit-data', [AppointmentController::class, 'showEditData']);
         Route::get('/search-medicaments', [AppointmentController::class, 'searchMedicaments']);
         Route::get('/search-analyses', [AppointmentController::class, 'searchAnalyses']);
@@ -69,7 +74,7 @@ Route::prefix('patients')->middleware(['auth:sanctum', 'permission:patients'])->
     // Patient Documents
     Route::prefix('{patientId}/documents')->group(function () {
         Route::get('/', [App\Http\Controllers\PatientDocumentController::class, 'index']);
-        Route::post('/', [App\Http\Controllers\PatientDocumentController::class, 'store']);
+        Route::post('/', [App\Http\Controllers\PatientDocumentController::class, 'store'])->middleware('throttle:heavy-upload');
         Route::get('/{documentId}/download', [App\Http\Controllers\PatientDocumentController::class, 'download']);
         Route::delete('/{documentId}', [App\Http\Controllers\PatientDocumentController::class, 'destroy']);
     });
@@ -90,7 +95,7 @@ Route::prefix('research-cases')->group(function () {
 });
 
 // CIN card OCR (proxies to the internal extraction microservice, single host for mobile clients)
-Route::post('/extract-cin', [App\Http\Controllers\CinExtractionController::class, 'extract'])->middleware('auth:sanctum');
+Route::post('/extract-cin', [App\Http\Controllers\CinExtractionController::class, 'extract'])->middleware(['auth:sanctum', 'throttle:heavy-upload']);
 
 // MEDICAMENTS
 Route::prefix("medicaments")->middleware(['auth:sanctum', 'permission:medicaments'])->controller(MedicamentController::class)->group(function () {
@@ -110,7 +115,7 @@ Route::prefix("medicaments")->middleware(['auth:sanctum', 'permission:medicament
 Route::prefix('medicaments')->middleware(['auth:sanctum', 'permission:medicaments'])->controller(MedicamentReferenceController::class)->group(function () {
     Route::get('/reference/search', 'search');
     Route::get('/reference/coverage', 'coverage');
-    Route::post('/reference/import', 'import');
+    Route::post('/reference/import', 'import')->middleware('throttle:bulk-import');
     Route::get('{id}/remboursement', 'remboursement');
     Route::get('{id}/equivalents', 'equivalents');
 });
@@ -174,13 +179,25 @@ Route::prefix('medecin')->middleware('auth:sanctum')->group(function () {
 
 
 Route::get('/setup/status', [SetupController::class, 'status']);
-Route::post('/setup/create-admin', [SetupController::class, 'createAdmin']);
+Route::post('/setup/create-admin', [SetupController::class, 'createAdmin'])->middleware('throttle:account-security');
 
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth:sanctum');
-Route::post('/logout-all', [AuthController::class, 'logoutAll'])->middleware('auth:sanctum');
+Route::post('/logout-all', [AuthController::class, 'logoutAll'])->middleware(['auth:sanctum', 'throttle:account-security']);
 Route::get('/user', [AuthController::class, 'user'])->middleware('auth:sanctum');
-Route::put('/user/profile', [AuthController::class, 'updateProfile'])->middleware('auth:sanctum');
+Route::put('/user/profile', [AuthController::class, 'updateProfile'])->middleware(['auth:sanctum', 'throttle:account-security']);
+
+// DOUBLE AUTHENTIFICATION (OWASP A07)
+// Deuxième étape de connexion : publique par nécessité (l'utilisateur n'a
+// pas encore de token à ce stade), donc throttle serré — un code TOTP ne
+// fait que 6 chiffres.
+Route::post('/login/two-factor', [TwoFactorController::class, 'loginChallenge'])->middleware('throttle:two-factor');
+
+Route::prefix('user/two-factor')->middleware(['auth:sanctum', 'throttle:account-security'])->controller(TwoFactorController::class)->group(function () {
+    Route::post('/enroll', 'enroll');
+    Route::post('/confirm', 'confirm');
+    Route::delete('/', 'disable');
+});
 
 
 
@@ -219,18 +236,18 @@ Route::prefix('settings')->middleware('auth:sanctum')->group(function () {
 
     Route::middleware('permission:settings')->group(function () {
         Route::put('/', [App\Http\Controllers\SettingsController::class, 'updateUserSettings']);
-        Route::post('/upload-background', [App\Http\Controllers\SettingsController::class, 'uploadOrdonnanceBackground']);
-        Route::post('/upload-facture-background', [App\Http\Controllers\SettingsController::class, 'uploadFactureBackground']);
-        Route::post('/upload-certificate-background', [App\Http\Controllers\SettingsController::class, 'uploadCertificateBackground']);
-        Route::post('/upload-analyse-background', [App\Http\Controllers\SettingsController::class, 'uploadAnalyseBackground']);
+        Route::post('/upload-background', [App\Http\Controllers\SettingsController::class, 'uploadOrdonnanceBackground'])->middleware('throttle:heavy-upload');
+        Route::post('/upload-facture-background', [App\Http\Controllers\SettingsController::class, 'uploadFactureBackground'])->middleware('throttle:heavy-upload');
+        Route::post('/upload-certificate-background', [App\Http\Controllers\SettingsController::class, 'uploadCertificateBackground'])->middleware('throttle:heavy-upload');
+        Route::post('/upload-analyse-background', [App\Http\Controllers\SettingsController::class, 'uploadAnalyseBackground'])->middleware('throttle:heavy-upload');
     });
 });
 
 // USER MANAGEMENT (Admin only)
 Route::prefix('users')->middleware(['auth:sanctum', 'role:admin'])->group(function () {
     Route::get('/', [App\Http\Controllers\SettingsController::class, 'getUsers']);
-    Route::post('/', [App\Http\Controllers\SettingsController::class, 'createUser']);
-    Route::put('/{id}', [App\Http\Controllers\SettingsController::class, 'updateUser']);
+    Route::post('/', [App\Http\Controllers\SettingsController::class, 'createUser'])->middleware('throttle:account-security');
+    Route::put('/{id}', [App\Http\Controllers\SettingsController::class, 'updateUser'])->middleware('throttle:account-security');
     Route::put('/{id}/permissions', [App\Http\Controllers\SettingsController::class, 'updateUserPermissions']);
     Route::delete('/{id}', [App\Http\Controllers\SettingsController::class, 'deleteUser']);
 });
@@ -251,7 +268,9 @@ Route::post('/security/log-page-access-denied', [App\Http\Controllers\ActivityCo
     ->middleware('auth:sanctum');
 
 // BACKUP & GOOGLE DRIVE SYNC
-Route::prefix('backup')->middleware('auth:sanctum')->group(function () {
+// OWASP A04: was auth:sanctum only — any authenticated staff member (nurse,
+// receptionist) could export/restore/delete a full database backup.
+Route::prefix('backup')->middleware(['auth:sanctum', 'role:admin', 'throttle:backup-ops'])->group(function () {
     Route::post('/create', [App\Http\Controllers\BackupController::class, 'createBackup']);
     Route::get('/export', [App\Http\Controllers\BackupController::class, 'exportLocal']);
     Route::get('/list', [App\Http\Controllers\BackupController::class, 'listBackups']);
@@ -263,7 +282,7 @@ Route::prefix('backup')->middleware('auth:sanctum')->group(function () {
 
 // ACTUALITÉS MÉDICALES — agrégation des sources officielles marocaines
 // (ANAM, CNSS, medicament.ma). Mise en cache 30 min côté serveur.
-Route::get('/news', [App\Http\Controllers\NewsController::class, 'index']);
+Route::get('/news', [App\Http\Controllers\NewsController::class, 'index'])->middleware('throttle:news-feed');
 
 // JOURS DE FERMETURE — congés / absences du médecin.
 // La lecture est ouverte (l'interface de prise de RDV doit griser ces jours) ;

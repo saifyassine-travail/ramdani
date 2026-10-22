@@ -12,6 +12,7 @@ import { Separator } from "@/components/ui/separator"
 import { apiClient, UserProfile } from "@/lib/api"
 import { useToast } from "@/hooks/use-toast"
 import { useAuth } from "@/hooks/use-auth"
+import TwoFactorSetup from "@/components/two-factor-setup"
 import { Loader2, ShieldAlert } from "lucide-react"
 
 // Icons - unchanged
@@ -69,6 +70,9 @@ export default function ProfilePage() {
   const [isEditing, setIsEditing] = useState(false)
   const [loading, setLoading] = useState(true)
   const [loggingOutAll, setLoggingOutAll] = useState(false)
+  // État réel du second facteur, lu depuis GET /api/settings (dérivé de
+  // users.two_factor_confirmed_at côté backend).
+  const [twoFactorEnabled, setTwoFactorEnabled] = useState(false)
   const { toast } = useToast()
   const { logoutAllDevices } = useAuth()
 
@@ -91,6 +95,11 @@ export default function ProfilePage() {
 
   useEffect(() => {
     fetchProfile()
+    // L'état du second facteur vient des réglages, pas du profil.
+    apiClient
+      .getUserSettings()
+      .then((r) => setTwoFactorEnabled(Boolean((r.data as any)?.two_factor_enabled)))
+      .catch(() => setTwoFactorEnabled(false))
   }, [])
 
   const fetchProfile = async () => {
@@ -286,9 +295,13 @@ export default function ProfilePage() {
                   <ShieldAlert className="h-4 w-4 text-amber-600" />
                   Sécurité
                 </CardTitle>
-                <CardDescription>Gérez vos sessions actives</CardDescription>
+                <CardDescription>Double authentification et sessions actives</CardDescription>
               </CardHeader>
-              <CardContent>
+              <CardContent className="space-y-4">
+                <TwoFactorSetup
+                  enabled={twoFactorEnabled}
+                  onChanged={() => setTwoFactorEnabled((v) => !v)}
+                />
                 <Button
                   variant="outline"
                   className="w-full text-red-600 hover:text-red-700 hover:bg-red-50 bg-transparent"

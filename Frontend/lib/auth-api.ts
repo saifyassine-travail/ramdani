@@ -16,6 +16,15 @@ export interface AuthResponse {
   user?: User
   error?: string
   errors?: Record<string, string[]>
+  /**
+   * Le mot de passe est bon mais le second facteur reste à fournir : aucun
+   * token n'a été émis. L'appelant doit demander le code puis appeler
+   * `loginTwoFactor(challenge, code)`.
+   */
+  twoFactorRequired?: boolean
+  challenge?: string
+  /** Renseigné après une connexion par code de récupération, pour alerter. */
+  recoveryCodesRemaining?: number | null
 }
 
 const TOKEN_KEY = "auth_token"
@@ -124,6 +133,16 @@ class AuthApiClient {
         }
       }
 
+      // Double authentification active : le backend n'a volontairement PAS
+      // émis de token, seulement un défi à courte durée de vie.
+      if (data.two_factor_required) {
+        return {
+          success: false,
+          twoFactorRequired: true,
+          challenge: data.challenge,
+        }
+      }
+
       if (data.token) {
         saveAuthToken(data.token)
       }
@@ -139,6 +158,93 @@ class AuthApiClient {
         message: "Erreur réseau. Veuillez réessayer.",
         error: error instanceof Error ? error.message : "Unknown error",
       }
+    }
+  }
+
+  /**
+   * Deuxième étape de la connexion : échange le défi + un code (TOTP ou
+   * code de récupération) contre le token.
+   */
+  async loginTwoFactor(challenge: string, code: string): Promise<AuthResponse> {
+    try {
+      const response = await fetch(`${this.baseURL}/login/two-factor`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({ challenge, code }),
+      })
+
+      const data = await response.json()
+
+      if (!response.ok || !data.token) {
+        return {
+          success: false,
+          message: data.message || "Code invalide.",
+        }
+      }
+
+      saveAuthToken(data.token)
+
+      return {
+        success: true,
+        user: data.user,
+        recoveryCodesRemaining: data.recovery_codes_remaining ?? null,
+      }
+    } catch (error) {
+      console.error("[2fa] Network error:", error)
+      return {
+        success: false,
+        message: "Erreur réseau. Veuillez réessayer.",
+      }
+    }
+  }
+
+  /** Démarre un enrôlement : renvoie le secret et le QR à scanner. */
+  async enrollTwoFactor(): Promise<{ success: boolean; secret?: string; qrCode?: string; message?: string }> {
+    try {
+      const response = await fetch(`${this.baseURL}/user/two-factor/enroll`, {
+        method: "POST",
+        headers: { Accept: "application/json", ...this.authHeaders() },
+      })
+      const data = await response.json()
+      return response.ok
+        ? { success: true, secret: data.secret, qrCode: data.qr_code }
+        : { success: false, message: data.message || "Échec de l'enrôlement." }
+    } catch {
+      return { success: false, message: "Erreur réseau." }
+    }
+  }
+
+  /** Confirme l'enrôlement et récupère les codes de secours (affichés une seule fois). */
+  async confirmTwoFactor(code: string): Promise<{ success: boolean; recoveryCodes?: string[]; message?: string }> {
+    try {
+      const response = await fetch(`${this.baseURL}/user/two-factor/confirm`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json", ...this.authHeaders() },
+        body: JSON.stringify({ code }),
+      })
+      const data = await response.json()
+      return response.ok
+        ? { success: true, recoveryCodes: data.recovery_codes }
+        : { success: false, message: data.message || "Code invalide." }
+    } catch {
+      return { success: false, message: "Erreur réseau." }
+    }
+  }
+
+  async disableTwoFactor(password: string): Promise<{ success: boolean; message?: string }> {
+    try {
+      const response = await fetch(`${this.baseURL}/user/two-factor`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json", Accept: "application/json", ...this.authHeaders() },
+        body: JSON.stringify({ password }),
+      })
+      const data = await response.json()
+      return { success: response.ok, message: data.message }
+    } catch {
+      return { success: false, message: "Erreur réseau." }
     }
   }
 

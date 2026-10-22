@@ -42,11 +42,27 @@ class ActivityLogger
             // utilisateur casserait quand même l'intégrité ligne-par-ligne
             // de ce fichier, même si la table activity_logs, elle, est propre.
             if (str_starts_with($action, 'security.')) {
-                Log::channel('security')->info($action, [
+                $context = [
                     'description' => $cleanDescription,
                     'user_id' => $user?->id,
                     'ip' => request()?->ip(),
-                ]);
+                ];
+
+                Log::channel('security')->info($action, $context);
+
+                // Alerting externe (OWASP A09) : inactif tant que
+                // LOG_SLACK_WEBHOOK_URL est vide — le canal 'slack' lèverait
+                // une exception sur une URL absente. try/catch DÉDIÉ : un
+                // webhook injoignable (réseau coupé, URL révoquée) ne doit
+                // jamais faire échouer l'action auditée ni masquer les deux
+                // écritures ci-dessus, qui sont la vraie piste d'audit.
+                if (!empty(config('logging.channels.slack.url'))) {
+                    try {
+                        Log::channel('slack')->critical($action, $context);
+                    } catch (\Throwable $e) {
+                        Log::warning('ActivityLogger: alerte Slack non envoyée: ' . $e->getMessage());
+                    }
+                }
             }
 
             return $entry;

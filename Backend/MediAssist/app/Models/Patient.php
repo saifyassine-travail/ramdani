@@ -33,6 +33,21 @@ class Patient extends Model
         'photo_base64',
     ];
 
+    protected $casts = [
+        // OWASP C2 : scan de pièce d'identité, jamais recherché en SQL —
+        // chiffré au repos. CIN/guardian_cin/phone_num/notes restent en
+        // clair volontairement : ils sont recherchés en ILIKE
+        // (PatientController::search) et le chiffrement Laravel produit un
+        // texte différent à chaque sauvegarde, rendant ILIKE inutilisable
+        // (voir docs/SECURITE-C2-CRYPTOGRAPHIE.md pour le compromis retenu).
+        'photo_base64' => 'encrypted',
+        // Retiré de la recherche ILIKE (PatientController::search) pour
+        // pouvoir être chiffré : c'était le seul filtre SQL sur ce champ.
+        // CIN/guardian_cin/phone_num restent volontairement en clair — la
+        // recherche par sous-chaîne dessus est conservée (décision produit).
+        'notes' => 'encrypted',
+    ];
+
     public function Appointment(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
         return $this->hasMany(Appointment::class, 'ID_patient');

@@ -23,9 +23,13 @@ interface LoginFormValues {
 }
 
 export default function LoginScreen() {
-  const { login } = useAuth();
+  const { login, loginTwoFactor } = useAuth();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  // Défi de double authentification : non vide = mot de passe accepté, il ne
+  // reste que le code à saisir (OWASP A07).
+  const [challenge, setChallenge] = useState<string | null>(null);
+  const [code, setCode] = useState("");
 
   const {
     control,
@@ -38,10 +42,93 @@ export default function LoginScreen() {
     setIsSubmitting(true);
     const result = await login(values.email.trim(), values.password);
     setIsSubmitting(false);
+    if (result.twoFactorRequired && result.challenge) {
+      setChallenge(result.challenge);
+      return;
+    }
     if (!result.success) {
       setServerError(result.message ?? "Échec de la connexion");
     }
   };
+
+  const onSubmitCode = async () => {
+    if (!challenge) return;
+    setServerError(null);
+    setIsSubmitting(true);
+    const result = await loginTwoFactor(challenge, code.trim());
+    setIsSubmitting(false);
+    if (!result.success) {
+      setServerError(result.message ?? "Code invalide");
+      setCode("");
+    }
+  };
+
+  // Étape 2 : vérification du second facteur.
+  if (challenge) {
+    return (
+      <LinearGradient colors={["#eff6ff", "#e0e7ff"]} style={styles.gradient}>
+        <SafeAreaView style={styles.safeArea}>
+          <KeyboardAvoidingView
+            behavior={Platform.OS === "ios" ? "padding" : undefined}
+            style={styles.container}
+          >
+            <View style={styles.card}>
+              <LinearGradient colors={[colors.primary, colors.primaryDark]} style={styles.logo}>
+                <Feather name="shield" size={28} color={colors.white} />
+              </LinearGradient>
+              <Text style={styles.title}>Vérification</Text>
+              <Text style={styles.subtitle}>
+                Saisissez le code de votre application d&apos;authentification, ou un code de secours
+              </Text>
+
+              {serverError ? (
+                <View style={styles.errorBox}>
+                  <Text style={styles.errorBoxText}>{serverError}</Text>
+                </View>
+              ) : null}
+
+              <View style={styles.field}>
+                <Text style={styles.label}>Code de vérification</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="123456"
+                  autoCapitalize="characters"
+                  autoCorrect={false}
+                  autoFocus
+                  value={code}
+                  onChangeText={setCode}
+                  editable={!isSubmitting}
+                />
+              </View>
+
+              <Pressable
+                style={({ pressed }) => [
+                  styles.button,
+                  pressed && styles.buttonPressed,
+                  isSubmitting && styles.buttonDisabled,
+                ]}
+                onPress={onSubmitCode}
+                disabled={isSubmitting}
+              >
+                <Text style={styles.buttonText}>{isSubmitting ? "Vérification..." : "Valider"}</Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => {
+                  setChallenge(null);
+                  setCode("");
+                  setServerError(null);
+                }}
+                disabled={isSubmitting}
+              >
+                <Text style={styles.subtitle}>Retour</Text>
+              </Pressable>
+            </View>
+          </KeyboardAvoidingView>
+        </SafeAreaView>
+      </LinearGradient>
+    );
+  }
 
   return (
     <LinearGradient colors={["#eff6ff", "#e0e7ff"]} style={styles.gradient}>

@@ -26,12 +26,17 @@ class PatientSummaryTest extends TestCase
 
     private function makeUser(): User
     {
-        return User::create([
+        // 'role' is not mass-assignable (OWASP A04) — assign explicitly
+        // after create(), same pattern as SettingsController.
+        $user = User::create([
             'name' => 'Dr Test',
             'email' => 'dr.test@example.com',
             'password' => bcrypt('secret'),
-            'role' => 'admin',
         ]);
+        $user->role = 'admin';
+        $user->save();
+
+        return $user;
     }
 
     public function test_it_belongs_to_a_patient(): void

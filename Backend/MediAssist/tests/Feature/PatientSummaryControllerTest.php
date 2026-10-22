@@ -57,7 +57,7 @@ class PatientSummaryControllerTest extends TestCase
 
     private function makeUser(array $overrides = []): User
     {
-        return User::create(array_merge([
+        $attributes = array_merge([
             'name' => 'Dr Test',
             'email' => 'dr' . random_int(100000, 999999) . '@test.local',
             'password' => bcrypt('secret'),
@@ -67,7 +67,20 @@ class PatientSummaryControllerTest extends TestCase
             // rejects every request with a 403 before it even reaches
             // the controller.
             'permissions' => json_encode(['patients']),
-        ], $overrides));
+        ], $overrides);
+
+        // 'role'/'permissions' are not mass-assignable (OWASP A04) — assign
+        // explicitly after create(), same pattern as SettingsController.
+        $role = $attributes['role'];
+        $permissions = $attributes['permissions'];
+        unset($attributes['role'], $attributes['permissions']);
+
+        $user = User::create($attributes);
+        $user->role = $role;
+        $user->permissions = $permissions;
+        $user->save();
+
+        return $user;
     }
 
     private function successBody(): array

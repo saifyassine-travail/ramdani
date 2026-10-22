@@ -28,6 +28,10 @@ class Appointment extends Model
 
     protected $casts = [
         'medical_acts' => 'array',
+        // OWASP C2 : contenu clinique, jamais recherché en SQL — chiffré
+        // au repos (voir docs/SECURITE-C2-CRYPTOGRAPHIE.md).
+        'diagnostic' => 'encrypted',
+        'notes' => 'encrypted',
     ];
 
     protected $primaryKey = 'ID_RV';

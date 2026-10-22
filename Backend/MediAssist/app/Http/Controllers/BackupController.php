@@ -9,6 +9,7 @@ use App\Services\DatabaseExportService;
 use App\Services\GoogleDriveService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rules\Password;
 use Laravel\Socialite\Facades\Socialite;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Exception;
@@ -117,7 +118,12 @@ class BackupController extends Controller
      */
     public function createBackup(Request $request): JsonResponse
     {
-        $request->validate(['password' => 'required|string|min:6']);
+        // Ce mot de passe dérive la clé AES qui chiffre l'export COMPLET de
+        // la base patients, ensuite déposé sur Google Drive. Contrairement à
+        // un mot de passe de compte (protégé côté serveur par throttle:login,
+        // round C7 → min 8), celui-ci est attaquable hors ligne par quiconque
+        // obtient le fichier : le seuil est donc volontairement plus élevé.
+        $request->validate(['password' => ['required', 'string', Password::min(12)->uncompromised()]]);
 
         $user = $request->user();
 
@@ -175,6 +181,11 @@ class BackupController extends Controller
      */
     public function restoreBackup(Request $request): JsonResponse
     {
+        // Volontairement PAS aligné sur le min:12 de createBackup : ici le
+        // mot de passe sert à DÉCHIFFRER une archive existante. Le durcir
+        // rendrait irrécupérables les sauvegardes créées avant ce
+        // changement (mot de passe plus court, mais déjà fixé dans le
+        // fichier chiffré).
         $request->validate([
             'drive_file_id' => 'required|string',
             'password'      => 'required|string|min:6',

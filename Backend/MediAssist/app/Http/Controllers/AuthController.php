@@ -9,6 +9,7 @@ use Illuminate\Validation\Rules\Password;
 use App\Models\User;
 use App\Models\AppNotification;
 use App\Services\ActivityLogger;
+use App\Services\TwoFactorService;
 
 class AuthController extends Controller
 {
@@ -51,6 +52,18 @@ class AuthController extends Controller
         }
 
         $user = Auth::user();
+
+        // OWASP A07 : mot de passe validé, mais si le second facteur est
+        // actif on n'émet AUCUN token ici. On renvoie un défi opaque à
+        // courte durée de vie ; le token n'est délivré qu'après vérification
+        // du code par TwoFactorController::loginChallenge.
+        if ($user->hasTwoFactorEnabled()) {
+            return response()->json([
+                'two_factor_required' => true,
+                'challenge' => app(TwoFactorService::class)->startChallenge($user),
+            ]);
+        }
+
         // Issue a token scoped to this device, leaving other devices' tokens intact
         $token = $user->createToken($request->input('device_name', 'auth-token'))->plainTextToken;
 

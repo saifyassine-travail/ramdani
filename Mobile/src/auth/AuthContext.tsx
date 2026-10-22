@@ -9,7 +9,14 @@ interface AuthContextValue {
   user: User | null;
   isLoading: boolean;
   isAuthenticated: boolean;
-  login: (email: string, password: string) => Promise<{ success: boolean; message?: string }>;
+  login: (
+    email: string,
+    password: string,
+  ) => Promise<{ success: boolean; message?: string; twoFactorRequired?: boolean; challenge?: string }>;
+  loginTwoFactor: (
+    challenge: string,
+    code: string,
+  ) => Promise<{ success: boolean; message?: string; recoveryCodesRemaining?: number | null }>;
   logout: () => Promise<void>;
 }
 
@@ -69,11 +76,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function login(email: string, password: string) {
     const response = await authApi.login(email, password, deviceName());
+
+    // Double authentification active : pas de token à ce stade, seulement
+    // un défi à courte durée de vie. Sans ce traitement, un compte protégé
+    // par 2FA ne pourrait plus se connecter depuis le mobile.
+    if (response.data?.two_factor_required && response.data?.challenge) {
+      return { success: false, twoFactorRequired: true, challenge: response.data.challenge };
+    }
+
     if (response.success && response.data?.token && response.data?.user) {
       await saveToken(response.data.token);
       await saveUser(response.data.user);
       setUser(response.data.user);
       return { success: true };
+    }
+    return { success: false, message: response.message };
+  }
+
+  async function loginTwoFactor(challenge: string, code: string) {
+    const response = await authApi.loginTwoFactor(challenge, code, deviceName());
+    if (response.success && response.data?.token && response.data?.user) {
+      await saveToken(response.data.token);
+      await saveUser(response.data.user);
+      setUser(response.data.user);
+      return {
+        success: true,
+        recoveryCodesRemaining: response.data.recovery_codes_remaining ?? null,
+      };
     }
     return { success: false, message: response.message };
   }
@@ -90,7 +119,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, isAuthenticated: !!user, login, logout }}>
+    <AuthContext.Provider value={{ user, isLoading, isAuthenticated: !!user, login, loginTwoFactor, logout }}>
       {children}
     </AuthContext.Provider>
   );

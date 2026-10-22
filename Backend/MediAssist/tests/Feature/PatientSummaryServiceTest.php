@@ -77,12 +77,23 @@ class PatientSummaryServiceTest extends TestCase
 
     private function makeUser(array $overrides = []): User
     {
-        return User::create(array_merge([
+        $attributes = array_merge([
             'name' => 'Dr Test',
             'email' => 'dr' . random_int(100000, 999999) . '@test.local',
             'password' => bcrypt('secret'),
             'role' => 'nurse',
-        ], $overrides));
+        ], $overrides);
+
+        // 'role' is not mass-assignable (OWASP A04) — assign explicitly
+        // after create(), same pattern as SettingsController.
+        $role = $attributes['role'];
+        unset($attributes['role']);
+
+        $user = User::create($attributes);
+        $user->role = $role;
+        $user->save();
+
+        return $user;
     }
 
     private function successBody(): array

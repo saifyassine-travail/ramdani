@@ -120,16 +120,24 @@ class DemoDataSeeder extends Seeder
 
     private function ensureDoctor(): User
     {
-        return User::firstOrCreate(
+        // 'role' is not mass-assignable (OWASP A04) — assign explicitly,
+        // same pattern as SettingsController.
+        $doctor = User::firstOrCreate(
             ['email' => 'doctor@mediassist.local'],
             [
                 'name' => 'Dr. Karim Bennani',
                 'password' => Hash::make('password123'),
-                'role' => 'admin',
                 'specialization' => 'Médecine générale',
                 'phone' => '0522334455',
             ]
         );
+
+        if ($doctor->role !== 'admin') {
+            $doctor->role = 'admin';
+            $doctor->save();
+        }
+
+        return $doctor;
     }
 
     private function ensureDoctorSettings(User $doctor): void

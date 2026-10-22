@@ -8,7 +8,14 @@ export interface AuthContextType {
   user: User | null
   isLoading: boolean
   isAuthenticated: boolean
-  login: (email: string, password: string) => Promise<{ success: boolean; message?: string }>
+  login: (
+    email: string,
+    password: string,
+  ) => Promise<{ success: boolean; message?: string; twoFactorRequired?: boolean; challenge?: string }>
+  loginTwoFactor: (
+    challenge: string,
+    code: string,
+  ) => Promise<{ success: boolean; message?: string; recoveryCodesRemaining?: number | null }>
   logout: () => Promise<void>
   logoutAllDevices: () => Promise<void>
   checkAuth: () => Promise<void>
@@ -75,12 +82,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = async (email: string, password: string) => {
     const response = await authApiClient.login(email, password)
+
+    // Double authentification active : le mot de passe est bon mais aucun
+    // token n'a été émis. On remonte le défi à la page de connexion, qui
+    // affichera l'étape de saisie du code.
+    if (response.twoFactorRequired && response.challenge) {
+      return { success: false, twoFactorRequired: true, challenge: response.challenge }
+    }
+
     if (response.success && response.user) {
       clearRequestCache() // never show a previous session's cached data under the new user
       setUser(response.user)
       // Store user in localStorage
       localStorage.setItem("user", JSON.stringify(response.user))
       return { success: true }
+    }
+    return { success: false, message: response.message }
+  }
+
+  /** Deuxième étape : échange le défi + le code contre le token. */
+  const loginTwoFactor = async (challenge: string, code: string) => {
+    const response = await authApiClient.loginTwoFactor(challenge, code)
+    if (response.success && response.user) {
+      clearRequestCache()
+      setUser(response.user)
+      localStorage.setItem("user", JSON.stringify(response.user))
+      return { success: true, recoveryCodesRemaining: response.recoveryCodesRemaining ?? null }
     }
     return { success: false, message: response.message }
   }
@@ -120,6 +147,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isLoading,
         isAuthenticated: !!user,
         login,
+        loginTwoFactor,
         logout,
         logoutAllDevices,
         checkAuth,

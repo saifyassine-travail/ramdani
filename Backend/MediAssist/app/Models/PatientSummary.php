@@ -30,7 +30,13 @@ class PatientSummary extends Model
     ];
 
     protected $casts = [
-        'summary_json' => 'array',
+        // OWASP C2 : le résumé IA contient des données cliniques réelles
+        // (diagnostics, traitements) liées au vrai patient — chiffré au
+        // repos avec la clé applicative (AES-256-CBC via APP_KEY), déchiffré
+        // et JSON-décodé de façon transparente à la lecture. Voir la
+        // migration encrypt_patient_summaries_summary_json_column pour la
+        // conversion des lignes déjà stockées en clair.
+        'summary_json' => 'encrypted:array',
         'requested_at' => 'datetime',
         'completed_at' => 'datetime',
     ];
