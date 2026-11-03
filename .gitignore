@@ -84,3 +84,6 @@ Backend/extraction-service/.venv/
 # outputs (LoRA adapters, merged models, GGUF files). Never commit either.
 summary-lab/data/
 summary-lab/outputs/
+
+# Regenerable Overleaf bundle (duplicates docs/rapport/*.tex + captures/)
+docs/rapport/*_overleaf.zip
