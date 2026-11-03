@@ -635,7 +635,7 @@ const Dashboard = () => {
       if (cd.temperature) vitals.push({ l: "Temp.", v: `${cd.temperature}°` })
       if (cd.spo2) vitals.push({ l: "SpO₂", v: `${cd.spo2}%` })
       if (cd.weight) vitals.push({ l: "Poids", v: `${cd.weight} kg` })
-      if (cd.tall) vitals.push({ l: "Taille", v: `${cd.tall} m` })
+      if (cd.tall) vitals.push({ l: "Taille", v: `${cd.tall} cm` })
 
       // Mesures définies par le cabinet (Réglages → Mesures personnalisées).
       // On part des VALEURS enregistrées dans la fiche, pas de la liste des

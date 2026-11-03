@@ -30,6 +30,7 @@ export default function CompletedAppointmentModal({
   const [credit, setCredit] = useState<string>("")
   const [mutuelle, setMutuelle] = useState<boolean>(false)
   const [saving, setSaving] = useState(false)
+  const [planning, setPlanning] = useState(false)
 
   const isFreeConsultation = Boolean(appointment?.is_free_consultation)
 
@@ -41,27 +42,33 @@ export default function CompletedAppointmentModal({
     setMutuelle(Boolean(appointment.mutuelle))
   }, [open, appointment])
 
+  // Persist whatever changed to payement / credit / mutuelle.
+  // Throws on failure so callers can decide whether to continue.
+  const persistChanges = async () => {
+    if (!appointment) return
+    const id = appointment.ID_RV
+    const newPayement = Number.parseFloat(payement) || 0
+    const newCredit = Number.parseFloat(credit) || 0
+    const origPayement = Number(appointment.payement) || 0
+    const origCredit = Number(appointment.credit) || 0
+    const origMutuelle = Boolean(appointment.mutuelle)
+
+    if (!isFreeConsultation && newPayement !== origPayement) {
+      await apiClient.updatePrice(id, newPayement)
+    }
+    if (newCredit !== origCredit) {
+      await apiClient.updateCredit(id, newCredit)
+    }
+    if (mutuelle !== origMutuelle) {
+      await apiClient.toggleMutuelle(id)
+    }
+  }
+
   const handleSave = async () => {
     if (!appointment) return
     setSaving(true)
     try {
-      const id = appointment.ID_RV
-      const newPayement = Number.parseFloat(payement) || 0
-      const newCredit = Number.parseFloat(credit) || 0
-      const origPayement = Number(appointment.payement) || 0
-      const origCredit = Number(appointment.credit) || 0
-      const origMutuelle = Boolean(appointment.mutuelle)
-
-      if (newPayement !== origPayement) {
-        await apiClient.updatePrice(id, newPayement)
-      }
-      if (newCredit !== origCredit) {
-        await apiClient.updateCredit(id, newCredit)
-      }
-      if (mutuelle !== origMutuelle) {
-        await apiClient.toggleMutuelle(id)
-      }
-
+      await persistChanges()
       onSaved?.("Rendez-vous mis à jour")
       onOpenChange(false)
     } catch {
@@ -71,8 +78,28 @@ export default function CompletedAppointmentModal({
     }
   }
 
+  // Save the edits first, then hand off to the "plan another appointment" flow,
+  // so payement / credit / mutuelle changes aren't lost on the way out.
+  const handlePlanAnother = async () => {
+    if (!appointment) {
+      onPlanAnother?.()
+      return
+    }
+    setPlanning(true)
+    try {
+      await persistChanges()
+      onSaved?.("Rendez-vous mis à jour")
+    } catch {
+      onSaved?.("Erreur lors de la mise à jour")
+    } finally {
+      setPlanning(false)
+      onOpenChange(false)
+      onPlanAnother?.()
+    }
+  }
+
   return (
-    <Dialog open={open} onOpenChange={(o) => !saving && onOpenChange(o)}>
+    <Dialog open={open} onOpenChange={(o) => !saving && !planning && onOpenChange(o)}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-green-700">
@@ -129,22 +156,27 @@ export default function CompletedAppointmentModal({
           {onPlanAnother && (
             <Button
               variant="outline"
-              onClick={() => {
-                onOpenChange(false)
-                onPlanAnother()
-              }}
-              disabled={saving}
+              onClick={handlePlanAnother}
+              disabled={saving || planning}
               className="gap-2"
             >
-              <CalendarPlus className="h-4 w-4" />
-              Planifier un autre RV
+              {planning ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" /> Enregistrement...
+                </>
+              ) : (
+                <>
+                  <CalendarPlus className="h-4 w-4" />
+                  Planifier un autre RV
+                </>
+              )}
             </Button>
           )}
           <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={saving}>
+            <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={saving || planning}>
               Annuler
             </Button>
-            <Button onClick={handleSave} disabled={saving} className="bg-green-600 hover:bg-green-700 text-white">
+            <Button onClick={handleSave} disabled={saving || planning} className="bg-green-600 hover:bg-green-700 text-white">
               {saving ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Enregistrement...

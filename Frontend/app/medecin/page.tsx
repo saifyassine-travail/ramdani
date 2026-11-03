@@ -126,11 +126,14 @@ const DoctorDashboard = () => {
       const rawData = response.data as any
       const actualData = rawData.data || rawData
 
+      // Laravel serializes the caseDescription relation as "case_description".
+      const withCase = (a: any) => (a ? { ...a, caseDescription: a.caseDescription ?? a.case_description } : a)
+
       const transformedData: DashboardData = {
         totalPatients: Number(actualData.totalPatients || 0),
         todayPatients: Number(actualData.todayPatients || 0),
         activeAppointments: Number(actualData.activeAppointments || 0),
-        currentPatient: actualData.currentPatient || null,
+        currentPatient: withCase(actualData.currentPatient) || null,
         waitingPatients: actualData.waitingPatients || [],
         preparingPatients: actualData.preparingPatients || [],
         completedPatients: actualData.completedTodayPatients || actualData.completedPatients || [],
@@ -147,7 +150,7 @@ const DoctorDashboard = () => {
           completed: actualData.completedTodayPatients?.length || actualData.completedPatients?.length || 0,
           cancelled: actualData.cancelledTodayPatients?.length || actualData.cancelledPatients?.length || 0,
         },
-        patientHistory: actualData.patientHistory || [],
+        patientHistory: (actualData.patientHistory || []).map(withCase),
       }
 
       setData(transformedData)
@@ -510,7 +513,7 @@ const DoctorDashboard = () => {
                           ["Temp.", cd.temperature ? `${cd.temperature} °C` : null],
                           ["SpO₂", cd.spo2 ? `${cd.spo2} %` : null],
                           ["Poids", cd.weight ? `${cd.weight} kg` : null],
-                          ["Taille", cd.tall ? `${cd.tall} m` : null],
+                          ["Taille", cd.tall ? `${cd.tall} cm` : null],
                         ].filter(([, v]) => v) as [string, string][]
                         if (vitals.length === 0) {
                           return (
@@ -744,7 +747,7 @@ const DoctorDashboard = () => {
                                 </p>
                                 <p className="text-xs text-gray-500 mt-1 flex items-center gap-1">
                                   <Calendar className="w-3 h-3" />
-                                  {new Date(patient.appointment_date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                  {patient.start_time ? String(patient.start_time).slice(11, 16) : "--:--"}
                                   <span className="mx-1">•</span>
                                   {patient.type}
                                 </p>
