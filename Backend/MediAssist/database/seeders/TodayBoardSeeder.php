@@ -134,7 +134,7 @@ class TodayBoardSeeder extends Seeder
                     'pulse'           => rand(60, 95),
                     'temperature'     => $this->randFloat(36.4, 38.5, 1),
                     'blood_pressure'  => rand(100, 145) . '/' . rand(65, 90),
-                    'tall'            => $this->randFloat(1.50, 1.90, 2),
+                    'tall'            => rand(150, 190),
                     'spo2'            => rand(95, 100),
                     'ID_RV'           => $appt->ID_RV,
                 ]);
