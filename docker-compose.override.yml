@@ -38,6 +38,13 @@ services:
       DB_DATABASE: mediassist
       DB_USERNAME: postgres
       DB_PASSWORD: "${DB_PASSWORD:-root}"
+      # config/database.php exige TLS par défaut (sslmode=require, OWASP C2).
+      # L'image postgres:16 utilisée ci-dessus est livrée sans certificat et
+      # refuse le TLS : la connexion échouerait avec « server does not support
+      # SSL ». Le lien reste interne au réseau Docker, jamais exposé, donc on
+      # repasse à 'prefer' ICI SEULEMENT — un Postgres de production avec TLS
+      # n'a pas cet override et garde 'require'.
+      DB_SSLMODE: prefer
 
   extraction:
     environment:

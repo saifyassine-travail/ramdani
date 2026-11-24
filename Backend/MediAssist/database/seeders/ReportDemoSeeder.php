@@ -8,6 +8,7 @@ use App\Models\Patient;
 use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
+use Database\Seeders\Concerns\FindsSimulationPatients;
 
 /**
  * Fills every module of the app with believable demo content so each page
@@ -22,6 +23,8 @@ use Illuminate\Support\Facades\DB;
  */
 class ReportDemoSeeder extends Seeder
 {
+    use FindsSimulationPatients;
+
     private array $maleFirstNames = [
         'Mohamed', 'Youssef', 'Ahmed', 'Hamza', 'Karim', 'Rachid', 'Omar', 'Said',
         'Younes', 'Mehdi', 'Anas', 'Bilal', 'Adil', 'Khalid', 'Nabil', 'Reda',
@@ -378,7 +381,8 @@ class ReportDemoSeeder extends Seeder
     /** Older simulation patients (TodayBoardSeeder) only have name/phone — give them a fuller file. */
     private function enrichExistingPatients(): void
     {
-        Patient::where('notes', '[SIMULATION]')->whereNull('blood_type')->get()->each(function (Patient $p) {
+        Patient::whereIn('ID_patient', $this->simulationPatientIds())
+            ->whereNull('blood_type')->get()->each(function (Patient $p) {
             $p->update([
                 'blood_type'         => $this->pick(['A+', 'O+', 'O+', 'B+', 'AB+']),
                 'allergies'          => $this->pick([null, null, null, 'Pénicilline', 'Pollen']),

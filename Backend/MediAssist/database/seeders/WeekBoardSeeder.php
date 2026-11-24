@@ -8,6 +8,7 @@ use App\Models\Patient;
 use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
+use Database\Seeders\Concerns\FindsSimulationPatients;
 
 /**
  * Remplit TOUTE LA SEMAINE EN COURS (lundi -> samedi) de patients virtuels,
@@ -35,6 +36,8 @@ use Illuminate\Support\Facades\DB;
  */
 class WeekBoardSeeder extends Seeder
 {
+    use FindsSimulationPatients;
+
     private array $maleFirstNames = [
         'Mohamed', 'Youssef', 'Ahmed', 'Hamza', 'Karim', 'Rachid', 'Omar', 'Said',
         'Younes', 'Mehdi', 'Anas', 'Bilal', 'Adil', 'Khalid', 'Nabil', 'Reda',
@@ -154,8 +157,8 @@ class WeekBoardSeeder extends Seeder
         $this->wipeWeek($monday, $saturday);
 
         $this->analysisIds = DB::table('analyses')->pluck('ID_Analyse', 'type_analyse')->toArray();
-        $this->returning = Patient::where('notes', '[SIMULATION]')
-            ->where('archived', false)
+        $simulationIds = $this->simulationPatientIds(includeArchived: false);
+        $this->returning = Patient::whereIn('ID_patient', $simulationIds)
             ->inRandomOrder()->limit(80)->pluck('ID_patient')->all();
 
         $closed = DB::table('closed_days')
@@ -191,8 +194,10 @@ class WeekBoardSeeder extends Seeder
      */
     private function wipeWeek(Carbon $from, Carbon $to): void
     {
+        $simulationIds = $this->simulationPatientIds();
+
         $ids = Appointment::whereBetween('appointment_date', [$from->toDateString(), $to->toDateString()])
-            ->whereHas('patient', fn ($q) => $q->where('notes', '[SIMULATION]'))
+            ->whereIn('ID_patient', $simulationIds)
             ->pluck('ID_RV');
 
         if ($ids->isNotEmpty()) {
@@ -204,7 +209,7 @@ class WeekBoardSeeder extends Seeder
         }
 
         // patients de simulation devenus orphelins (run précédent interrompu)
-        Patient::where('notes', '[SIMULATION]')->whereDoesntHave('Appointment')->delete();
+        Patient::whereIn('ID_patient', $simulationIds)->whereDoesntHave('Appointment')->delete();
     }
 
     /** Journée déjà passée : tout est terminé, avec un ou deux désistements. */

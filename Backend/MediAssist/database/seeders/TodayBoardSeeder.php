@@ -8,6 +8,7 @@ use App\Models\Patient;
 use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
+use Database\Seeders\Concerns\FindsSimulationPatients;
 
 /**
  * Fills TODAY's board with a realistic, full clinic day (~40 appointments)
@@ -21,6 +22,8 @@ use Illuminate\Support\Facades\DB;
  */
 class TodayBoardSeeder extends Seeder
 {
+    use FindsSimulationPatients;
+
     private array $maleFirstNames = [
         'Mohamed', 'Youssef', 'Ahmed', 'Hamza', 'Karim', 'Rachid', 'Omar', 'Said',
         'Younes', 'Mehdi', 'Anas', 'Bilal', 'Adil', 'Khalid', 'Nabil', 'Reda',
@@ -62,7 +65,7 @@ class TodayBoardSeeder extends Seeder
             Appointment::whereIn('ID_RV', $ids)->delete();
         }
         // prune orphan simulation patients (e.g. from a previous failed run)
-        Patient::where('notes', '[SIMULATION]')
+        Patient::whereIn('ID_patient', $this->simulationPatientIds())
             ->whereDoesntHave('Appointment')
             ->delete();
 
