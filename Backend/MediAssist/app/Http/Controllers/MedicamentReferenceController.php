@@ -206,9 +206,25 @@ class MedicamentReferenceController extends Controller
             if (!$refId) {
                 return response()->json([
                     'success' => true, 'available' => true, 'matched' => false,
+                    'source' => null,
                     'officiels' => [], 'substituables' => [], 'meme_dci' => [],
                 ]);
             }
+
+            // Le produit prescrit lui-même : c'est la référence de prix à
+            // laquelle l'ordonnateur compare les équivalents (« combien moins
+            // cher »), et sa DCI justifie la substitution.
+            $source = DB::selectOne(
+                "SELECT m.id, m.name AS nom, m.brand, m.form AS forme, m.dosage, m.presentation,
+                        m.pack_size, m.ppv, m.ppv_unitaire, m.unite_conditionnement,
+                        m.composition, m.is_princeps, l.name AS laboratoire,
+                        tc.name AS classe_therapeutique
+                 FROM " . self::SCHEMA . ".medicament m
+                 LEFT JOIN " . self::SCHEMA . ".laboratory l ON l.id = m.laboratory_id
+                 LEFT JOIN " . self::SCHEMA . ".therapeutic_class tc ON tc.id = m.therapeutic_class_id
+                 WHERE m.id = ?",
+                [$refId]
+            );
 
             $officiels = DB::select(
                 "SELECT e.equivalent_ean13 AS ean13, e.equivalent AS nom,
@@ -228,7 +244,12 @@ class MedicamentReferenceController extends Controller
                         b.pack_size, b.ppv, b.ppv_unitaire, b.unite_conditionnement,
                         b.is_princeps, l.name AS laboratoire,
                         CASE WHEN a.ppv_unitaire > 0 AND b.unite_conditionnement = a.unite_conditionnement
-                             THEN ROUND(100.0 * (a.ppv_unitaire - b.ppv_unitaire) / a.ppv_unitaire, 1) END AS economie_pct
+                             THEN ROUND(100.0 * (a.ppv_unitaire - b.ppv_unitaire) / a.ppv_unitaire, 1) END AS economie_pct,
+                        -- Écart en dirhams : seulement à conditionnement identique,
+                        -- sinon on comparerait une boîte de 10 à une boîte de 30.
+                        CASE WHEN b.unite_conditionnement = a.unite_conditionnement
+                              AND COALESCE(b.pack_size, -1) = COALESCE(a.pack_size, -1)
+                             THEN ROUND(a.ppv - b.ppv, 2) END AS economie
                  FROM " . self::SCHEMA . ".medicament a
                  JOIN " . self::SCHEMA . ".medicament b
                    ON b.equiv_key = a.equiv_key AND b.id <> a.id
@@ -240,8 +261,20 @@ class MedicamentReferenceController extends Controller
             );
 
             $memeDci = DB::select(
-                "SELECT b.id, b.name AS nom, b.form AS forme, b.dosage, b.ppv,
-                        b.is_princeps, l.name AS laboratoire
+                "SELECT b.id, b.name AS nom, b.form AS forme, b.dosage, b.presentation,
+                        b.pack_size, b.ppv, b.ppv_unitaire, b.unite_conditionnement,
+                        b.is_princeps, l.name AS laboratoire,
+                        -- Même DCI mais dosage ou forme possiblement différents :
+                        -- on ne chiffre l'écart que si tout le reste est identique.
+                        CASE WHEN b.dosage = a.dosage AND b.form = a.form
+                              AND b.unite_conditionnement = a.unite_conditionnement
+                              AND COALESCE(b.pack_size, -1) = COALESCE(a.pack_size, -1)
+                             THEN ROUND(a.ppv - b.ppv, 2) END AS economie,
+                        CASE WHEN b.dosage = a.dosage AND b.form = a.form
+                              AND a.ppv > 0
+                              AND b.unite_conditionnement = a.unite_conditionnement
+                              AND COALESCE(b.pack_size, -1) = COALESCE(a.pack_size, -1)
+                             THEN ROUND(100.0 * (a.ppv - b.ppv) / a.ppv, 1) END AS economie_pct
                  FROM " . self::SCHEMA . ".medicament a
                  JOIN " . self::SCHEMA . ".medicament b
                    ON b.dci_key = a.dci_key AND b.id <> a.id
@@ -254,6 +287,7 @@ class MedicamentReferenceController extends Controller
 
             return response()->json([
                 'success' => true, 'available' => true, 'matched' => true, 'ref_id' => $refId,
+                'source' => $source,
                 'officiels' => $officiels,
                 'substituables' => $substituables,
                 'meme_dci' => $memeDci,
@@ -262,6 +296,238 @@ class MedicamentReferenceController extends Controller
             Log::error('equivalents error: ' . $e->getMessage());
             return response()->json(['success' => false, 'message' => 'Erreur lors de la recherche des équivalents'], 500);
         }
+    }
+
+    /**
+     * POST /api/medicaments/reference/adopt
+     *   { ref_id?: int, ean13?: string, name?: string, forme?: string }
+     *
+     * « Adopte » un produit de la base nationale dans le catalogue du cabinet
+     * et renvoie sa ligne de catalogue, pour qu'une ordonnance puisse s'y
+     * rattacher immédiatement au lieu de l'inscrire « hors liste ».
+     *
+     * Utilisé quand le médecin remplace un médicament par un équivalent qui
+     * n'avait jamais été utilisé au cabinet : le produit est créé une fois,
+     * avec son prix, sa DCI et sa classe, puis réutilisé ensuite.
+     *
+     * Rien n'est inventé : si le produit ne peut pas être identifié avec
+     * certitude dans la base nationale, la réponse le dit (`resolved: false`)
+     * et l'appelant retombe sur la saisie libre.
+     */
+    public function adopt(Request $request)
+    {
+        if (!$this->available()) {
+            return response()->json([
+                'success' => true, 'available' => false, 'resolved' => false,
+                'message' => 'Base de référence non installée (schéma med_ref).',
+            ]);
+        }
+        $validated = $request->validate([
+            'ref_id' => 'nullable|integer',
+            'ean13'  => 'nullable|string|max:32',
+            'name'   => 'nullable|string|max:400',
+            'forme'  => 'nullable|string|max:255',
+            'dosage' => 'nullable|string|max:255',
+        ]);
+
+        try {
+            $refId = $this->resolveReference($validated);
+            if (!$refId) {
+                return response()->json([
+                    'success' => true, 'available' => true, 'resolved' => false,
+                    'message' => 'Produit introuvable dans la base nationale.',
+                ]);
+            }
+
+            $r = DB::selectOne(
+                "SELECT m.id, m.name, m.brand, m.dosage, m.composition, m.form, m.presentation,
+                        m.ppv, m.prix_hospitalier, m.atc_code, m.statut,
+                        l.name AS laboratoire, tc.name AS classe
+                 FROM " . self::SCHEMA . ".medicament m
+                 LEFT JOIN " . self::SCHEMA . ".laboratory l ON l.id = m.laboratory_id
+                 LEFT JOIN " . self::SCHEMA . ".therapeutic_class tc ON tc.id = m.therapeutic_class_id
+                 WHERE m.id = ?",
+                [$refId]
+            );
+            if (!$r) {
+                return response()->json([
+                    'success' => true, 'available' => true, 'resolved' => false,
+                    'message' => 'Produit introuvable dans la base nationale.',
+                ]);
+            }
+
+            // Déjà au catalogue ? par le lien, sinon par le nom exact — pour ne
+            // pas créer un doublon d'un produit saisi avant l'import de la base.
+            $med = Medicament::where('ref_id', $r->id)->first()
+                ?: Medicament::whereRaw('LOWER(name) = LOWER(?)', [$r->name])->first();
+
+            $payload = [
+                'ref_id'               => $r->id,
+                'name'                 => $r->name,
+                'brand'                => $r->brand,
+                'dosage'               => $r->dosage,
+                'composition'          => $r->composition,
+                'price'                => $r->ppv ?? 0,
+                'prix_hospitalier'     => $r->prix_hospitalier,
+                'Classe_thérapeutique' => $r->classe,
+                'Code_ATCv'            => $r->atc_code,
+                'laboratory'           => $r->laboratoire,
+                'type'                 => $r->form,
+                'statut'               => $r->statut,
+            ];
+
+            if ($med) {
+                // Un produit archivé que le médecin vient de choisir est remis en
+                // service : sinon il resterait invisible dans le sélecteur.
+                $status = $med->archived ? 'restored' : 'linked';
+                $med->update($payload + ['archived' => false]);
+            } else {
+                $status = 'created';
+                $med = Medicament::create($payload + ['archived' => false]);
+            }
+
+            return response()->json([
+                'success' => true, 'available' => true, 'resolved' => true,
+                'status' => $status,
+                'medicament' => [
+                    'ID_Medicament' => $med->ID_Medicament,
+                    'ref_id'        => $med->ref_id,
+                    'name'          => $med->name,
+                    'brand'         => $med->brand,
+                    'dosage'        => $med->dosage,
+                    'composition'   => $med->composition,
+                    'price'         => $med->price,
+                    'type'          => $med->type,
+                    'type_category' => $med->type_category,
+                    'laboratory'    => $med->laboratory,
+                    'is_favorite'   => (bool) $med->is_favorite,
+                    'archived'      => false,
+                ],
+            ]);
+        } catch (\Throwable $e) {
+            Log::error('adopt error: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => "Erreur lors de l'ajout au catalogue"], 500);
+        }
+    }
+
+    /**
+     * Identifie un produit de la base nationale à partir de ce que l'interface
+     * connaît : son id, son code EAN13 (équivalents officiels CNOPS) ou, en
+     * dernier recours, son nom — la forme galénique servant alors à écarter un
+     * homonyme d'une autre forme (comprimé vs suppositoire).
+     */
+    private function resolveReference(array $in): ?int
+    {
+        if (!empty($in['ref_id'])) {
+            $exists = DB::selectOne(
+                "SELECT id FROM " . self::SCHEMA . ".medicament WHERE id = ?",
+                [(int) $in['ref_id']]
+            );
+            if ($exists) {
+                return (int) $exists->id;
+            }
+        }
+
+        if (!empty($in['ean13'])) {
+            // match_score >= 90 : un rapprochement par nom seul ne doit pas
+            // décider de l'identité d'un produit.
+            $row = DB::selectOne(
+                "SELECT mr.medicament_id
+                 FROM " . self::SCHEMA . ".medicament_remboursement mr
+                 WHERE mr.ean13 = ? AND mr.match_score >= 90
+                 ORDER BY mr.match_score DESC
+                 LIMIT 1",
+                [trim($in['ean13'])]
+            );
+            if ($row) {
+                return (int) $row->medicament_id;
+            }
+        }
+
+        $name = trim((string) ($in['name'] ?? ''));
+        if ($name === '') {
+            return null;
+        }
+
+        $exact = DB::selectOne(
+            "SELECT id FROM " . self::SCHEMA . ".medicament WHERE LOWER(name) = LOWER(?) LIMIT 1",
+            [$name]
+        );
+        if ($exact) {
+            return (int) $exact->id;
+        }
+
+        // Les équivalents officiels CNOPS sont nommés sans leur forme
+        // (« ANDOL 1000 MG ») et parfois sans leur dosage (« ANDOL ») : on
+        // complète par préfixe, en filtrant sur la forme galénique.
+        $candidates = DB::select(
+            "SELECT id, name, dosage, form FROM " . self::SCHEMA . ".medicament
+             WHERE name ILIKE ?
+             ORDER BY length(name)
+             LIMIT 20",
+            [$name . '%']
+        );
+        if (!$candidates) {
+            return null;
+        }
+
+        $forme = $this->norm($in['forme'] ?? null);
+        if ($forme !== '') {
+            $sameForm = array_values(array_filter($candidates, fn ($c) => $this->norm($c->form) === $forme));
+            if ($sameForm) {
+                $candidates = $sameForm;
+            }
+        }
+
+        // Le dosage lève l'ambiguïté quand le nom n'en porte pas (« ANDOL »
+        // existe en 500 et en 1000 mg). Les listes CNOPS écrivent « 1 G » là où
+        // le catalogue écrit « 1000 MG », d'où la normalisation en mg.
+        $dose = $this->normDose($in['dosage'] ?? null);
+        if ($dose !== '') {
+            $sameDose = array_values(array_filter(
+                $candidates,
+                fn ($c) => $this->normDose($c->dosage) === $dose
+            ));
+            if ($sameDose) {
+                return (int) $sameDose[0]->id;
+            }
+        }
+
+        // Plusieurs dosages possibles pour ce nom : impossible de choisir sans
+        // risquer de prescrire une autre force. On refuse plutôt que de
+        // deviner — l'appelant inscrira le produit « hors liste ».
+        $dosages = array_unique(array_map(fn ($c) => $this->normDose($c->dosage), $candidates));
+        if (count($dosages) > 1) {
+            return null;
+        }
+
+        return (int) $candidates[0]->id;
+    }
+
+    /** Dosage comparable : « 1 G » et « 1000 MG » désignent la même force. */
+    private function normDose(?string $v): string
+    {
+        $v = $this->norm($v);
+        if (preg_match('/^([0-9]+(?:[.,][0-9]+)?)\s*g$/', $v, $m)) {
+            $mg = (float) str_replace(',', '.', $m[1]) * 1000;
+
+            return rtrim(rtrim(number_format($mg, 3, '.', ''), '0'), '.') . ' mg';
+        }
+
+        return $v;
+    }
+
+    /** Minuscules sans accents ni espaces superflus, pour comparer deux libellés. */
+    private function norm(?string $v): string
+    {
+        $v = mb_strtolower(trim((string) $v));
+        $v = strtr($v, [
+            'à' => 'a', 'â' => 'a', 'ä' => 'a', 'é' => 'e', 'è' => 'e', 'ê' => 'e', 'ë' => 'e',
+            'î' => 'i', 'ï' => 'i', 'ô' => 'o', 'ö' => 'o', 'ù' => 'u', 'û' => 'u', 'ü' => 'u',
+            'ç' => 'c',
+        ]);
+
+        return preg_replace('/\s+/', ' ', $v);
     }
 
     /**

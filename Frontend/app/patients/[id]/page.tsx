@@ -14,7 +14,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { useToast } from "@/hooks/use-toast"
-import { ArrowLeft, Edit, User, Phone, Mail, FileText, AlertCircle, Heart, Calendar, CalendarCheck, History, Search, Zap, FileCheck, BarChart3, Clock, Plus, Save, Trash2, Printer, Shield, Check, Download, Upload, FileUp, Receipt, Sparkles } from 'lucide-react'
+import { ArrowLeft, Edit, User, Phone, Mail, FileText, AlertCircle, Heart, Calendar, CalendarCheck, History, Search, FileCheck, BarChart3, Clock, Plus, Save, Trash2, Printer, Shield, Check, Download, Upload, FileUp, Receipt, Sparkles } from 'lucide-react'
 import { apiClient, resolveDocumentBackgroundUrl, type PatientDocument } from "@/lib/api"
 import { formatGlobalDate } from "@/lib/format-date"
 import { formatName } from "@/lib/utils"
@@ -24,6 +24,7 @@ import FacturePrintPreview from "@/components/facture-print-preview"
 import CertificatePrintPreview from "@/components/certificate-print-preview"
 import { renderCertificateTemplate, DEFAULT_CERTIFICATE_TEMPLATE } from "@/lib/certificate-template"
 import OrdonnancePrintPreview from "@/components/ordonnance-print-preview"
+import QuickActionsCard from "@/components/quick-actions-card"
 import { getMedicationHTML, type OrdMed } from "@/lib/ordonnance-format"
 
 interface PatientDetails {
@@ -1355,58 +1356,40 @@ export default function PatientDetailsPage() {
 
         {/* Right Column */}
         <div className="space-y-6">
-          {/* Quick Actions Card */}
-          <Card className="shadow-sm hover:shadow-md transition-shadow">
-            <CardHeader className="bg-purple-50 border-b">
-              <CardTitle className="flex items-center gap-2 text-lg text-purple-800">
-                <Zap className="h-5 w-5 text-purple-500" />
-                Actions Rapides
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="p-4 space-y-3">
-              <Button
-                onClick={() => setConfirmControlOpen(true)}
-                className="w-full flex items-center justify-between bg-blue-50 text-blue-600 hover:bg-blue-100 border-0"
-              >
-                <span className="flex items-center gap-2">
-                  <Plus className="h-4 w-4" />
-                  Ajouter Contrôle
-                </span>
-                <span>→</span>
-              </Button>
-              <Button
-                onClick={() => { ensureDocSettings().catch(() => {}); setIsCertificateModalOpen(true) }}
-                className="w-full flex items-center justify-between bg-yellow-50 text-yellow-600 hover:bg-yellow-100 border-0"
-              >
-                <span className="flex items-center gap-2">
-                  <FileCheck className="h-4 w-4" />
-                  Certificat Médical
-                </span>
-                <span>→</span>
-              </Button>
-              <Button
-                onClick={handlePrintLastMedicaments}
-                disabled={loadingMedicaments}
-                className="w-full flex items-center justify-between bg-green-50 text-green-600 hover:bg-green-100 border-0 disabled:opacity-50"
-              >
-                <span className="flex items-center gap-2">
-                  <Printer className="h-4 w-4" />
-                  {loadingMedicaments ? "Chargement..." : "Imprimer Médicaments"}
-                </span>
-                <span>→</span>
-              </Button>
-              <Button
-                onClick={handleGenerateSummary}
-                className="w-full flex items-center justify-between bg-purple-50 text-purple-600 hover:bg-purple-100 border-0"
-              >
-                <span className="flex items-center gap-2">
-                  <Sparkles className="h-4 w-4" />
-                  Résumé IA
-                </span>
-                <span>→</span>
-              </Button>
-            </CardContent>
-          </Card>
+          {/* Quick Actions Card — se déplie au survol (voir quick-actions-card.tsx) */}
+          <QuickActionsCard
+            actions={[
+              {
+                id: "control",
+                label: "Ajouter Contrôle",
+                tone: "blue",
+                icon: <Plus className="h-4 w-4" />,
+                onClick: () => setConfirmControlOpen(true),
+              },
+              {
+                id: "certificate",
+                label: "Certificat Médical",
+                tone: "yellow",
+                icon: <FileCheck className="h-4 w-4" />,
+                onClick: () => { ensureDocSettings().catch(() => {}); setIsCertificateModalOpen(true) },
+              },
+              {
+                id: "medicaments",
+                label: loadingMedicaments ? "Chargement..." : "Imprimer Médicaments",
+                tone: "green",
+                icon: <Printer className="h-4 w-4" />,
+                disabled: loadingMedicaments,
+                onClick: handlePrintLastMedicaments,
+              },
+              {
+                id: "summary",
+                label: "Résumé IA",
+                tone: "purple",
+                icon: <Sparkles className="h-4 w-4" />,
+                onClick: handleGenerateSummary,
+              },
+            ]}
+          />
 
           {/* Medical Certificates Section */}
           <Card className="shadow-sm hover:shadow-md transition-shadow">

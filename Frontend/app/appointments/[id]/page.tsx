@@ -42,10 +42,12 @@ import {
   Search,
   Star,
   Receipt,
+  ArrowLeftRight,
 } from "lucide-react"
 import { cn, formatName } from "../../../lib/utils"
 import { apiClient, resolveDocumentBackgroundUrl, type Appointment, type Medicament, type Analysis } from "../../../lib/api"
 import OrdonnancePrintPreview from "../../../components/ordonnance-print-preview"
+import MedicamentEquivalentsDialog from "../../../components/medicament-equivalents-dialog"
 import FacturePrintPreview from "../../../components/facture-print-preview"
 import { formatGlobalDate } from "../../../lib/format-date"
 
@@ -238,6 +240,13 @@ function getMedTypeLabel(med: { type?: string; type_category?: string; name?: st
 }
 
 // One medication block for the ordonnance (name + posology).
+/**
+ * Une ligne d'ordonnance encore vide — celle qui attend le médicament suivant
+ * — ne doit ni s'imprimer ni s'enregistrer.
+ */
+const isFilledMed = (m: MedicationForm): boolean =>
+  Boolean(m.ID_Medicament) || Boolean((m.name || "").trim())
+
 function getMedicationHTML(med: MedicationForm, index: number): string {
   const { doses, mealTiming } = parseMedFrequence(med.pivot?.frequence || '')
   const duration = med.pivot?.duree || ''
@@ -274,6 +283,17 @@ export default function AppointmentDetailsPage() {
   const [lastAppointment, setLastAppointment] = useState<LastAppointmentData | null>(null)
   const [availableMedicaments, setAvailableMedicaments] = useState<Medicament[]>([])
   const [availableAnalyses, setAvailableAnalyses] = useState<Analysis[]>([])
+  // Équivalents : la ligne d'ordonnance dont on inspecte les substituts.
+  const [equivalentsTarget, setEquivalentsTarget] = useState<{
+    index: number
+    id: number
+    name: string
+  } | null>(null)
+  // Recherche par DCI / matière première : le catalogue envoyé avec le
+  // rendez-vous ne porte que les noms (sinon ~5000 compositions à chaque
+  // ouverture), donc la recherche par molécule passe par le serveur.
+  const [dciMatchIds, setDciMatchIds] = useState<Set<string>>(new Set())
+  const [dciSearching, setDciSearching] = useState(false)
 
   // Settings Configuration for visibility
   const [showPrintPreview, setShowPrintPreview] = useState(false)
@@ -775,7 +795,7 @@ export default function AppointmentDetailsPage() {
   ${background ? '<div class="page-bg"></div>' : ''}
   ${pn.hidden ? '' : `<div class="element" style="left: ${pn.x}%; top: ${pnTop}mm; font-size: ${pnFont}mm; white-space: nowrap;">${patientName}</div>`}
   ${dt.hidden ? '' : `<div class="element" style="left: ${dt.x}%; top: ${dtTop}mm; font-size: ${dtFont}mm; white-space: nowrap;">${dateStr}</div>`}
-  ${md.hidden ? '' : `<div id="meds">${medications.map((m, i) => getMedicationHTML(m, i)).join('')}</div>`}
+  ${md.hidden ? '' : `<div id="meds">${medications.filter(isFilledMed).map((m, i) => getMedicationHTML(m, i)).join('')}</div>`}
   <script>
     (function(){
       function paginate(){
@@ -824,7 +844,7 @@ export default function AppointmentDetailsPage() {
     <div class="patient-info">${patientName}</div>
     <div class="meds-title">Ordonnance</div>
     <div class="medication-list">
-      ${medications.map((m, i) => getMedicationHTML(m, i)).join('')}
+      ${medications.filter(isFilledMed).map((m, i) => getMedicationHTML(m, i)).join('')}
     </div>
     <script>window.onload = () => setTimeout(() => window.print(), 500);</script>
   </body>
@@ -841,6 +861,54 @@ export default function AppointmentDetailsPage() {
     }
   }
 
+  // Recherche par DCI / matière première. La liste locale ne contient que les
+  // noms : dès 3 caractères on interroge /medicaments/search, qui cherche aussi
+  // dans la composition et le dosage, et on fusionne ses lignes dans le
+  // catalogue en mémoire (avec leur composition, pour l'afficher sous le nom).
+  useEffect(() => {
+    const q = medicationSearchQuery.trim()
+    if (q.length < 3) {
+      setDciSearching(false)
+      setDciMatchIds(new Set())
+      return
+    }
+    let cancelled = false
+    setDciSearching(true)
+    const timer = setTimeout(async () => {
+      try {
+        const res = await apiClient.searchMedicaments(q)
+        if (cancelled) return
+        const rows = (res.data || []).filter((m: any) => m && !m.archived)
+        if (rows.length) {
+          setAvailableMedicaments((prev) => {
+            const byId = new Map(prev.map((m) => [m.ID_Medicament.toString(), m]))
+            rows.forEach((r: Medicament) => {
+              const key = r.ID_Medicament.toString()
+              byId.set(key, { ...(byId.get(key) || {}), ...r })
+            })
+            return Array.from(byId.values())
+          })
+        }
+        const lower = q.toLowerCase()
+        setDciMatchIds(
+          new Set(
+            rows
+              .filter((m: Medicament) => !m.name.toLowerCase().includes(lower))
+              .map((m: Medicament) => m.ID_Medicament.toString()),
+          ),
+        )
+      } catch {
+        // une recherche DCI qui échoue ne doit pas casser la liste locale
+      } finally {
+        if (!cancelled) setDciSearching(false)
+      }
+    }, 300)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [medicationSearchQuery])
+
   const filteredMedicaments = useMemo(() => {
     // Archived medicaments must not be selectable in a new ordonnance.
     const activeMedicaments = availableMedicaments.filter((m) => !(m as any).archived)
@@ -849,11 +917,24 @@ export default function AppointmentDetailsPage() {
     )
 
     let list = uniqueMedicaments
+    const query = medicationSearchQuery.toLowerCase()
     if (medicationSearchQuery) {
-      const query = medicationSearchQuery.toLowerCase()
-      list = uniqueMedicaments.filter((m) => m.name.toLowerCase().includes(query))
+      // nom, mais aussi DCI / matière première et dosage (renvoyés par la
+      // recherche serveur) : « paracétamol » doit sortir DOLIPRANE & co.
+      list = uniqueMedicaments.filter(
+        (m) =>
+          m.name.toLowerCase().includes(query) ||
+          (m.composition || "").toLowerCase().includes(query) ||
+          (m.dosage || "").toLowerCase().includes(query),
+      )
     }
     return [...list].sort((a, b) => {
+      // les correspondances sur le nom d'abord, puis les favoris
+      if (query) {
+        const aName = a.name.toLowerCase().includes(query) ? 1 : 0
+        const bName = b.name.toLowerCase().includes(query) ? 1 : 0
+        if (aName !== bName) return bName - aName
+      }
       const aFav = a.is_favorite ? 1 : 0
       const bFav = b.is_favorite ? 1 : 0
       return bFav - aFav
@@ -1194,6 +1275,27 @@ export default function AppointmentDetailsPage() {
     setMedications((prev) => [...prev, newMedication])
   }, [setMedications])
 
+  /**
+   * Dès qu'un produit est choisi, une ligne vide attend le suivant : le
+   * médecin enchaîne les médicaments sans repasser par « Médicament ».
+   * Aucune ligne n'est ajoutée s'il en reste déjà une vide, pour ne pas
+   * empiler des lignes blanches dans l'ordonnance.
+   */
+  const ensureBlankMedicationRow = useCallback(() => {
+    setMedications((prev) => {
+      const hasBlank = prev.some((m) => !m.ID_Medicament && !(m.name || "").trim())
+      if (hasBlank) return prev
+      return [
+        ...prev,
+        {
+          ID_Medicament: "",
+          name: "",
+          pivot: { dosage: "", frequence: "", duree: "3 mois" },
+        },
+      ]
+    })
+  }, [setMedications])
+
   // Add a new, empty ordonnance and switch to it.
   const addOrdonnance = useCallback(() => {
     setOrdonnancesAll((prev) => {
@@ -1269,6 +1371,105 @@ export default function AppointmentDetailsPage() {
       return updated
     })
   }, [availableMedicaments])
+
+  /**
+   * Remplace une ligne d'ordonnance par un équivalent choisi dans la boîte de
+   * dialogue. Le nom vient de la base nationale : s'il existe dans le
+   * catalogue du cabinet on relie la ligne au produit (donc à son prix et à sa
+   * prise en charge), sinon on l'inscrit comme produit « hors liste ». La
+   * posologie déjà saisie est conservée dans les deux cas.
+   */
+  const replaceWithEquivalent = useCallback(
+    async (
+      index: number,
+      choice: {
+        name: string
+        refId: number | null
+        ean13: string | null
+        forme: string | null
+        dosage: string | null
+      },
+    ) => {
+      const target = (choice.name || "").trim()
+      if (!target) return
+
+      const apply = (found: Medicament, note?: string) => {
+        setAvailableMedicaments((prev) => {
+          const key = found.ID_Medicament.toString()
+          const byId = new Map(prev.map((m) => [m.ID_Medicament.toString(), m]))
+          byId.set(key, { ...(byId.get(key) || {}), ...found })
+          return Array.from(byId.values())
+        })
+        setMedications((prev) => {
+          const updated = [...prev]
+          updated[index] = {
+            ...updated[index],
+            ID_Medicament: found.ID_Medicament.toString(),
+            name: found.name,
+            custom: false,
+            type: found.type || undefined,
+            type_category: found.type_category || undefined,
+          }
+          return updated
+        })
+        toast({ title: note || "Équivalent appliqué", description: found.name })
+      }
+
+      // Le produit choisi est rattaché (ou ajouté) au catalogue du cabinet, puis
+      // la ligne d'ordonnance pointe dessus : plus de mention « hors liste ».
+      // C'est le serveur qui identifie le produit, car les équivalents
+      // officiels sont nommés sans leur forme galénique (« ANDOL 1000 MG »).
+      try {
+        const res = await apiClient.adoptReferenceMedicament({
+          ref_id: choice.refId,
+          ean13: choice.ean13,
+          name: target,
+          forme: choice.forme,
+          dosage: choice.dosage,
+        })
+        if (res.resolved && res.medicament) {
+          apply(
+            res.medicament,
+            res.status === "created"
+              ? "Équivalent ajouté au catalogue"
+              : res.status === "restored"
+                ? "Équivalent réactivé au catalogue"
+                : "Équivalent appliqué",
+          )
+          return
+        }
+      } catch {
+        // base de référence absente ou injoignable : on tente le catalogue local
+      }
+
+      // Repli : un produit du catalogue qui porte exactement ce nom.
+      const lower = target.toLowerCase()
+      const local = availableMedicaments.find((m) => m.name.toLowerCase() === lower)
+      if (local) {
+        apply(local)
+        return
+      }
+      try {
+        const res = await apiClient.searchMedicaments(target)
+        const rows = ((res.data as Medicament[]) || []).filter((m: any) => m && !m.archived)
+        const exact =
+          rows.find((m) => m.name.toLowerCase() === lower) ||
+          rows.find((m) => m.name.toLowerCase().startsWith(lower))
+        if (exact) {
+          apply(exact)
+          return
+        }
+      } catch {
+        // on retombe sur la saisie libre ci-dessous
+      }
+      selectCustomMedication(index, target)
+      toast({
+        title: "Équivalent ajouté hors liste",
+        description: `${target} n'a pas pu être identifié dans la base nationale — il sera imprimé tel quel.`,
+      })
+    },
+    [availableMedicaments, selectCustomMedication, toast],
+  )
 
   const updateMedication = useCallback(
     (index: number, field: string, value: string) => {
@@ -1382,7 +1583,7 @@ export default function AppointmentDetailsPage() {
       // ordonnance number (1-based) so the backend can regroup them.
       const medicamentsData = ordonnancesAll.flatMap((meds, ordIdx) =>
         meds
-          .filter((med) => (med.ID_Medicament && med.ID_Medicament !== "") || (med.name && med.name.trim() !== ""))
+          .filter(isFilledMed)
           .map((med) => {
             const base = {
               dosage: med.pivot.dosage,
@@ -2168,19 +2369,26 @@ export default function AppointmentDetailsPage() {
                               <PopoverContent className="w-[300px] p-0" align="start">
                                 <Command shouldFilter={false}>
                                   <CommandInput
-                                    placeholder="Rechercher ou saisir un nouveau médicament…"
+                                    placeholder="Nom, DCI ou matière première…"
                                     value={medicationSearchQuery}
                                     onValueChange={setMedicationSearchQuery}
                                   />
                                   <CommandList>
                                     <CommandEmpty>
-                                      <span className="text-gray-400">Tapez le nom d'un médicament…</span>
+                                      <span className="text-gray-400">
+                                        {dciSearching
+                                          ? "Recherche par molécule…"
+                                          : "Tapez un nom, une DCI (ex. « paracétamol ») ou un dosage…"}
+                                      </span>
                                     </CommandEmpty>
                                     {medicationSearchQuery.trim() && (
                                       <CommandGroup heading="Hors liste (non répertorié)">
                                         <CommandItem
                                           value={`__custom__${medicationSearchQuery}`}
-                                          onSelect={() => selectCustomMedication(medIndex, medicationSearchQuery)}
+                                          onSelect={() => {
+                                            selectCustomMedication(medIndex, medicationSearchQuery)
+                                            ensureBlankMedicationRow()
+                                          }}
                                           className="m-1 cursor-pointer rounded-md border border-amber-200 bg-amber-50 text-amber-900 data-[selected=true]:bg-amber-100"
                                         >
                                           <div className="mr-2 flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-amber-100">
@@ -2205,6 +2413,8 @@ export default function AppointmentDetailsPage() {
                                             updateMedication(medIndex, "ID_Medicament", medicament.ID_Medicament.toString())
                                             setOpenMedicationDropdown(null)
                                             setMedicationSearchQuery("")
+                                            // la ligne suivante est prête pour le médicament d'après
+                                            ensureBlankMedicationRow()
                                           }}
                                         >
                                           <Check
@@ -2215,18 +2425,60 @@ export default function AppointmentDetailsPage() {
                                                 : "opacity-0",
                                             )}
                                           />
-                                          <span className="flex-1">{medicament.name}</span>
+                                          <span className="flex-1 min-w-0">
+                                            <span className="block truncate">{medicament.name}</span>
+                                            {/* DCI / matière première : affichée quand c'est elle
+                                                qui a fait remonter le produit. */}
+                                            {medicament.composition &&
+                                              dciMatchIds.has(medicament.ID_Medicament.toString()) && (
+                                                <span className="mt-0.5 block truncate text-[11px] text-indigo-600">
+                                                  DCI&nbsp;: {medicament.composition}
+                                                </span>
+                                              )}
+                                          </span>
+                                          {dciMatchIds.has(medicament.ID_Medicament.toString()) && (
+                                            <span className="ml-1 flex-shrink-0 rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700">
+                                              DCI
+                                            </span>
+                                          )}
                                           {medicament.is_favorite && (
                                             <Star className="ml-1 h-3 w-3 fill-yellow-400 text-yellow-400 flex-shrink-0" />
                                           )}
                                         </CommandItem>
                                       ))}
+                                      {dciSearching && (
+                                        <div className="flex items-center gap-2 px-3 py-2 text-[11px] text-gray-400">
+                                          <Loader2 className="h-3 w-3 animate-spin" />
+                                          Recherche par DCI / matière première…
+                                        </div>
+                                      )}
                                     </CommandGroup>
                                   </CommandList>
                                 </Command>
                               </PopoverContent>
                             </Popover>
                             </div>
+                            )}
+                            {editingMedNameIndex !== medIndex && med.ID_Medicament && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                onClick={() =>
+                                  setEquivalentsTarget({
+                                    index: medIndex,
+                                    id: Number(med.ID_Medicament),
+                                    name:
+                                      availableMedicaments.find(
+                                        (m) => m.ID_Medicament.toString() === med.ID_Medicament.toString(),
+                                      )?.name || med.name || "",
+                                  })
+                                }
+                                title="Équivalents et prix — voir les produits moins chers"
+                                className="h-9 w-9 flex-shrink-0 text-indigo-600 hover:bg-indigo-50"
+                              >
+                                <ArrowLeftRight className="h-4 w-4" />
+                              </Button>
                             )}
                             {editingMedNameIndex !== medIndex && (med.ID_Medicament || med.name) && (
                               <Button
@@ -2730,7 +2982,7 @@ export default function AppointmentDetailsPage() {
           month: "long",
           year: "numeric",
         })}
-        medicationsHTML={medications.map(getMedicationHTML).join("")}
+        medicationsHTML={medications.filter(isFilledMed).map(getMedicationHTML).join("")}
       />
 
       {/* Analyses print preview — reuses the ordonnance preview with the analyses
@@ -2784,6 +3036,19 @@ export default function AppointmentDetailsPage() {
           address: (caseConfig as any).address,
           phone: (caseConfig as any).phone,
           city: (caseConfig as any).practice_city,
+        }}
+      />
+
+      {/* Équivalents du médicament prescrit, avec l'écart de prix. */}
+      <MedicamentEquivalentsDialog
+        open={equivalentsTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setEquivalentsTarget(null)
+        }}
+        medicamentId={equivalentsTarget?.id ?? null}
+        medicamentName={equivalentsTarget?.name ?? ""}
+        onReplace={(choice) => {
+          if (equivalentsTarget) replaceWithEquivalent(equivalentsTarget.index, choice)
         }}
       />
     </div>

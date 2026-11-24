@@ -217,7 +217,28 @@ export interface EquivalentCatalogue {
   unite_conditionnement?: string | null
   is_princeps: number
   laboratoire: string | null
+  /** Écart de prix en dirhams, seulement à conditionnement identique. */
+  economie?: string | number | null
   economie_pct?: string | number | null
+}
+
+/** Le produit prescrit lui-même, référence de prix des équivalents. */
+export interface EquivalentSource {
+  id: number
+  nom: string
+  brand: string | null
+  forme: string | null
+  dosage: string | null
+  presentation: string | null
+  pack_size: number | null
+  ppv: string | number | null
+  ppv_unitaire: string | number | null
+  unite_conditionnement: string | null
+  /** DCI / matière première. */
+  composition: string | null
+  is_princeps: number
+  laboratoire: string | null
+  classe_therapeutique: string | null
 }
 
 /** Fiche de la base nationale, avant import dans le catalogue du cabinet. */
@@ -1065,6 +1086,7 @@ class ApiClient {
   async getMedicamentEquivalents(id: number): Promise<{
     available: boolean
     matched?: boolean
+    source: EquivalentSource | null
     officiels: EquivalentOfficiel[]
     substituables: EquivalentCatalogue[]
     meme_dci: EquivalentCatalogue[]
@@ -1072,6 +1094,7 @@ class ApiClient {
     const r = await this.request<{
       available?: boolean
       matched?: boolean
+      source?: EquivalentSource | null
       officiels?: EquivalentOfficiel[]
       substituables?: EquivalentCatalogue[]
       meme_dci?: EquivalentCatalogue[]
@@ -1080,6 +1103,7 @@ class ApiClient {
     return {
       available: r.success && b?.available !== false,
       matched: b?.matched,
+      source: b?.source ?? null,
       officiels: b?.officiels ?? [],
       substituables: b?.substituables ?? [],
       meme_dci: b?.meme_dci ?? [],
@@ -1203,6 +1227,43 @@ class ApiClient {
       created: r.data?.created ?? 0,
       updated: r.data?.updated ?? 0,
       message: r.data?.message ?? r.message,
+    }
+  }
+
+  /**
+   * Ajoute (ou retrouve) dans le catalogue du cabinet un produit de la base
+   * nationale, et renvoie sa ligne de catalogue : c'est ce qui permet de
+   * remplacer un médicament par un équivalent sans l'inscrire « hors liste ».
+   * `resolved: false` signifie que le produit n'a pas pu être identifié avec
+   * certitude — l'appelant doit alors retomber sur la saisie libre.
+   */
+  async adoptReferenceMedicament(choice: {
+    ref_id?: number | null
+    ean13?: string | null
+    name?: string | null
+    forme?: string | null
+    dosage?: string | null
+  }): Promise<{ success: boolean; resolved: boolean; status?: string; medicament?: Medicament }> {
+    const r = await this.request<{
+      resolved?: boolean
+      status?: string
+      medicament?: Medicament
+    }>("/medicaments/reference/adopt", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ref_id: choice.ref_id ?? null,
+        ean13: choice.ean13 ?? null,
+        name: choice.name ?? null,
+        forme: choice.forme ?? null,
+        dosage: choice.dosage ?? null,
+      }),
+    })
+    return {
+      success: r.success,
+      resolved: Boolean(r.data?.resolved && r.data?.medicament),
+      status: r.data?.status,
+      medicament: r.data?.medicament,
     }
   }
 

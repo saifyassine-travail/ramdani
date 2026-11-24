@@ -107,6 +107,7 @@ Route::prefix('medicaments')->controller(MedicamentReferenceController::class)->
     Route::get('/reference/search', 'search');
     Route::get('/reference/coverage', 'coverage');
     Route::post('/reference/import', 'import');
+    Route::post('/reference/adopt', 'adopt');
     Route::get('{id}/remboursement', 'remboursement');
     Route::get('{id}/equivalents', 'equivalents');
 });

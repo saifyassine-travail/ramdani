@@ -113,14 +113,14 @@ export default function MedicalSidebar({ currentPage, user }: MedicalSidebarProp
       label: "Actualités",
       icon: <BookOpen size={20} />,
       href: "/news",
-      show: user.role === "admin" || hasPermission("research"),
+      show: false, // masqué pour cette livraison — réactiver par client si besoin
     },
     {
       id: "letters",
       label: "Lettres",
       icon: <NotebookPen size={20} />,
       href: "/letters",
-      show: user.role === "admin" || hasPermission("letters"),
+      show: false, // masqué pour cette livraison — réactiver par client si besoin
     },
     {
       id: "statistics",

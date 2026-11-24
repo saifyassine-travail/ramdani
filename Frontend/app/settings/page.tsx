@@ -408,8 +408,9 @@ export default function SettingsPage() {
     { id: "medicaments", label: "Médicaments" },
     { id: "stock", label: "Stock" },
     { id: "analyses", label: "Analyses" },
-    { id: "research", label: "Recherche Clinique" },
-    { id: "letters", label: "Lettres" },
+    // « Actualités » (permission "research") et « Lettres » sont masqués pour
+    // cette livraison, comme « Radiologie IA » : on ne propose donc plus la
+    // case correspondante ici. Les droits déjà accordés restent en base.
     { id: "statistics", label: "Statistiques" },
     { id: "settings", label: "Paramètres" },
   ]
