@@ -7,7 +7,7 @@ import {
   type EquivalentOfficiel,
   type EquivalentSource,
 } from "@/lib/api"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { ArrowLeftRight, BadgePercent, Loader2, PiggyBank, TriangleAlert } from "lucide-react"
 
@@ -193,6 +193,12 @@ export default function MedicamentEquivalentsDialog({
             <ArrowLeftRight className="h-4 w-4 text-indigo-600" />
             Équivalents — {source?.nom || medicamentName}
           </DialogTitle>
+          {/* Radix exige une description (ou aria-describedby) sur DialogContent,
+              sinon il avertit en console et le lecteur d'écran n'annonce que le titre. */}
+          <DialogDescription className="text-xs">
+            Produits interchangeables issus de la base nationale et des listes CNSS / CNOPS,
+            classés du moins cher au plus cher.
+          </DialogDescription>
         </DialogHeader>
 
         {loading ? (

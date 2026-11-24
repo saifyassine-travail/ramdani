@@ -105,6 +105,12 @@ services:
       - ./Backend/patient-summary-ai/.env
     ports:
       - "8002:8002"
+    # Nécessaire uniquement pour LLM_PROVIDER=ollama : Ollama tourne sur
+    # l'hôte, pas dans le conteneur. Sans cette entrée, OLLAMA_BASE_URL
+    # échoue sur « Failed to resolve 'host.docker.internal' », message qui
+    # masque la vraie cause (aucun fournisseur LLM configuré).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     # Stateless — no volume/DB link. Reached internally at
     # http://patient-summary-ai:8002 by the backend's proxy route
     # (/api/patients/{id}/summary), bypassing nginx entirely.
