@@ -253,8 +253,18 @@ export default function SettingsPage() {
   }
 
   const handleCreateBackup = async () => {
-    if (!backupPassword || backupPassword.length < 6) {
-      toast({ title: "Erreur", description: "Le mot de passe doit contenir au moins 6 caractères", variant: "destructive" })
+    // Doit rester aligné sur BackupController::createBackup, qui exige
+    // Password::min(12)->uncompromised(). Le seuil est plus haut que pour
+    // un mot de passe de compte : ce mot de passe dérive la clé AES de
+    // l'export complet de la base, attaquable hors ligne par quiconque
+    // obtient le fichier. La restauration, elle, reste à 6 caractères
+    // pour ne pas rendre illisibles les sauvegardes déjà créées.
+    if (!backupPassword || backupPassword.length < 12) {
+      toast({
+        title: "Mot de passe trop court",
+        description: "Il doit contenir au moins 12 caractères : il protège l'export complet du dossier patients.",
+        variant: "destructive",
+      })
       return
     }
     try {
@@ -1864,6 +1874,11 @@ export default function SettingsPage() {
                           <div className="space-y-4 py-4">
                             <div className="space-y-2">
                               <Label>Mot de passe de chiffrement</Label>
+                              <p className="text-xs text-gray-500">
+                                Au moins 12 caractères, et refusé s'il figure dans une fuite de
+                                mots de passe connue. Notez-le : il est le seul moyen de
+                                restaurer la sauvegarde, personne ne peut le retrouver.
+                              </p>
                               <div className="relative">
                                 <Lock className="absolute left-3 top-3 w-4 h-4 text-gray-400" />
                                 <Input

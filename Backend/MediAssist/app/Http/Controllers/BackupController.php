@@ -123,7 +123,17 @@ class BackupController extends Controller
         // un mot de passe de compte (protégé côté serveur par throttle:login,
         // round C7 → min 8), celui-ci est attaquable hors ligne par quiconque
         // obtient le fichier : le seuil est donc volontairement plus élevé.
-        $request->validate(['password' => ['required', 'string', Password::min(12)->uncompromised()]]);
+        // Messages explicites et en français : les libellés par défaut de
+        // Laravel pour min/uncompromised sont en anglais et ne disent pas
+        // pourquoi le seuil est plus élevé qu'ailleurs dans l'application.
+        $request->validate(
+            ['password' => ['required', 'string', Password::min(12)->uncompromised()]],
+            [
+                'password.required' => 'Un mot de passe de chiffrement est obligatoire : sans lui, la sauvegarde ne peut pas être restaurée.',
+                'password.min'      => "Le mot de passe doit contenir au moins 12 caractères : il protège l'export complet du dossier patients.",
+                'password.uncompromised' => 'Ce mot de passe figure dans une fuite de données connue. Choisissez-en un autre, sans quoi la sauvegarde serait déchiffrable hors ligne.',
+            ]
+        );
 
         $user = $request->user();
 
