@@ -158,7 +158,16 @@ class DatabaseExportService
         }
 
         return $this->tableCache = collect(Schema::getTableListing())
-            // Some drivers qualify names as "schema.table" — keep the table part.
+            // PostgreSQL qualifie TOUTES les tables (« public.patients »,
+            // « med_ref.laboratory »). On écarte d'abord ce qui n'est pas dans
+            // le schéma public : retirer le préfixe sans filtrer produisait
+            // « select * from "laboratory" », table absente du search_path, et
+            // l'export entier échouait avec « relation "laboratory" does not
+            // exist » depuis l'installation de la base de référence nationale.
+            // Ce schéma med_ref n'a de toute façon pas sa place ici : ce sont
+            // des données publiques rechargeables par
+            // scripts/med-scraper/load_postgres.sh, pas le dossier du cabinet.
+            ->reject(fn ($t) => str_contains($t, '.') && ! str_starts_with($t, 'public.'))
             ->map(fn ($t) => str_contains($t, '.') ? Str::afterLast($t, '.') : $t)
             ->reject(fn ($t) => in_array($t, self::EXCLUDED_TABLES, true))
             ->unique()
