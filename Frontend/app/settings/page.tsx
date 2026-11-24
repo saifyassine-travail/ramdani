@@ -237,6 +237,21 @@ export default function SettingsPage() {
     }
   }
 
+  // fetchBackups() est le seul endroit qui résout isGoogleLinked, et rien
+  // ne l'appelait au premier affichage : l'onglet Sauvegarde restait bloqué
+  // sur son spinner indéfiniment (isGoogleLinked === null). Personne ne
+  // l'avait remarqué puisque l'onglet lui-même n'était pas atteignable.
+  // Déclenché à la première ouverture de l'onglet, pas au montage : la
+  // route /api/backup/list est réservée aux admins et inutile tant que
+  // l'écran n'est pas ouvert.
+  useEffect(() => {
+    if (activeTab === "backup" && isAdmin && isGoogleLinked === null && !backupLoading) {
+      fetchBackups()
+    }
+    // fetchBackups n'est pas mémoïsé : on dépend de l'état qu'il résout,
+    // et la garde isGoogleLinked === null empêche toute boucle.
+  }, [activeTab, isAdmin, isGoogleLinked, backupLoading])
+
   const handleLinkGoogle = async () => {
     let userId = currentUserId;
     if (!userId) {
