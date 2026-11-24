@@ -122,6 +122,13 @@ services:
         # Baked into the client bundle at build time (Next.js NEXT_PUBLIC_* rule) —
         # must be reachable from the browser on the host, not an internal Docker hostname.
         NEXT_PUBLIC_API_URL: "http://localhost:8000/api"
+        # Cible des réécritures serveur /api, /storage et /auth. Son défaut
+        # 127.0.0.1:8000 ne vaut que si Next tourne nativement sur la
+        # machine ; dans le conteneur, 127.0.0.1 désigne le conteneur
+        # lui-même et /auth/google renvoyait « Internal Server Error »
+        # (ECONNREFUSED). Build arg et non variable d'exécution : next build
+        # fige rewrites() dans .next/routes-manifest.json.
+        BACKEND_PROXY_URL: "http://nginx:80"
     container_name: next_frontend
     restart: unless-stopped
     ports:

@@ -21,24 +21,34 @@ const nextConfig = {
     unoptimized: false,
     formats: ["image/avif", "image/webp"],
   },
-  // Proxy all /api/* requests through Next.js to the Laravel backend on localhost.
+  // Cible du relais côté serveur. 127.0.0.1:8000 ne vaut que si Next tourne
+  // NATIVEMENT sur la machine : dans le conteneur next_frontend, 127.0.0.1
+  // désigne le conteneur lui-même, pas nginx, et toute requête relayée
+  // échouait en ECONNREFUSED — donc une « Internal Server Error » sur
+  // /auth/google, le lien d'association Google Drive. docker-compose.yml
+  // fournit BACKEND_PROXY_URL=http://nginx:80 pour le cas conteneurisé.
+  // À fournir AU BUILD (voir Dockerfile) : next build évalue rewrites() et
+  // fige les destinations dans .next/routes-manifest.json, donc une variable
+  // d'exécution est ignorée.
+  // Proxy all /api/* requests through Next.js to the Laravel backend.
   // This means the browser never connects to port 8000 directly — it always goes through
   // port 3000 (the Next.js server), which then forwards to 127.0.0.1:8000 internally.
   // Benefit: the 192.168.1.3:8000 portproxy is no longer needed; only 127.0.0.1:8000
   // (the localhost portproxy) is used, which is far more stable.
   async rewrites() {
+    const proxyTarget = process.env.BACKEND_PROXY_URL || "http://127.0.0.1:8000"
     return [
       {
         source: "/api/:path*",
-        destination: "http://127.0.0.1:8000/api/:path*",
+        destination: `${proxyTarget}/api/:path*`,
       },
       {
         source: "/storage/:path*",
-        destination: "http://127.0.0.1:8000/storage/:path*",
+        destination: `${proxyTarget}/storage/:path*`,
       },
       {
         source: "/auth/:path*",
-        destination: "http://127.0.0.1:8000/auth/:path*",
+        destination: `${proxyTarget}/auth/:path*`,
       },
     ]
   },
