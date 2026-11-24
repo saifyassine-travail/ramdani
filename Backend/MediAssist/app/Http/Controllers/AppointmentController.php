@@ -57,7 +57,6 @@ class AppointmentController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Erreur lors du chargement des rendez-vous',
-                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -126,7 +125,6 @@ class AppointmentController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Erreur serveur',
-                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -231,7 +229,6 @@ class AppointmentController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Erreur lors de la mise à jour du statut',
-                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -266,7 +263,6 @@ class AppointmentController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Erreur lors du basculement de mutuelle',
-                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -317,7 +313,6 @@ class AppointmentController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Erreur lors du basculement de la consultation gratuite',
-                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -487,7 +482,6 @@ if (!empty($caseData)) {
             return response()->json([
                 'success' => false,
                 'message' => 'Erreur lors de la mise à jour des détails',
-                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -575,7 +569,6 @@ if (!empty($caseData)) {
             return response()->json([
                 'success' => false,
                 'message' => 'Server error',
-                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -622,7 +615,6 @@ if (!empty($caseData)) {
             return response()->json([
                 'success' => false,
                 'message' => 'Erreur mise à jour prix',
-                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -656,7 +648,6 @@ if (!empty($caseData)) {
             return response()->json([
                 'success' => false,
                 'message' => 'Erreur récupération données pour l’édition',
-                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -680,7 +671,6 @@ if (!empty($caseData)) {
             return response()->json([
                 'success' => false,
                 'message' => 'Erreur recherche médicaments',
-                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -704,7 +694,6 @@ if (!empty($caseData)) {
             return response()->json([
                 'success' => false,
                 'message' => 'Erreur recherche analyses',
-                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -848,7 +837,6 @@ if (!empty($caseData)) {
         return response()->json([
             'success' => false,
             'message' => 'Erreur création rendez-vous',
-            'error' => $e->getMessage(),
         ], 500);
     }
 }
@@ -942,7 +930,6 @@ public function store(Request $request)
         return response()->json([
             'success' => false,
             'message' => 'Erreur lors de la création du rendez-vous',
-            'error' => $e->getMessage(),
         ], 500);
     }
 }
@@ -994,7 +981,6 @@ public function store(Request $request)
             return response()->json([
                 'success' => false,
                 'message' => 'Erreur ajout contrôle',
-                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -1026,7 +1012,6 @@ public function store(Request $request)
             return response()->json([
                 'success' => false,
                 'message' => 'Erreur lors de la recherche de patients',
-                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -1093,7 +1078,6 @@ public function update(Request $request, $id)
         return response()->json([
             'success' => false,
             'message' => 'Erreur lors de la mise à jour du rendez-vous',
-            'error' => $e->getMessage(),
         ], 500);
     }
 }
@@ -1120,7 +1104,6 @@ public function destroy($id)
         return response()->json([
             'success' => false,
             'message' => 'Erreur lors de la suppression du rendez-vous',
-            'error' => $e->getMessage(),
         ], 500);
     }
 }
@@ -1193,7 +1176,6 @@ public function quickAddAppointment(Request $request)
         return response()->json([
             'success' => false,
             'message' => 'Erreur création rendez-vous',
-            'error' => $e->getMessage(),
         ], 500);
     }
 }
@@ -1213,10 +1195,10 @@ public function countAppointmentsByDate($date)
             'count' => $count,
         ]);
     } catch (\Exception $e) {
+        Log::error("countAppointmentsByDate error: " . $e->getMessage());
         return response()->json([
             'success' => false,
             'message' => 'Erreur lors du calcul du nombre de rendez-vous',
-            'error' => $e->getMessage(),
         ], 500);
     }
 }
@@ -1253,7 +1235,7 @@ public function getCaseHistoryByPatient($patientId)
         return response()->json(['success' => true, 'data' => $entries]);
     } catch (\Exception $e) {
         Log::error("getCaseHistoryByPatient error: " . $e->getMessage());
-        return response()->json(['success' => false, 'message' => 'Server error', 'error' => $e->getMessage()], 500);
+        return response()->json(['success' => false, 'message' => 'Server error'], 500);
     }
 }
 
@@ -1307,7 +1289,6 @@ public function getLastMedicamentsByPatient($patientId)
         return response()->json([
             'success' => false,
             'message' => 'Server error',
-            'error' => $e->getMessage(),
         ], 500);
     }
 }

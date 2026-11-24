@@ -26,3 +26,20 @@ Thumbs.db
 rr
 rr.exe
 .rr.yaml
+
+# Ad hoc local debug/inspection scripts — never meant for production or version control
+/check_tables.php
+/create_pg_db.php
+/debug_api.php
+/debug_rv_2.php
+/find_med.php
+/inspect_156.php
+/inspect_patient.php
+/list_pg_constraints.php
+/test_14.php
+/test_appts.php
+/test_db.php
+/test_last_appt.php
+/read_log.php
+/audit_tables.php
+/debug_db.php

@@ -11,6 +11,8 @@ services:
       - /var/www/vendor
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    depends_on:
+      - redis
     environment:
       DB_CONNECTION: pgsql
       # Uses the native Windows PostgreSQL install (real data), not a container DB.
@@ -18,11 +20,24 @@ services:
       DB_PORT: 5432
       DB_DATABASE: mediassist
       DB_USERNAME: postgres
-      DB_PASSWORD: root
+      # OWASP C2: externalized like WHATSAPP_TOKEN below — `root` stays the
+      # local-dev default so nothing breaks without a .env override, but a
+      # real deployment can now set DB_PASSWORD without editing this
+      # committed file.
+      DB_PASSWORD: "${DB_PASSWORD:-root}"
       # Internal docker hostname for the CIN OCR proxy route (/api/extract-cin)
       EXTRACTION_SERVICE_URL: http://extraction:8100
-      # Internal docker hostname for the patient-summary proxy route (/api/patients/{id}/summary)
-      SUMMARY_SERVICE_URL: http://patient-summary:8300
+      # Internal docker hostname for the patient-summary-ai proxy route (/api/patients/{id}/summary)
+      DJANGO_AI_BASE_URL: http://patient-summary-ai:8002
+      # Rate limiting (OWASP A04) reads the default cache store. On a shared
+      # Redis it stays global; on the per-container file/database store it
+      # would silently become per-instance as soon as this scales out.
+      # Note: CACHE_STORE, not CACHE_DRIVER — the latter is a dead Laravel 10
+      # key that Laravel 11+ ignores. phpredis is already built into the image
+      # (see Backend/MediAssist/Dockerfile), so no REDIS_CLIENT override.
+      CACHE_STORE: redis
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
 
   extraction:
     build:
@@ -67,7 +82,7 @@ services:
       DB_PORT: 5432
       DB_DATABASE: mediassist
       DB_USERNAME: postgres
-      DB_PASSWORD: root
+      DB_PASSWORD: "${DB_PASSWORD:-root}"
       CLINIC_TIMEZONE: Africa/Casablanca
       DEFAULT_COUNTRY_CODE: "212"
       # Meta WhatsApp Cloud API (official) — see Backend/whatsapp-reminder-service/
@@ -80,28 +95,19 @@ services:
       WHATSAPP_TEMPLATE_LANG: "${WHATSAPP_TEMPLATE_LANG:-fr}"
     # No published port: internal only (manual testing via `docker exec`, see README).
 
-  patient-summary:
+  patient-summary-ai:
     build:
-      context: ./Backend/patient-summary-service
-    container_name: mediassist_patient_summary
+      context: ./Backend/patient-summary-ai
+      dockerfile: Dockerfile
+    container_name: patient_summary_ai
     restart: unless-stopped
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
-    environment:
-      DJANGO_DEBUG: "false"
-      DJANGO_ALLOWED_HOSTS: "*"
-      DB_HOST: host.docker.internal
-      DB_PORT: 5432
-      DB_DATABASE: mediassist
-      DB_USERNAME: postgres
-      DB_PASSWORD: root
-      OLLAMA_HOST: http://host.docker.internal:11434
-      # General-purpose draft model by default — switch to
-      # SUMMARY_MODEL=mediassist-summary once ../summary-lab has produced a
-      # real fine-tune (see Backend/patient-summary-service/README.md).
-      SUMMARY_MODEL: "${SUMMARY_MODEL:-qwen2.5:7b}"
-      OLLAMA_TIMEOUT_S: "120"
-    # Internal docker hostname for the patient-summary proxy route (/api/patients/{id}/summary)
+    env_file:
+      - ./Backend/patient-summary-ai/.env
+    ports:
+      - "8002:8002"
+    # Stateless — no volume/DB link. Reached internally at
+    # http://patient-summary-ai:8002 by the backend's proxy route
+    # (/api/patients/{id}/summary), bypassing nginx entirely.
 
   frontend:
     build:
@@ -122,14 +128,14 @@ services:
       EXTRACTION_SERVICE_URL: http://extraction:8100
 
   redis:
-    image: redis:alpine
+    image: redis:8.8-alpine
     container_name: redis_cache
     restart: unless-stopped
     ports:
       - "6379:6379"
 
   nginx:
-    image: nginx:latest
+    image: nginx:1.31-alpine
     container_name: nginx_proxy
     restart: unless-stopped
     ports:

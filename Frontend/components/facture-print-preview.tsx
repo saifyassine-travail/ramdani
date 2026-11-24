@@ -156,7 +156,9 @@ function totalsHTML(total: number, texts: FactureTexts): string {
 
 function footerHTML(header: FactureHeaderInfo, dateStr: string, texts: FactureTexts): string {
   // Expand {ville} and {date} tokens; a leading "— " with no city is trimmed.
-  let out = texts.footer
+  // texts.footer itself is escaped first — {ville}/{date} contain no HTML
+  // special characters, so this doesn't interfere with the token substitution.
+  let out = escapeHtml(texts.footer)
     .split("{ville}").join(header.city ? escapeHtml(header.city) : "")
     .split("{date}").join(escapeHtml(dateStr))
   out = out.replace(/^\s*—\s*/, "").trim()

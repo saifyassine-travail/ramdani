@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\UploadedFileGuard;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 
@@ -14,6 +15,10 @@ class CinExtractionController extends Controller
         ]);
 
         $file = $request->file('file');
+        // OWASP: la règle 'image' ne vérifie que l'extension/le MIME
+        // déclaré — assertRealMimeIn() vérifie le contenu réel (magic
+        // bytes) avant de le transmettre au microservice OCR.
+        UploadedFileGuard::assertRealMimeIn($file, ['image/jpeg', 'image/png', 'image/webp']);
 
         $response = Http::attach(
             'file',

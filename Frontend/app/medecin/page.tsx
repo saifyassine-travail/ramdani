@@ -10,6 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Badge } from "@/components/ui/badge"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import PatientSummaryCard from "@/components/patient-summary-card"
 import {
   Loader2,
   AlertCircle,
@@ -588,6 +589,10 @@ const DoctorDashboard = () => {
                           />
                         </div>
                       </div>
+
+                      {/* AI Patient Summary */}
+                      <PatientSummaryCard patientId={data.currentPatient.ID_patient} />
+
                     </TabsContent>
 
                     <TabsContent value="history" className="mt-0">

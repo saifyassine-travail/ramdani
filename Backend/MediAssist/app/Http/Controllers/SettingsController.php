@@ -8,6 +8,7 @@ use App\Models\AppNotification;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rules\Password;
 
 class SettingsController extends Controller
 {
@@ -63,14 +64,25 @@ class SettingsController extends Controller
                 ];
             }
 
+            // OWASP A07 : l'état réel de la double authentification vit sur
+            // users.two_factor_confirmed_at, pas dans user_settings. La
+            // colonne user_settings.two_factor_enabled était un réglage
+            // décoratif que personne ne lisait — l'UI affichait donc un
+            // interrupteur de sécurité qui ne faisait rien. On renvoie
+            // désormais l'état qui fait foi, en lecture seule (il ne se
+            // change que via /api/user/two-factor/*).
+            $settings = (array) $settings;
+            $settings['two_factor_enabled'] = auth()->user()?->hasTwoFactorEnabled() ?? false;
+
             return response()->json([
                 'success' => true,
                 'data' => $settings
             ]);
         } catch (\Exception $e) {
+            \Log::error('SettingsController@getUserSettings error: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
-                'message' => $e->getMessage()
+                'message' => 'Erreur serveur'
             ], 500);
         }
     }
@@ -85,9 +97,6 @@ class SettingsController extends Controller
             }
             $userId = $user->id;
 
-            \Log::info('=== updateUserSettings called ===');
-            \Log::info('Raw request data', $request->all());
-
             // Whitelist only known DB columns to avoid unknown field errors
             $allowed = [
                 'appointment_duration', 'working_hours_start', 'working_hours_end',
@@ -95,7 +104,12 @@ class SettingsController extends Controller
                 'email_notifications', 'sms_reminders', 'reminder_timing', 'whatsapp_reminder_hour', 'daily_summary_email',
                 'language', 'date_format', 'time_format', 'dashboard_layout', 'default_view',
                 'practice_name', 'specialization', 'license_number', 'address', 'phone',
-                'practice_email', 'session_timeout', 'two_factor_enabled', 'custom_measures',
+                // 'two_factor_enabled' volontairement RETIRÉ de cette liste
+                // blanche (OWASP A07) : la double authentification ne
+                // s'active que par /api/user/two-factor/* après vérification
+                // d'un code réel. La laisser modifiable ici permettait de
+                // basculer un réglage de sécurité sans rien prouver.
+                'practice_email', 'session_timeout', 'custom_measures',
                 'ordonnance_background', 'ordonnance_layout', 'show_ddr', 'case_autosuggest',
                 'separate_dosage', 'show_reimbursement',
                 'default_consultation_price', 'default_control_price', 'default_control_days', 'medical_acts',
@@ -111,8 +125,6 @@ class SettingsController extends Controller
                 }
             }
             $data['user_id'] = $userId;
-
-            \Log::info('Filtered data before json encode', $data);
 
             // Handle arrays to JSON for DB query builder
             foreach (['custom_measures', 'ordonnance_layout', 'working_days', 'medical_acts', 'facture_layout', 'certificate_layout', 'analyse_layout', 'certificate_models'] as $jsonField) {
@@ -130,7 +142,7 @@ class SettingsController extends Controller
             }
 
             // Cast booleans
-            foreach (['email_notifications', 'sms_reminders', 'allow_same_day_appointments', 'two_factor_enabled', 'daily_summary_email', 'show_ddr', 'case_autosuggest', 'case_description_cumulative'] as $boolField) {
+            foreach (['email_notifications', 'sms_reminders', 'allow_same_day_appointments', 'daily_summary_email', 'show_ddr', 'case_autosuggest', 'case_description_cumulative'] as $boolField) {
                 if (isset($data[$boolField])) {
                     $data[$boolField] = $data[$boolField] ? 1 : 0;
                 }
@@ -157,7 +169,7 @@ class SettingsController extends Controller
             ]);
             return response()->json([
                 'success' => false,
-                'message' => $e->getMessage()
+                'message' => 'Erreur serveur'
             ], 500);
         }
     }
@@ -166,10 +178,6 @@ class SettingsController extends Controller
     public function getUsers(Request $request)
     {
         try {
-            if ($request->user()->role !== 'admin') {
-                return response()->json(['success' => false, 'message' => 'Accès réservé aux administrateurs.'], 403);
-            }
-
             $users = User::select('id', 'name', 'email', 'role', 'permissions', 'created_at')
                 ->get();
 
@@ -178,9 +186,10 @@ class SettingsController extends Controller
                 'data' => $users
             ]);
         } catch (\Exception $e) {
+            \Log::error('SettingsController@getUsers error: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
-                'message' => $e->getMessage()
+                'message' => 'Erreur serveur'
             ], 500);
         }
     }
@@ -189,14 +198,10 @@ class SettingsController extends Controller
     public function createUser(Request $request)
     {
         try {
-            if ($request->user()->role !== 'admin') {
-                return response()->json(['success' => false, 'message' => 'Accès réservé aux administrateurs.'], 403);
-            }
-
             $validator = Validator::make($request->all(), [
                 'name' => 'required|string|max:255',
                 'email' => 'required|string|email|max:255|unique:users',
-                'password' => 'required|string|min:6',
+                'password' => ['required', 'string', Password::min(8)->uncompromised()],
                 'role' => 'required|in:admin,doctor,nurse,receptionist'
             ]);
 
@@ -207,12 +212,15 @@ class SettingsController extends Controller
                 ], 422);
             }
 
+            // 'role' n'est plus dans $fillable (OWASP A04) — assigné
+            // explicitement après création, jamais via mass assignment.
             $user = User::create([
                 'name' => $request->name,
                 'email' => $request->email,
                 'password' => Hash::make($request->password),
-                'role' => $request->role,
             ]);
+            $user->role = $request->role;
+            $user->save();
 
             AppNotification::record(
                 'account',
@@ -229,9 +237,10 @@ class SettingsController extends Controller
                 'data' => $user
             ]);
         } catch (\Exception $e) {
+            \Log::error('SettingsController@createUser error: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
-                'message' => $e->getMessage()
+                'message' => 'Erreur serveur'
             ], 500);
         }
     }
@@ -240,17 +249,13 @@ class SettingsController extends Controller
     public function updateUser(Request $request, $id)
     {
         try {
-            if ($request->user()->role !== 'admin') {
-                return response()->json(['success' => false, 'message' => 'Accès réservé aux administrateurs.'], 403);
-            }
-
             $user = User::findOrFail($id);
 
             $validator = Validator::make($request->all(), [
                 'name' => 'sometimes|string|max:255',
                 'email' => 'sometimes|string|email|max:255|unique:users,email,' . $id,
                 'role' => 'sometimes|in:admin,doctor,nurse,receptionist',
-                'password' => 'sometimes|string|min:6'
+                'password' => ['sometimes', 'string', Password::min(8)->uncompromised()]
             ]);
 
             if ($validator->fails()) {
@@ -258,6 +263,24 @@ class SettingsController extends Controller
                     'success' => false,
                     'errors' => $validator->errors()
                 ], 422);
+            }
+
+            // OWASP A04: prevent an admin from locking the practice out of
+            // its own admin account — either by demoting themselves, or by
+            // demoting the last remaining admin.
+            if ($request->has('role') && $request->role !== 'admin' && $user->role === 'admin') {
+                if ((int) $id === (int) auth()->id()) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Vous ne pouvez pas retirer votre propre rôle administrateur.',
+                    ], 422);
+                }
+                if (User::where('role', 'admin')->count() <= 1) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Impossible de retirer le rôle du dernier administrateur.',
+                    ], 422);
+                }
             }
 
             if ($request->has('name')) $user->name = $request->name;
@@ -273,9 +296,10 @@ class SettingsController extends Controller
                 'data' => $user
             ]);
         } catch (\Exception $e) {
+            \Log::error('SettingsController@updateUser error: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
-                'message' => $e->getMessage()
+                'message' => 'Erreur serveur'
             ], 500);
         }
     }
@@ -284,11 +308,23 @@ class SettingsController extends Controller
     public function deleteUser(Request $request, $id)
     {
         try {
-            if ($request->user()->role !== 'admin') {
-                return response()->json(['success' => false, 'message' => 'Accès réservé aux administrateurs.'], 403);
+            $user = User::findOrFail($id);
+
+            // OWASP A04: prevent an admin from deleting their own account,
+            // or the last remaining admin account.
+            if ((int) $id === (int) auth()->id()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Vous ne pouvez pas supprimer votre propre compte.',
+                ], 422);
+            }
+            if ($user->role === 'admin' && User::where('role', 'admin')->count() <= 1) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Impossible de supprimer le dernier administrateur.',
+                ], 422);
             }
 
-            $user = User::findOrFail($id);
             $deletedName = $user->name;
             $user->delete();
 
@@ -304,9 +340,10 @@ class SettingsController extends Controller
                 'message' => 'Utilisateur supprimé avec succès'
             ]);
         } catch (\Exception $e) {
+            \Log::error('SettingsController@deleteUser error: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
-                'message' => $e->getMessage()
+                'message' => 'Erreur serveur'
             ], 500);
         }
     }
@@ -315,10 +352,6 @@ class SettingsController extends Controller
     public function updateUserPermissions(Request $request, $id)
     {
         try {
-            if ($request->user()->role !== 'admin') {
-                return response()->json(['success' => false, 'message' => 'Accès réservé aux administrateurs.'], 403);
-            }
-
             $user = User::findOrFail($id);
 
             $validator = Validator::make($request->all(), [
@@ -351,9 +384,10 @@ class SettingsController extends Controller
                 'data' => $user
             ]);
         } catch (\Exception $e) {
+            \Log::error('SettingsController@updateUserPermissions error: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
-                'message' => $e->getMessage()
+                'message' => 'Erreur serveur'
             ], 500);
         }
     }
@@ -371,7 +405,14 @@ class SettingsController extends Controller
                 return response()->json(['success' => false, 'message' => 'Aucun fichier reçu'], 400);
             }
 
+            $request->validate([
+                'background' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
+            ]);
+
             $file = $request->file('background');
+            \App\Support\UploadedFileGuard::assertRealMimeIn($file, [
+                'application/pdf', 'image/jpeg', 'image/png', 'image/webp',
+            ]);
             $filename = 'ordonnance_bg_' . $userId . '_' . time() . '.' . $file->getClientOriginalExtension();
             $path = $file->storeAs('ordonnances', $filename, 'public');
 
@@ -387,8 +428,11 @@ class SettingsController extends Controller
                 'success' => true,
                 'url' => url('/api/settings/ordonnance-background/' . $filename)
             ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json(['success' => false, 'message' => $e->errors()], 422);
         } catch (\Exception $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
+            \Log::error('SettingsController@uploadOrdonnanceBackground error: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => 'Erreur serveur'], 500);
         }
     }
 
@@ -428,7 +472,14 @@ class SettingsController extends Controller
                 return response()->json(['success' => false, 'message' => 'Aucun fichier reçu'], 400);
             }
 
+            $request->validate([
+                'background' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
+            ]);
+
             $file = $request->file('background');
+            \App\Support\UploadedFileGuard::assertRealMimeIn($file, [
+                'application/pdf', 'image/jpeg', 'image/png', 'image/webp',
+            ]);
             $filename = 'facture_bg_' . $userId . '_' . time() . '.' . $file->getClientOriginalExtension();
             $path = $file->storeAs('factures', $filename, 'public');
 
@@ -444,8 +495,11 @@ class SettingsController extends Controller
                 'success' => true,
                 'url' => url('/api/settings/facture-background/' . $filename)
             ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json(['success' => false, 'message' => $e->errors()], 422);
         } catch (\Exception $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
+            \Log::error('SettingsController@uploadFactureBackground error: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => 'Erreur serveur'], 500);
         }
     }
 
@@ -483,7 +537,14 @@ class SettingsController extends Controller
                 return response()->json(['success' => false, 'message' => 'Aucun fichier reçu'], 400);
             }
 
+            $request->validate([
+                'background' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
+            ]);
+
             $file = $request->file('background');
+            \App\Support\UploadedFileGuard::assertRealMimeIn($file, [
+                'application/pdf', 'image/jpeg', 'image/png', 'image/webp',
+            ]);
             $filename = 'analyse_bg_' . $userId . '_' . time() . '.' . $file->getClientOriginalExtension();
             $file->storeAs('analyses', $filename, 'public');
 
@@ -497,8 +558,11 @@ class SettingsController extends Controller
                 'success' => true,
                 'url' => url('/api/settings/analyse-background/' . $filename)
             ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json(['success' => false, 'message' => $e->errors()], 422);
         } catch (\Exception $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
+            \Log::error('SettingsController@uploadAnalyseBackground error: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => 'Erreur serveur'], 500);
         }
     }
 
@@ -536,7 +600,14 @@ class SettingsController extends Controller
                 return response()->json(['success' => false, 'message' => 'Aucun fichier reçu'], 400);
             }
 
+            $request->validate([
+                'background' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
+            ]);
+
             $file = $request->file('background');
+            \App\Support\UploadedFileGuard::assertRealMimeIn($file, [
+                'application/pdf', 'image/jpeg', 'image/png', 'image/webp',
+            ]);
             $filename = 'certificate_bg_' . $userId . '_' . time() . '.' . $file->getClientOriginalExtension();
             $path = $file->storeAs('certificates', $filename, 'public');
 
@@ -550,8 +621,11 @@ class SettingsController extends Controller
                 'success' => true,
                 'url' => url('/api/settings/certificate-background/' . $filename)
             ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json(['success' => false, 'message' => $e->errors()], 422);
         } catch (\Exception $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
+            \Log::error('SettingsController@uploadCertificateBackground error: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => 'Erreur serveur'], 500);
         }
     }
 

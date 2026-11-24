@@ -268,8 +268,11 @@ class PatientController extends Controller
                     ->orWhere('CIN', 'ILIKE', "%{$term}%")
                     ->orWhere('guardian_cin', 'ILIKE', "%{$term}%")
                     ->orWhere('phone_num', 'ILIKE', "%{$term}%")
-                    ->orWhere('email', 'ILIKE', "%{$term}%")
-                    ->orWhere('notes', 'ILIKE', "%{$term}%");
+                    ->orWhere('email', 'ILIKE', "%{$term}%");
+                // 'notes' retiré de la recherche : la colonne est désormais
+                // chiffrée au repos (cast 'encrypted' sur Patient), donc un
+                // ILIKE dessus ne renverrait plus jamais rien. C'était le seul
+                // filtre sur ce champ — searchV2 ne l'a jamais inclus.
             })
             ->with(['lastAppointment', 'nextAppointment'])
             ->select([

@@ -19,14 +19,20 @@ return new class extends Migration
             });
         }
 
-        DB::statement('ALTER TABLE appointment_analyse DROP CONSTRAINT IF EXISTS appointment_analyse_pkey');
-        DB::statement('ALTER TABLE appointment_analyse ADD CONSTRAINT appointment_analyse_pkey PRIMARY KEY ("ID_RV", "ID_Analyse", analyse_no)');
+        // Postgres-only syntax — no-op on SQLite, which the test suite uses;
+        // SQLite has no separate named PK constraint to rebuild here.
+        if (DB::connection()->getDriverName() === 'pgsql') {
+            DB::statement('ALTER TABLE appointment_analyse DROP CONSTRAINT IF EXISTS appointment_analyse_pkey');
+            DB::statement('ALTER TABLE appointment_analyse ADD CONSTRAINT appointment_analyse_pkey PRIMARY KEY ("ID_RV", "ID_Analyse", analyse_no)');
+        }
     }
 
     public function down(): void
     {
-        DB::statement('ALTER TABLE appointment_analyse DROP CONSTRAINT IF EXISTS appointment_analyse_pkey');
-        DB::statement('ALTER TABLE appointment_analyse ADD CONSTRAINT appointment_analyse_pkey PRIMARY KEY ("ID_RV", "ID_Analyse")');
+        if (DB::connection()->getDriverName() === 'pgsql') {
+            DB::statement('ALTER TABLE appointment_analyse DROP CONSTRAINT IF EXISTS appointment_analyse_pkey');
+            DB::statement('ALTER TABLE appointment_analyse ADD CONSTRAINT appointment_analyse_pkey PRIMARY KEY ("ID_RV", "ID_Analyse")');
+        }
 
         if (Schema::hasColumn('appointment_analyse', 'analyse_no')) {
             Schema::table('appointment_analyse', function ($table) {

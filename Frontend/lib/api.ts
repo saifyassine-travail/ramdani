@@ -1,4 +1,4 @@
-import { getAuthToken } from "@/lib/auth-api"
+import { getAuthToken, clearAuthToken } from "@/lib/auth-api"
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://192.168.1.3:8000/api"
 
@@ -44,6 +44,16 @@ export function resolveDocumentBackgroundUrl(value?: string | null): string | nu
 
 const requestCache = new Map<string, { data: any; timestamp: number }>()
 const CACHE_DURATION = 30000 // 30 seconds
+
+// The cache above is keyed only by URL, not by who's logged in. If a user
+// logs out and a different one logs in within the same tab (no full reload),
+// a still-fresh cached response from the previous session's token would be
+// served straight from memory, bypassing the backend's real auth/role check
+// for up to CACHE_DURATION. Call this on every login/logout so a session
+// switch never displays another user's data.
+export function clearRequestCache(): void {
+  requestCache.clear()
+}
 
 export interface UserProfile {
   id: number
@@ -326,6 +336,44 @@ export interface PatientDocument {
   uploaded_at: string
 }
 
+// AI patient summary — mirrors PatientSummaryResource on the Laravel side
+// (Backend/MediAssist/app/Http/Resources/PatientSummaryResource.php).
+export interface AiSummaryContent {
+  overview: string
+  active_problems: string[]
+  chronic_conditions: string[]
+  allergies: string[]
+  risk_factors: string[]
+  current_treatment: string[]
+  key_findings: string[]
+  notable_evolutions: string[]
+  past_history: string[]
+  attention_flags: string[]
+  recommended_followup: string | null
+  timeline_highlights: Array<{ date: string; event: string }>
+}
+
+export interface PatientSummary {
+  id: number
+  patient_id: number
+  status: "pending" | "completed" | "failed"
+  summary?: AiSummaryContent
+  meta?: {
+    provider: string | null
+    model: string | null
+    tokens_prompt: number | null
+    tokens_completion: number | null
+    latency_ms: number | null
+  }
+  error?: {
+    code: string | null
+    message: string | null
+  }
+  disclaimer: string
+  requested_at: string | null
+  completed_at: string | null
+}
+
 export interface ApiResponse<T> {
   success: boolean
   message?: string
@@ -393,6 +441,18 @@ class ApiClient {
       })
 
       if (!response.ok) {
+        if (response.status === 401) {
+          // Token missing/invalid/expired on a now-protected endpoint: the
+          // session is over server-side, so clear it and send the user back
+          // to login instead of leaving every page showing a raw "Unauthenticated."
+          // error. Skip on the login/setup screens themselves to avoid a loop.
+          clearAuthToken()
+          requestCache.clear()
+          if (typeof window !== "undefined" && !["/login", "/setup"].includes(window.location.pathname)) {
+            window.location.href = "/login"
+          }
+        }
+
         try {
           const errorData = await response.json()
           return {
@@ -889,8 +949,64 @@ class ApiClient {
     return this.request(`/patients/${id}`)
   }
 
-  async getPatientSummary(id: number): Promise<ApiResponse<{ summary: string; visits_considered: number }>> {
-    return this.request(`/patients/${id}/summary`, { method: "POST" }, true)
+  // ── AI Patient Summary ─────────────────────────────────────────────────────
+  // These two methods use a direct fetch (not the generic request()) on
+  // purpose: request() collapses the HTTP status into a string message,
+  // but the summary UX needs the exact code to tell apart 422 (dossier
+  // incomplet), 429 (rate limit), 503 (service IA indisponible) and 404
+  // (aucun résumé encore). Same direct-fetch style as uploadPatientDocument,
+  // plus the Bearer token (these routes are behind auth:sanctum — étape 13).
+  private async summaryFetch(
+    endpoint: string,
+    options: RequestInit = {},
+  ): Promise<ApiResponse<PatientSummary> & { status?: number }> {
+    try {
+      const headers: Record<string, string> = {
+        Accept: "application/json",
+        ...(options.body ? { "Content-Type": "application/json" } : {}),
+        ...((options.headers as Record<string, string>) || {}),
+      }
+      const token = getAuthToken()
+      if (token) headers["Authorization"] = `Bearer ${token}`
+
+      const response = await fetch(`${API_BASE_URL}${endpoint}`, { ...options, headers })
+      const data = await response.json().catch(() => null)
+
+      if (!response.ok) {
+        return {
+          success: false,
+          status: response.status,
+          message: (data && data.message) || `HTTP ${response.status}`,
+        }
+      }
+      return { success: true, status: response.status, data: data as PatientSummary }
+    } catch (error) {
+      return {
+        success: false,
+        message: "Impossible de contacter le serveur.",
+        error: error instanceof Error ? error.message : String(error),
+      }
+    }
+  }
+
+  // POST /patients/{id}/summary — generates a new summary (or returns the
+  // cached one server-side if the dossier is unchanged and force=false).
+  async generatePatientSummary(
+    patientId: number,
+    options: { force?: boolean; language?: "fr" | "en" } = {},
+  ): Promise<ApiResponse<PatientSummary> & { status?: number }> {
+    return this.summaryFetch(`/patients/${patientId}/summary`, {
+      method: "POST",
+      body: JSON.stringify(options),
+    })
+  }
+
+  // GET /patients/{id}/summary — last persisted summary, no Django call.
+  // 404 (aucun résumé encore) is an expected, non-error state for the UI.
+  async getPatientSummary(
+    patientId: number,
+  ): Promise<ApiResponse<PatientSummary> & { status?: number }> {
+    return this.summaryFetch(`/patients/${patientId}/summary`)
   }
 
   async createPatient(patientData: {
@@ -1994,6 +2110,17 @@ class ApiClient {
 
   async markAllNotificationsRead(): Promise<ApiResponse<any>> {
     return this.request("/notifications/read-all", { method: "POST" })
+  }
+
+  // Called by layout-wrapper's page guard when it blocks a page the user
+  // lacks permission for — the real page API is never called in that case,
+  // so this is what makes the attempt show up in the admin's audit log.
+  async reportPageAccessDenied(path: string, permission: string): Promise<ApiResponse<any>> {
+    return this.request(
+      "/security/log-page-access-denied",
+      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path, permission }) },
+      true,
+    )
   }
 
   /**

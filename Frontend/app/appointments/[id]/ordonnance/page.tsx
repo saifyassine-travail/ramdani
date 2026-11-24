@@ -200,6 +200,10 @@ function formatDoseQty(raw: string): string {
   return `${whole} et ${word}`
 }
 
+function escapeHtml(s: string): string {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+}
+
 // One medication block for the ordonnance (2 lines: name + posology).
 function getMedicationHTML(med: MedicationForm, index: number): string {
   const { doses, mealTiming } = parseMedFrequence(med.pivot?.frequence || '')
@@ -215,8 +219,8 @@ function getMedicationHTML(med: MedicationForm, index: number): string {
   })
   if (mealTiming) parts.push(mealTiming)
   if (duration) parts.push(`pendant ${duration}`)
-  const posology = parts.join(', ')
-  return `<div style="margin-bottom:14px;"><div style="font-weight:bold;margin-bottom:2px;">${index + 1} - ${baseName} :</div><div style="padding-left:20px;line-height:1.8;">${posology}</div></div>`
+  const posology = escapeHtml(parts.join(', '))
+  return `<div style="margin-bottom:14px;"><div style="font-weight:bold;margin-bottom:2px;">${index + 1} - ${escapeHtml(baseName)} :</div><div style="padding-left:20px;line-height:1.8;">${posology}</div></div>`
 }
 
 export default function AppointmentDetailsPage() {
@@ -284,7 +288,7 @@ export default function AppointmentDetailsPage() {
         return
       }
 
-      const patientName = appointment?.patient?.name || "Patient"
+      const patientName = escapeHtml(appointment?.patient?.name || "Patient")
       const dateStr = new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })
 
       let ordonnanceHTML = ""
@@ -455,7 +459,7 @@ export default function AppointmentDetailsPage() {
           ? analyses
             .map(
               (analysis) => `
-                  <div class="analysis-item">• ${analysis.name || "Analyse"}</div>
+                  <div class="analysis-item">• ${escapeHtml(analysis.name || "Analyse")}</div>
                 `,
             )
             .join("")

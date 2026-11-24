@@ -16,6 +16,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { useToast } from "@/hooks/use-toast"
 import { ArrowLeft, Edit, User, Phone, Mail, FileText, AlertCircle, Heart, Calendar, CalendarCheck, History, Search, FileCheck, BarChart3, Clock, Plus, Save, Trash2, Printer, Shield, Check, Download, Upload, FileUp, Receipt, Sparkles } from 'lucide-react'
 import { apiClient, resolveDocumentBackgroundUrl, type PatientDocument } from "@/lib/api"
+import PatientSummaryCard, { type PatientSummaryCardHandle } from "@/components/patient-summary-card"
 import { formatGlobalDate } from "@/lib/format-date"
 import { formatName } from "@/lib/utils"
 import { isMinor } from "@/lib/age"
@@ -111,10 +112,6 @@ export default function PatientDetailsPage() {
   const [savingMutuelleId, setSavingMutuelleId] = useState<number | null>(null)
   const [savingCreditId, setSavingCreditId] = useState<number | null>(null)
   const [loadingMedicaments, setLoadingMedicaments] = useState(false)
-  const [isSummaryModalOpen, setIsSummaryModalOpen] = useState(false)
-  const [loadingSummary, setLoadingSummary] = useState(false)
-  const [summaryText, setSummaryText] = useState<string | null>(null)
-  const [summaryError, setSummaryError] = useState<string | null>(null)
   const [ordPreview, setOrdPreview] = useState<{
     open: boolean
     layout: any
@@ -861,26 +858,15 @@ export default function PatientDetailsPage() {
     }
   }, [patientId, toast])
 
-  const handleGenerateSummary = useCallback(async () => {
-    setIsSummaryModalOpen(true)
-    setSummaryText(null)
-    setSummaryError(null)
-    setLoadingSummary(true)
-    try {
-      const response = await apiClient.getPatientSummary(patientId)
-      const data = (response as any).data
-      if (response.success && data?.summary) {
-        setSummaryText(data.summary)
-      } else {
-        setSummaryError(data?.message || response.message || "Impossible de générer le résumé.")
-      }
-    } catch (err) {
-      console.error("[v0] Error generating patient summary:", err)
-      setSummaryError("Une erreur s'est produite.")
-    } finally {
-      setLoadingSummary(false)
-    }
-  }, [patientId])
+  // Carte « Résumé Intelligent (IA) » — l'action rapide y fait défiler la page
+  // et lance la génération ; la carte garde la propriété de son état.
+  const summaryCardRef = useRef<PatientSummaryCardHandle>(null)
+  const summaryAnchorRef = useRef<HTMLDivElement>(null)
+
+  const handleGenerateSummary = useCallback(() => {
+    summaryAnchorRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })
+    summaryCardRef.current?.generate()
+  }, [])
 
   const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
@@ -1352,6 +1338,11 @@ export default function PatientDetailsPage() {
             </CardContent>
           </Card>
 
+          {/* AI Patient Summary */}
+          <div ref={summaryAnchorRef} className="scroll-mt-24">
+            <PatientSummaryCard ref={summaryCardRef} patientId={patientId} />
+          </div>
+
         </div>
 
         {/* Right Column */}
@@ -1585,27 +1576,6 @@ export default function PatientDetailsPage() {
           </Card>
         </div>
       </div>
-
-      {/* AI Summary Modal */}
-      <Dialog open={isSummaryModalOpen} onOpenChange={setIsSummaryModalOpen}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Sparkles className="h-5 w-5 text-purple-500" />
-              Résumé IA du dossier
-            </DialogTitle>
-          </DialogHeader>
-          {loadingSummary && (
-            <p className="text-sm text-gray-500 py-4">Génération du résumé en cours...</p>
-          )}
-          {!loadingSummary && summaryError && (
-            <p className="text-sm text-red-600 py-4">{summaryError}</p>
-          )}
-          {!loadingSummary && summaryText && (
-            <p className="text-sm text-gray-800 whitespace-pre-wrap py-2">{summaryText}</p>
-          )}
-        </DialogContent>
-      </Dialog>
 
       {/* Edit Patient Modal */}
       <Dialog open={isEditModalOpen} onOpenChange={setIsEditModalOpen}>

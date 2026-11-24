@@ -239,6 +239,10 @@ function getMedTypeLabel(med: { type?: string; type_category?: string; name?: st
   return cat.split(' ')[0] || raw.split(' ')[0] || 'cp'
 }
 
+function escapeHtml(s: string): string {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+}
+
 // One medication block for the ordonnance (name + posology).
 /**
  * Une ligne d'ordonnance encore vide — celle qui attend le médicament suivant
@@ -261,8 +265,8 @@ function getMedicationHTML(med: MedicationForm, index: number): string {
   })
   if (mealTiming) parts.push(mealTiming)
   if (duration) parts.push(`pendant ${duration}`)
-  const posology = parts.join(', ')
-  return `<div style="margin-bottom:16px;"><div style="font-weight:bold;margin-bottom:1px;">${index + 1} - ${baseName} :</div><div style="padding-left:30px;line-height:1.9;">${posology}</div></div>`
+  const posology = escapeHtml(parts.join(', '))
+  return `<div style="margin-bottom:16px;"><div style="font-weight:bold;margin-bottom:1px;">${index + 1} - ${escapeHtml(baseName)} :</div><div style="padding-left:30px;line-height:1.9;">${posology}</div></div>`
 }
 
 export default function AppointmentDetailsPage() {
@@ -663,9 +667,9 @@ export default function AppointmentDetailsPage() {
         return
       }
 
-      const patientName = appointment?.patient?.last_name && appointment?.patient?.first_name
+      const patientName = escapeHtml(appointment?.patient?.last_name && appointment?.patient?.first_name
         ? formatName(appointment.patient.first_name, appointment.patient.last_name)
-        : appointment?.patient?.name || "Patient"
+        : appointment?.patient?.name || "Patient")
 
       const dateStr = new Date(appointment?.appointment_date || Date.now()).toLocaleDateString("fr-FR", {
         day: "numeric",
@@ -725,9 +729,9 @@ export default function AppointmentDetailsPage() {
         })
         if (mealTiming) parts.push(mealTiming)
         if (duration) parts.push(`pendant ${duration}`)
-        const posology = parts.join(', ')
+        const posology = escapeHtml(parts.join(', '))
 
-        return `<div style="margin-bottom:16px;"><div style="font-weight:bold;margin-bottom:1px;">${index + 1} - ${baseName} :</div><div style="padding-left:30px;line-height:1.9;">${posology}</div></div>`
+        return `<div style="margin-bottom:16px;"><div style="font-weight:bold;margin-bottom:1px;">${index + 1} - ${escapeHtml(baseName)} :</div><div style="padding-left:30px;line-height:1.9;">${posology}</div></div>`
       }
 
       let ordonnanceHTML = ""
@@ -974,9 +978,9 @@ export default function AppointmentDetailsPage() {
       const layout = (caseConfig as any).analyse_layout || (caseConfig as any).ordonnance_layout
       const background = (caseConfig as any).analyse_background || (caseConfig as any).ordonnance_background
 
-      const patientName = appointment?.patient?.last_name && appointment?.patient?.first_name
+      const patientName = escapeHtml(appointment?.patient?.last_name && appointment?.patient?.first_name
         ? formatName(appointment.patient.first_name, appointment.patient.last_name)
-        : appointment?.patient?.name || "Patient"
+        : appointment?.patient?.name || "Patient")
 
       let analysesHTML = ""
 
@@ -1015,7 +1019,7 @@ export default function AppointmentDetailsPage() {
     <div class="element list-container" style="left: ${elements.medications?.x}%; top: ${elements.medications?.y}%; font-size: ${((elements.medications?.fontSize ?? 16) * paper.width / 600).toFixed(2)}mm; line-height: 1.8; width: ${100 - (elements.medications?.x || 0) - 5}%">
       <div style="font-weight: bold; margin-bottom: 6px; border-bottom: 1px solid #000; padding-bottom: 4px;">Prière de faire SVP</div>
       ${analyses.length > 0
-          ? analyses.map(a => `<div style="margin-bottom: 6px;">• ${a.name || "Analyse"}</div>`).join('')
+          ? analyses.map(a => `<div style="margin-bottom: 6px;">• ${escapeHtml(a.name || "Analyse")}</div>`).join('')
           : '<div style="color:#999;">Aucune analyse demandée</div>'
         }
     </div>
@@ -1048,7 +1052,7 @@ export default function AppointmentDetailsPage() {
   <div class="faire-svp" style="font-size: 13pt; font-weight: bold; border-bottom: 1px solid #000; padding-bottom: 6px; margin-bottom: 6px;">Prière de faire SVP</div>
   <div class="analysis-list">
     ${analyses.length > 0
-        ? analyses.map(a => `<div class="analysis-item">• ${a.name || "Analyse"}</div>`).join("")
+        ? analyses.map(a => `<div class="analysis-item">• ${escapeHtml(a.name || "Analyse")}</div>`).join("")
         : '<div style="color:#999;">Aucune analyse demandée</div>'
       }
   </div>
@@ -3005,7 +3009,7 @@ export default function AppointmentDetailsPage() {
         medicationsHTML={
           `<div style="font-weight:bold;margin-bottom:6px;border-bottom:1px solid #000;padding-bottom:4px;">Prière de faire SVP</div>` +
           (analyses.length > 0
-            ? analyses.map((a) => `<div style="margin-bottom:6px;">• ${a.name || "Analyse"}</div>`).join("")
+            ? analyses.map((a) => `<div style="margin-bottom:6px;">• ${escapeHtml(a.name || "Analyse")}</div>`).join("")
             : `<div style="color:#999;">Aucune analyse demandée</div>`)
         }
       />

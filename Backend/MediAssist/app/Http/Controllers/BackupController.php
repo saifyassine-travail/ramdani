@@ -9,6 +9,7 @@ use App\Services\DatabaseExportService;
 use App\Services\GoogleDriveService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rules\Password;
 use Laravel\Socialite\Facades\Socialite;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Exception;
@@ -81,7 +82,8 @@ class BackupController extends Controller
 
             return redirect($frontend . '/settings?google_linked=success');
         } catch (\Exception $e) {
-            return redirect($frontend . '/settings?error=' . urlencode($e->getMessage()));
+            \Log::error('BackupController@handleGoogleCallback error: ' . $e->getMessage());
+            return redirect($frontend . '/settings?error=' . urlencode('Échec de la connexion à Google Drive.'));
         }
     }
 
@@ -116,7 +118,12 @@ class BackupController extends Controller
      */
     public function createBackup(Request $request): JsonResponse
     {
-        $request->validate(['password' => 'required|string|min:6']);
+        // Ce mot de passe dérive la clé AES qui chiffre l'export COMPLET de
+        // la base patients, ensuite déposé sur Google Drive. Contrairement à
+        // un mot de passe de compte (protégé côté serveur par throttle:login,
+        // round C7 → min 8), celui-ci est attaquable hors ligne par quiconque
+        // obtient le fichier : le seuil est donc volontairement plus élevé.
+        $request->validate(['password' => ['required', 'string', Password::min(12)->uncompromised()]]);
 
         $user = $request->user();
 
@@ -131,7 +138,8 @@ class BackupController extends Controller
             $result = $this->backupService->createBackup($user, $request->password);
             return response()->json($result);
         } catch (Exception $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
+            \Log::error('BackupController@createBackup error: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => 'Échec de la sauvegarde.'], 500);
         }
     }
 
@@ -161,7 +169,8 @@ class BackupController extends Controller
 
             return response()->json(['success' => true, 'backups' => $backups]);
         } catch (Exception $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
+            \Log::error('BackupController@listBackups error: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => 'Échec de la récupération des sauvegardes.'], 500);
         }
     }
 
@@ -172,6 +181,11 @@ class BackupController extends Controller
      */
     public function restoreBackup(Request $request): JsonResponse
     {
+        // Volontairement PAS aligné sur le min:12 de createBackup : ici le
+        // mot de passe sert à DÉCHIFFRER une archive existante. Le durcir
+        // rendrait irrécupérables les sauvegardes créées avant ce
+        // changement (mot de passe plus court, mais déjà fixé dans le
+        // fichier chiffré).
         $request->validate([
             'drive_file_id' => 'required|string',
             'password'      => 'required|string|min:6',
@@ -191,7 +205,8 @@ class BackupController extends Controller
             );
             return response()->json($result);
         } catch (Exception $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
+            \Log::error('BackupController@restoreBackup error: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => 'Échec de la restauration.'], 500);
         }
     }
 
@@ -208,7 +223,8 @@ class BackupController extends Controller
             BackupLog::where('user_id', $user->id)->where('drive_file_id', $driveFileId)->delete();
             return response()->json(['success' => true, 'message' => 'Backup deleted.']);
         } catch (Exception $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
+            \Log::error('BackupController@deleteBackup error: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => 'Échec de la suppression.'], 500);
         }
     }
 
@@ -247,7 +263,8 @@ class BackupController extends Controller
 
             return response()->download($path, $fileName)->deleteFileAfterSend(true);
         } catch (Exception $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
+            \Log::error('BackupController@exportLocal error: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => 'Échec de l\'export.'], 500);
         }
     }
 

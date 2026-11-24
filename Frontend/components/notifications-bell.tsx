@@ -29,6 +29,7 @@ function typeIcon(type: string) {
     case "credit":
       return Wallet
     case "account":
+    case "security":
       return ShieldAlert
     case "backup":
       return Database
@@ -110,7 +111,7 @@ export default function NotificationsBell() {
       setUnread((u) => Math.max(0, u - 1))
       apiClient.markNotificationRead(n.id).catch(() => {})
     }
-    if (n.link) {
+    if (n.link && n.link.startsWith("/")) {
       setOpen(false)
       router.push(n.link)
     }

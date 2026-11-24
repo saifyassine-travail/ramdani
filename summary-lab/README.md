@@ -101,8 +101,8 @@ Then point the app at it — add to the repo root's `.env` (gitignored,
 per-machine) and restart the service:
 
 ```bash
-echo "SUMMARY_MODEL=mediassist-summary" >> ../.env
-docker compose up -d patient-summary
+echo "OLLAMA_MODEL=mediassist-summary" >> ../Backend/patient-summary-ai/.env
+docker compose up -d patient-summary-ai
 ```
 
 ## What's NOT built yet

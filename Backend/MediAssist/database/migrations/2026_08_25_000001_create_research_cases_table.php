@@ -34,16 +34,20 @@ return new class extends Migration
         // Full-text search at 250k+ row scale: a generated tsvector column + GIN index.
         // Using the 'simple' text search config (no language-specific stemming) since
         // this table is multilingual (en/fr/it/es/eu) and a single stemmer would be
-        // wrong for most rows.
-        DB::statement(<<<SQL
-            ALTER TABLE research_cases
-            ADD COLUMN searchable tsvector
-            GENERATED ALWAYS AS (
-                to_tsvector('simple', coalesce(title, '') || ' ' || summary_text)
-            ) STORED
-        SQL);
+        // wrong for most rows. Postgres-only feature — skipped on SQLite (the test
+        // suite), which has neither tsvector nor GIN; the table itself is still
+        // created above, just without full-text search.
+        if (DB::connection()->getDriverName() === 'pgsql') {
+            DB::statement(<<<SQL
+                ALTER TABLE research_cases
+                ADD COLUMN searchable tsvector
+                GENERATED ALWAYS AS (
+                    to_tsvector('simple', coalesce(title, '') || ' ' || summary_text)
+                ) STORED
+            SQL);
 
-        DB::statement('CREATE INDEX research_cases_searchable_gin ON research_cases USING GIN (searchable)');
+            DB::statement('CREATE INDEX research_cases_searchable_gin ON research_cases USING GIN (searchable)');
+        }
     }
 
     public function down(): void

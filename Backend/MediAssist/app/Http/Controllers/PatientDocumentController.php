@@ -4,9 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\PatientDocument;
 use App\Models\Patient;
+use App\Support\UploadedFileGuard;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 class PatientDocumentController extends Controller
 {
@@ -33,14 +35,21 @@ class PatientDocumentController extends Controller
     public function store(Request $request, $patientId)
     {
         try {
+            // OWASP: n'existait pas — n'importe quel type de fichier était
+            // accepté. 'mimes:' seul reste basé sur l'extension déclarée ;
+            // UploadedFileGuard::assertRealMimeIn() vérifie le contenu réel
+            // (magic bytes) juste après.
             $request->validate([
-                'file' => 'required|file|max:10240', // 10MB max
+                'file' => 'required|file|mimes:pdf,jpg,jpeg,png,webp|max:10240', // 10MB max
                 'document_type' => 'nullable|string',
             ]);
 
             $file = $request->file('file');
+            UploadedFileGuard::assertRealMimeIn($file, [
+                'application/pdf', 'image/jpeg', 'image/png', 'image/webp',
+            ]);
             $originalName = $file->getClientOriginalName();
-            
+
             // Store file in storage/app/patient_documents/{patientId}/
             $path = $file->store("patient_documents/{$patientId}", 'local');
 
@@ -57,12 +66,20 @@ class PatientDocumentController extends Controller
                 'data' => $document,
                 'message' => 'Document uploaded successfully',
             ]);
+        } catch (ValidationException $e) {
+            // Pas de $e->getMessage() ici : le round C3 a posé comme
+            // invariant qu'aucun contrôleur ne renvoie de message
+            // d'exception au client. Le détail utile est déjà dans errors[].
+            return response()->json([
+                'success' => false,
+                'message' => 'Fichier invalide.',
+                'errors' => $e->errors(),
+            ], 422);
         } catch (\Exception $e) {
             Log::error('Error uploading document: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
                 'message' => 'Failed to upload document',
-                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -70,7 +87,7 @@ class PatientDocumentController extends Controller
     public function download($patientId, $documentId)
     {
         try {
-            $document = PatientDocument::findOrFail($documentId);
+            $document = PatientDocument::where('ID_patient', $patientId)->findOrFail($documentId);
 
             if (!Storage::exists($document->file_path)) {
                 return response()->json([
@@ -92,7 +109,7 @@ class PatientDocumentController extends Controller
     public function destroy($patientId, $documentId)
     {
         try {
-            $document = PatientDocument::findOrFail($documentId);
+            $document = PatientDocument::where('ID_patient', $patientId)->findOrFail($documentId);
 
             // Delete file from storage
             if (Storage::exists($document->file_path)) {

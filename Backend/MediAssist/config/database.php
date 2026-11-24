@@ -90,12 +90,17 @@ return [
             'port' => env('DB_PORT', '5432'),
             'database' => env('DB_DATABASE', 'laravel'),
             'username' => env('DB_USERNAME', 'root'),
-            'password' => env('DB_PASSWORD', 'saiftouil0'),
+            'password' => env('DB_PASSWORD', ''),
             'charset' => env('DB_CHARSET', 'utf8'),
             'prefix' => '',
             'prefix_indexes' => true,
             'search_path' => 'public',
-            'sslmode' => 'prefer',
+            // OWASP C2 : 'prefer' ne chiffre le lien que si le serveur le
+            // propose, sans jamais l'exiger — 'require' impose TLS pour la
+            // connexion (testé en conditions réelles contre le Postgres de
+            // ce projet, fonctionne). Reste configurable par env pour un
+            // environnement dont le Postgres ne supporterait pas TLS.
+            'sslmode' => env('DB_SSLMODE', 'require'),
         ],
 
         'sqlsrv' => [

@@ -19,6 +19,7 @@ import {
   Pill,
   FlaskConical,
   Activity,
+  ShieldAlert,
 } from "lucide-react"
 
 interface LogRow {
@@ -34,6 +35,7 @@ interface LogRow {
 const ACTION_FILTERS = [
   { value: "all", label: "Toutes les actions" },
   { value: "auth", label: "Connexions" },
+  { value: "security", label: "Sécurité" },
   { value: "patient", label: "Patients" },
   { value: "appointment", label: "Rendez-vous" },
   { value: "medicament", label: "Médicaments" },
@@ -42,6 +44,7 @@ const ACTION_FILTERS = [
 ]
 
 function actionIcon(action: string) {
+  if (action.startsWith("security")) return ShieldAlert
   if (action.startsWith("auth")) return LogIn
   if (action.startsWith("patient")) return Users
   if (action.startsWith("appointment")) return Calendar
@@ -52,6 +55,7 @@ function actionIcon(action: string) {
 }
 
 function actionColor(action: string) {
+  if (action.startsWith("security")) return "bg-red-100 text-red-700"
   if (action.endsWith(".created") || action === "auth.login") return "bg-green-100 text-green-700"
   if (action.endsWith(".deleted") || action === "auth.logout") return "bg-red-100 text-red-700"
   if (action.endsWith(".updated")) return "bg-amber-100 text-amber-700"
