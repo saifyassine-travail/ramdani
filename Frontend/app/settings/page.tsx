@@ -26,6 +26,11 @@ export default function SettingsPage() {
   const { user } = useAuth()
   const isAdmin = user?.role === "admin"
 
+  // Onglet piloté plutôt que defaultValue : le retour du callback Google
+  // (?google_linked=…) doit rouvrir « Sauvegarde », sinon le médecin
+  // retombe sur Préférences et ne voit pas le résultat de la liaison.
+  const [activeTab, setActiveTab] = useState("preferences")
+
   // Shared style for the segmented tab buttons (brand-coloured active pill).
   const tabTriggerClass =
     "gap-2 rounded-lg px-4 py-2.5 text-sm font-medium text-gray-500 transition-all hover:text-gray-800 data-[state=active]:bg-[#007090] data-[state=active]:text-white data-[state=active]:shadow-md data-[state=active]:shadow-cyan-900/20"
@@ -91,6 +96,7 @@ export default function SettingsPage() {
     const params = new URLSearchParams(window.location.search)
     if (params.get("google_linked") === "success") {
       toast({ title: "Succès", description: "Google Drive connecté avec succès" })
+      setActiveTab("backup")
       window.history.replaceState({}, "", window.location.pathname)
     } else if (params.get("error")) {
       toast({
@@ -98,6 +104,7 @@ export default function SettingsPage() {
         description: "Échec de la connexion à Google Drive. Veuillez réessayer.",
         variant: "destructive",
       })
+      setActiveTab("backup")
       window.history.replaceState({}, "", window.location.pathname)
     }
   }, [])
@@ -487,7 +494,7 @@ export default function SettingsPage() {
         </div>
       </div>
 
-      <Tabs defaultValue="preferences" className="space-y-6">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
         <div className="overflow-x-auto pb-2 -mx-1 px-1">
           <TabsList className="h-auto w-max inline-flex gap-1 rounded-xl border border-gray-100 bg-white p-1.5 shadow-sm">
             <TabsTrigger value="preferences" className={tabTriggerClass}>
@@ -504,6 +511,12 @@ export default function SettingsPage() {
               <FileText className="w-4 h-4" />
               Documents
             </TabsTrigger>
+            {isAdmin && (
+              <TabsTrigger value="backup" className={tabTriggerClass}>
+                <Cloud className="w-4 h-4" />
+                Sauvegarde
+              </TabsTrigger>
+            )}
             {isAdmin && (
               <TabsTrigger value="activity" className={tabTriggerClass}>
                 <History className="w-4 h-4" />
