@@ -21,8 +21,18 @@ BASE_DIR = Path(__file__).resolve().parent.parent.parent
 # is already populated by the time Python starts executing this file,
 # so it is not subject to that ordering race. DOTENV_FILE still wins
 # if set explicitly (e.g. a different fixture file in CI).
-_default_dotenv_file = ".env.test" if "pytest" in sys.modules else ".env"
-load_dotenv(BASE_DIR / os.getenv("DOTENV_FILE", _default_dotenv_file))
+_under_pytest = "pytest" in sys.modules
+_default_dotenv_file = ".env.test" if _under_pytest else ".env"
+# override=True SOUS PYTEST SEULEMENT. Sans lui, load_dotenv laisse gagner
+# toute variable déjà présente dans l'environnement : dans le conteneur de
+# développement, docker-compose injecte le vrai .env (env_file), .env.test
+# est donc ignoré et 13 tests de summary/tests/test_views.py échouent en 401
+# — la vraie SERVICE_API_KEY ne correspond pas à celle que les tests
+# envoient. Des faux échecs, qui donnent l'impression d'un service cassé.
+# Hors pytest on conserve la précédence de l'environnement réel : c'est la
+# façon normale de fournir des secrets en production (variables du
+# conteneur, secrets Kubernetes, CI) sans toucher au fichier.
+load_dotenv(BASE_DIR / os.getenv("DOTENV_FILE", _default_dotenv_file), override=_under_pytest)
 
 
 def env(key: str, default: str | None = None, required: bool = False) -> str | None:
