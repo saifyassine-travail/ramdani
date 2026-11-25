@@ -872,9 +872,17 @@ function PatientForm({
         photo_base64: json.photo_base64 || prev.photo_base64,
       }))
       setErrors({})
+      // Beaucoup de CIN marocaines n'impriment que l'année de naissance. Le
+      // service renvoie alors birth_year sans date_of_birth, volontairement :
+      // fabriquer un 1er janvier mettrait une fausse date dans le dossier.
+      // Le champ étant un <input type="date">, il refuserait « 1953 » sans
+      // rien dire — d'où ce rappel explicite, sinon l'information est perdue.
+      const anneeSeule = !data.date_of_birth && data.birth_year
       toast({
         title: "Carte analysée",
-        description: "Les champs ont été pré-remplis. Merci de vérifier les informations.",
+        description: anneeSeule
+          ? `Champs pré-remplis. La carte ne porte que l'année de naissance (${data.birth_year}) : complétez le jour et le mois.`
+          : "Les champs ont été pré-remplis. Merci de vérifier les informations.",
       })
     } catch (err: any) {
       toast({
