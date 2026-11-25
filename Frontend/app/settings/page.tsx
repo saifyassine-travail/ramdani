@@ -21,6 +21,35 @@ import ClosedDaysManager from "@/components/closed-days-manager"
 import { CERTIFICATE_VARIABLES, DEFAULT_CERTIFICATE_TEMPLATE } from "@/lib/certificate-template"
 import { useAuth } from "@/hooks/use-auth"
 
+// Les sauvegardes Drive renvoyées par BackupController::listBackups portent
+// les clés name / created_at / size / drive_file_id (voir
+// GoogleDriveService::listBackups). Le tableau lisait file_name et
+// created_time, d'où une colonne Fichier vide et un « Invalid Date »
+// produit par new Date(undefined).
+interface DriveBackup {
+  drive_file_id: string
+  name?: string
+  size?: string | number
+  created_at?: string
+  log_status?: string
+}
+
+// createdTime est une date RFC 3339 renvoyée par l'API Drive. Une valeur
+// absente ou illisible doit donner un tiret, jamais « Invalid Date ».
+const formatBackupDate = (value?: string): string => {
+  if (!value) return "—"
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return "—"
+  return d.toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })
+}
+
+// Drive renvoie la taille en octets, sous forme de chaîne.
+const formatBackupSize = (value?: string | number): string => {
+  const bytes = typeof value === "number" ? value : parseInt(value ?? "", 10)
+  if (!Number.isFinite(bytes)) return "—"
+  return (bytes / 1024 / 1024).toFixed(2) + " Mo"
+}
+
 export default function SettingsPage() {
   const { toast } = useToast()
   const { user } = useAuth()
@@ -79,7 +108,7 @@ export default function SettingsPage() {
   // Backup & Sync State
   const [currentUserId, setCurrentUserId] = useState<number | null>(null)
 
-  const [backups, setBackups] = useState<any[]>([])
+  const [backups, setBackups] = useState<DriveBackup[]>([])
   const [isGoogleLinked, setIsGoogleLinked] = useState<boolean | null>(null)
   const [backupLoading, setBackupLoading] = useState(false)
   const [backupPassword, setBackupPassword] = useState("")
@@ -1947,13 +1976,13 @@ export default function SettingsPage() {
                             <tr key={backup.drive_file_id} className="bg-white border-b hover:bg-gray-50 transition-colors">
                               <td className="px-6 py-4 font-medium text-gray-900 flex items-center gap-2">
                                 <Lock className="w-4 h-4 text-blue-500" />
-                                {backup.file_name}
+                                {backup.name || "Sauvegarde chiffrée"}
                               </td>
                               <td className="px-6 py-4 text-gray-600">
-                                {new Date(backup.created_time).toLocaleString()}
+                                {formatBackupDate(backup.created_at)}
                               </td>
                               <td className="px-6 py-4 text-gray-600">
-                                {(parseInt(backup.size) / 1024 / 1024).toFixed(2)} MB
+                                {formatBackupSize(backup.size)}
                               </td>
                               <td className="px-6 py-4 text-right">
                                 <Button
