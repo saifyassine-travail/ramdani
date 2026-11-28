@@ -104,12 +104,35 @@ class TestParseAndValidate:
         with pytest.raises(InvalidLLMOutputError, match="expected schema"):
             parse_and_validate(json.dumps(data))
 
-    def test_rejects_a_malformed_timeline_highlight(self) -> None:
+    def test_drops_a_timeline_highlight_that_carries_no_event(self) -> None:
+        # A date with no event text has nothing to display, so it is
+        # dropped instead of invalidating the whole summary — which would
+        # cost the doctor another full generation. See _as_timeline.
         data = json.loads(VALID_SUMMARY_JSON)
         data["timeline_highlights"] = [{"date": "2026-05-10"}]  # missing "event"
 
-        with pytest.raises(InvalidLLMOutputError):
-            parse_and_validate(json.dumps(data))
+        assert parse_and_validate(json.dumps(data)).timeline_highlights == []
+
+    def test_accepts_a_timeline_highlight_using_an_alternative_event_key(self) -> None:
+        data = json.loads(VALID_SUMMARY_JSON)
+        data["timeline_highlights"] = [{"date": "2026-05-10", "description": "Contrôle"}]
+
+        highlights = parse_and_validate(json.dumps(data)).timeline_highlights
+
+        assert [(h.date, h.event) for h in highlights] == [("2026-05-10", "Contrôle")]
+
+    def test_reshapes_list_fields_a_small_model_returns_as_text_or_null(self) -> None:
+        # qwen2.5:3b does this on nearly every call: one joined string for
+        # current_treatment, null for an empty list. Same information,
+        # different shape — reshaped rather than rejected.
+        data = json.loads(VALID_SUMMARY_JSON)
+        data["current_treatment"] = "ACTRAPID HM 100 UI / ML, solution injectable, 3x/j"
+        data["attention_flags"] = None
+
+        result = parse_and_validate(json.dumps(data))
+
+        assert result.current_treatment == ["ACTRAPID HM 100 UI / ML, solution injectable, 3x/j"]
+        assert result.attention_flags == []
 
 
 class TestValidateWithRetry:

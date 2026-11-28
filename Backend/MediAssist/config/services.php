@@ -48,8 +48,16 @@ return [
     'django_ai' => [
         'base_uri'        => env('DJANGO_AI_BASE_URL', 'http://127.0.0.1:8002'),
         'api_key'         => env('DJANGO_AI_API_KEY'),
+        // 25s only ever fitted a hosted provider. A local CPU-only model
+        // needs 40-90s per summary, so the value belongs in .env next to
+        // the provider choice; see DJANGO_AI_TIMEOUT there.
         'timeout'         => env('DJANGO_AI_TIMEOUT', 25),
         'connect_timeout' => env('DJANGO_AI_CONNECT_TIMEOUT', 5),
+        // Retries multiply the worst case (timeout x attempts), which has
+        // to stay under nginx's fastcgi_read_timeout or the browser gets
+        // a 504 while PHP is still waiting. Lower this when `timeout` is
+        // raised. 2 retries = 3 attempts, the original hardcoded value.
+        'retries'         => env('DJANGO_AI_RETRIES', 2),
     ],
 
 ];

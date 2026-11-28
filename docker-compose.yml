@@ -95,6 +95,18 @@ services:
       WHATSAPP_TEMPLATE_LANG: "${WHATSAPP_TEMPLATE_LANG:-fr}"
     # No published port: internal only (manual testing via `docker exec`, see README).
 
+  # Local LLM for the patient summary. The compose file upstream assumes Ollama
+  # is installed natively on the host (hence host.docker.internal below), but it
+  # is not installed here: the summary failed with "Could not reach Ollama".
+  # Running it as a service keeps patient data on this machine — nothing is sent
+  # to a cloud provider — and reuses the model already in the named volume.
+  ollama:
+    image: ollama/ollama:latest
+    container_name: mediassist_ollama
+    restart: unless-stopped
+    volumes:
+      - ollama_models:/root/.ollama
+
   patient-summary-ai:
     build:
       context: ./Backend/patient-summary-ai
@@ -111,6 +123,8 @@ services:
     # masque la vraie cause (aucun fournisseur LLM configuré).
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    depends_on:
+      - ollama
     # Stateless — no volume/DB link. Reached internally at
     # http://patient-summary-ai:8002 by the backend's proxy route
     # (/api/patients/{id}/summary), bypassing nginx entirely.
@@ -161,6 +175,8 @@ services:
 
 volumes:
   whatsapp_reminder_data:
+  # Pre-existing volume holding the already-downloaded qwen2.5:3b model.
+  ollama_models:
 
 networks:
   default: {}

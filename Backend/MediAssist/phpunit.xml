@@ -56,5 +56,9 @@
         <env name="PULSE_ENABLED" value="false" force="true"/>
         <env name="TELESCOPE_ENABLED" value="false" force="true"/>
         <env name="NIGHTWATCH_ENABLED" value="false" force="true"/>
+        <!-- DjangoSummaryClientTest asserts an exact attempt count, so it must
+             not depend on the deployment's DJANGO_AI_RETRIES (lowered to 1 where
+             a slow local LLM makes each attempt expensive). -->
+        <env name="DJANGO_AI_RETRIES" value="2" force="true"/>
     </php>
 </phpunit>
