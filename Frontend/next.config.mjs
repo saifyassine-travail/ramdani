@@ -53,12 +53,19 @@ const nextConfig = {
     ]
   },
   async headers() {
-    // Origine backend réelle (au-delà du proxy /api/* de rewrites() ci-dessus),
-    // utilisée par ex. pour charger des images de dossier directement depuis
-    // NEXT_PUBLIC_API_URL — même dérivation que Frontend/lib/api.ts.
-    const backendOrigin = new URL(
-      process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api"
-    ).origin
+    // NEXT_PUBLIC_API_URL vaut normalement « /api » (voir Frontend/lib/api.ts) :
+    // tout est alors same-origin et 'self' suffit. new URL() lève sur une
+    // valeur relative, donc seule une URL absolue ajoute une origine ici.
+    const rawApiUrl = process.env.NEXT_PUBLIC_API_URL || "/api"
+    let backendOrigin = ""
+    if (/^https?:\/\//i.test(rawApiUrl)) {
+      try {
+        backendOrigin = new URL(rawApiUrl).origin
+      } catch {
+        backendOrigin = ""
+      }
+    }
+    const extra = backendOrigin ? ` ${backendOrigin}` : ""
 
     return [
       {
@@ -83,8 +90,8 @@ const nextConfig = {
               "default-src 'self'",
               "script-src 'self' 'unsafe-inline'",
               "style-src 'self' 'unsafe-inline'",
-              `img-src 'self' data: ${backendOrigin}`,
-              `connect-src 'self' ${backendOrigin}`,
+              `img-src 'self' data:${extra}`,
+              `connect-src 'self'${extra}`,
               "font-src 'self'",
               "object-src 'none'",
               "frame-ancestors 'none'",

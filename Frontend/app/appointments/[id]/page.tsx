@@ -1631,7 +1631,7 @@ export default function AppointmentDetailsPage() {
         throw new Error(response.message || "Impossible d'enregistrer les détails du rendez-vous")
       }
 
-      const cacheKey = `${process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api"}/appointments/${appointmentId}/edit-data`
+      const cacheKey = `${process.env.NEXT_PUBLIC_API_URL || "/api"}/appointments/${appointmentId}/edit-data`
       if (typeof window !== "undefined") {
         sessionStorage.removeItem(`api-cache-${cacheKey}`)
       }

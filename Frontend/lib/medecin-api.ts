@@ -1,5 +1,10 @@
 import { getAuthToken } from "@/lib/auth-api"
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://192.168.1.3:8000/api"
+// Relative on purpose. A baked absolute host is wrong for every device
+// except the one it names: "http://localhost:8000/api" sent the doctor's
+// PC to its own machine, and an IP breaks when the router hands out a
+// different one. "/api" always means "the host this page came from",
+// which next.config.mjs then proxies to the backend server-side.
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "/api"
 
 export interface MedecinDashboardData {
   currentPatient?: {

@@ -133,9 +133,15 @@ services:
     build:
       context: ./Frontend
       args:
-        # Baked into the client bundle at build time (Next.js NEXT_PUBLIC_* rule) —
-        # must be reachable from the browser on the host, not an internal Docker hostname.
-        NEXT_PUBLIC_API_URL: "http://localhost:8000/api"
+        # Baked into the client bundle at build time (Next.js NEXT_PUBLIC_* rule),
+        # so it must be reachable from EVERY browser that opens the app — not just
+        # the one on this machine. "http://localhost:8000/api" sent the doctor's PC
+        # to its own machine and nothing answered ("cannot connect to server"); a
+        # LAN IP would break the day the router hands out a different one. Relative
+        # means "the host this page was loaded from", which is always right, and
+        # next.config.mjs rewrites /api, /storage and /auth to the backend
+        # server-side, so the browser never needs port 8000 at all.
+        NEXT_PUBLIC_API_URL: "/api"
         # Cible des réécritures serveur /api, /storage et /auth. Son défaut
         # 127.0.0.1:8000 ne vaut que si Next tourne nativement sur la
         # machine ; dans le conteneur, 127.0.0.1 désigne le conteneur
