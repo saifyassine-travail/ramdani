@@ -3,11 +3,15 @@ FROM node:20-alpine
 WORKDIR /app
 
 COPY package*.json ./
+# `npm ci` installs package-lock.json verbatim. With `npm install` the caret
+# ranges resolved to newer releases than the lock inside the image, and the
+# @tiptap packages landed on mismatched versions: the build died on
+# "renderNestedMarkdownContent is not exported from '@tiptap/core'".
 RUN npm config set fetch-timeout 600000 \
  && npm config set fetch-retries 10 \
  && npm config set fetch-retry-mintimeout 20000 \
  && npm config set fetch-retry-maxtimeout 600000 \
- && npm install
+ && npm ci
 
 COPY . .
 

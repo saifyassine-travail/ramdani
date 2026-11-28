@@ -1,3 +1,14 @@
+# NOT loaded automatically. This file is OPT-IN on purpose.
+#
+# It repoints the backend at a Postgres CONTAINER (an empty volume), while the
+# clinic's real data lives in the NATIVE Windows PostgreSQL on
+# host.docker.internal:5432. Named docker-compose.override.yml it was merged
+# into every `docker compose up`, so the app came up against an empty database
+# and looked wiped.
+#
+# To use this throwaway all-in-Docker stack explicitly:
+#   docker compose -f docker-compose.yml -f docker-compose.all-in-docker.yml up -d
+#
 # Local "run everything in Docker" overrides:
 #  - adds a Postgres container instead of a native host PostgreSQL
 #  - points the backend at that container
