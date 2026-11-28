@@ -1,0 +1,314 @@
+@startuml
+' =============================================================================
+'  MediAssist — module « Gestion des médicaments », vue détaillée
+'  Sources :
+'    app/Models/Medicament.php, app/Models/Appointment.php
+'    app/Http/Controllers/MedicamentController.php
+'    app/Http/Controllers/MedicamentReferenceController.php
+'    app/Http/Controllers/AppointmentController.php (editAppointmentDetails)
+'    database/migrations/2025_03_23_005848, 005850, 2026_06_06_000001,
+'                        2026_08_18_000001, 2026_08_31_000001
+'    scripts/med-scraper/schema.sql (schéma PostgreSQL med_ref)
+'  Convention de trait : plein = clé étrangère ou clé primaire composite réelle ;
+'                        pointillé = rapprochement logique, sans contrainte.
+'  Convention de type : écrit sans parenthèses (« numeric 12,3 ») pour que
+'                       PlantUML ne le classe pas comme une méthode.
+' =============================================================================
+title MediAssist — gestion des médicaments et de la prescription
+
+skinparam shadowing false
+skinparam linetype ortho
+skinparam classAttributeIconSize 0
+skinparam padding 2
+hide circle
+hide empty members
+
+' ─────────────────────────────────────────────────────────────────────────────
+package "Couche application (Laravel)" #FDFDF7 {
+
+  class MedicamentController <<controller>> {
+    + index(Request) : JsonResponse
+    + search(Request) : JsonResponse
+    + store(Request) : JsonResponse
+    + update(Request, id) : JsonResponse
+    + archive(id) : JsonResponse
+    + restore(id) : JsonResponse
+    + toggleFavorite(id) : JsonResponse
+  }
+
+  class MedicamentReferenceController <<controller>> {
+    - {static} SCHEMA : string = med_ref
+    --
+    - available() : bool
+    - unavailable(key) : JsonResponse
+    - refIdFor(Medicament) : ?int
+    + search(Request) : JsonResponse
+    + coverage(Request) : JsonResponse
+    + import(Request) : JsonResponse
+    + remboursement(id) : JsonResponse
+    + equivalents(id) : JsonResponse
+  }
+
+  class AppointmentController <<controller>> {
+    + editAppointmentDetails(Request, id) : JsonResponse
+    + showEditData(id) : JsonResponse
+    + searchMedicaments(Request) : JsonResponse
+    + getLastAppointmentInfo(ID_RV) : JsonResponse
+    + getLastMedicamentsByPatient(patientId) : JsonResponse
+  }
+}
+
+' ─────────────────────────────────────────────────────────────────────────────
+package "Dossier patient et ordonnance (schéma public)" #FBFBFD {
+
+  class Patient <<patients>> {
+    + ID_patient : bigint {PK}
+    + first_name : string
+    + last_name : string
+    + allergies : text [0..1]
+    + chronic_conditions : text [0..1]
+    + mutuelle : string [0..1]
+  }
+
+  class Appointment <<appointments>> {
+    + ID_RV : bigint {PK}
+    + ID_patient : bigint {FK}
+    + appointment_date : date
+    + type : enum {Consultation, Control}
+    + status : enum {Programmé … Terminé}
+    + diagnostic : text [0..1]
+    --
+    + medicaments() : BelongsToMany
+    ..
+    withPivot : dosage, frequence, duree,\n  ordonnance_no, created_at
+    tri : pivot_ordonnance_no,\n  puis pivot_created_at
+  }
+
+  class LignePrescription <<pivot appointment_medicament>> {
+    + ID_RV : bigint {PK, FK → appointments}
+    + ID_Medicament : bigint {PK, FK → medicaments}
+    + ordonnance_no : int {PK} = 1
+    + dosage : string 50 [0..1]
+    + frequence : string 50 [0..1]
+    + duree : string 50 [0..1]
+    + created_at : timestamp
+    + updated_at : timestamp
+  }
+
+  class Medicament <<medicaments>> {
+    + ID_Medicament : bigint {PK}
+    + ref_id : uint [0..1] {index}
+    + name : string
+    + brand : string [0..1]
+    + dosage : string [0..1]
+    + composition : text [0..1]
+    + Classe_thérapeutique : text [0..1]
+    + Code_ATCv : string [0..1]
+    + type : string [0..1]
+    + type_category : string [0..1]
+    + laboratory : string [0..1]
+    + statut : string [0..1]
+    + price : decimal 8,2 [0..1]
+    + prix_hospitalier : decimal 8,2 [0..1]
+    + is_favorite : boolean = false
+    + archived : boolean = false
+    --
+    + appointments() : BelongsToMany
+  }
+
+  class UserSettings <<table user_settings>> {
+    + separate_dosage : boolean = false
+    + show_reimbursement : boolean = true
+    + ordonnance_* : gabarit d'impression
+  }
+}
+
+' ─────────────────────────────────────────────────────────────────────────────
+package "Référentiel national (schéma PostgreSQL med_ref)" #F6FAF6 {
+
+  class MedicamentReference <<med_ref.medicament>> {
+    + id : integer {PK} — id medicament.ma
+    + slug : varchar 255 {unique}
+    + url : text
+    + name : varchar 400
+    + brand : varchar 255
+    + form : varchar 255 [0..1]
+    + form_key : varchar 64 [0..1]
+    + dosage : varchar 255 [0..1]
+    + dose_key : varchar 255 [0..1]
+    + presentation : varchar 255 [0..1]
+    + pack_size : integer [0..1]
+    + pres_vol_ml : numeric 12,3 [0..1]
+    + unite_conditionnement : varchar 16 [0..1]
+    + ppv : numeric 10,2 [0..1]
+    + ppv_unitaire : numeric 12,4 [0..1]
+    + prix_hospitalier : numeric 10,2 [0..1]
+    + ppc : numeric 10,2 [0..1]
+    + laboratory_id : integer [0..1] {FK}
+    + therapeutic_class_id : integer [0..1] {FK}
+    + atc_code : varchar 16 [0..1]
+    + atc_niveau1 / _niveau3 / _niveau4 : varchar [0..1]
+    + composition : text [0..1]
+    + dci_key : varchar 500 [0..1]
+    + equiv_key : varchar 700 [0..1]
+    + statut : varchar 64 [0..1]
+    + tableau : varchar 16 [0..1]
+    + nature : varchar 64 [0..1]
+    + is_princeps : smallint = 0
+    + is_generique : smallint = 0
+    + indications : text [0..1]
+    + contre_indications : text [0..1]
+    + posologie : text [0..1]
+    + mises_en_garde : text [0..1]
+    + effets_indesirables : text [0..1]
+    + grossesse / allaitement : text [0..1]
+    + conservation / notice_url : text [0..1]
+    + date_maj / date_ajout : date [0..1]
+    + scraped_at : timestamp [0..1]
+  }
+
+  class Laboratory <<med_ref.laboratory>> {
+    + id : integer {PK}
+    + name : varchar 255
+    + name_norm : varchar 255 {unique}
+    + url : text [0..1]
+  }
+
+  class TherapeuticClass <<med_ref.therapeutic_class>> {
+    + id : integer {PK}
+    + name : varchar 1000
+    + name_norm : varchar 1000 {unique}
+  }
+
+  class MedicamentSubstance <<med_ref.medicament_substance>> {
+    + medicament_id : integer {PK, FK}
+    + substance_id : integer {PK, FK}
+    + position : integer {PK}
+    + dosage : varchar 255 [0..1]
+    + dose_value : numeric 20,6 [0..1]
+    + dose_unit : varchar 16 [0..1]
+  }
+
+  class Substance <<med_ref.substance>> {
+    + id : integer {PK}
+    + name : varchar 1000
+    + name_norm : varchar 1000 {unique}
+  }
+
+  class Regime <<med_ref.regime>> {
+    + code : varchar 8 {PK} — CNSS | CNOPS
+    + name : varchar 160
+    + population : varchar 160 [0..1]
+    + taux_ambulatoire : numeric 5,2
+    + taux_ald : numeric 5,2
+    + base : varchar 80
+    + source_url : text [0..1]
+    + note : text [0..1]
+  }
+
+  class Remboursement <<med_ref.remboursement>> {
+    + id : integer {PK}
+    + regime : varchar 8 {FK → regime}
+    + ean13 : varchar 13
+    + nom : varchar 255
+    + nom_norm : varchar 255 [0..1]
+    + dci / dci_norm : varchar 400 [0..1]
+    + laboratoire : varchar 255 [0..1]
+    + forme : varchar 255 [0..1]
+    + dosage : varchar 64 [0..1]
+    + unite_dosage : varchar 32 [0..1]
+    + presentation : varchar 255 [0..1]
+    + pack_size : integer [0..1]
+    + classe_therapeutique : varchar 255 [0..1]
+    + ppv : numeric 10,2 [0..1]
+    + prix_hospitalier : numeric 10,2 [0..1]
+    + base_remboursement : numeric 10,2 [0..1]
+    + taux : numeric 5,2 [0..1]
+    + remboursable : smallint
+    + categorie : varchar 4 [0..1]
+    + code_groupe : varchar 16 [0..1]
+    + code_princeps : varchar 13 [0..1]
+    .. index unique regime + ean13 ..
+  }
+
+  class MedicamentRemboursement <<med_ref.medicament_remboursement>> {
+    + medicament_id : integer {PK, FK}
+    + regime : varchar 8 {PK, FK}
+    + ean13 : varchar 13
+    + match_score : numeric 5,2 — 0 à 100
+    + match_method : varchar 60
+  }
+
+  class VEquivalentsOfficiels <<vue med_ref.v_equivalents_officiels>> {
+    + ean13 : varchar 13
+    + code_groupe : varchar 16
+    + equivalent : varchar
+    + equivalent_ean13 : varchar 13
+    + equivalent_dosage / _forme / _type
+    + equivalent_ppv / equivalent_base
+    + economie / economie_pct
+  }
+}
+
+' ── Relations du dossier et de l'ordonnance ─────────────────────────────────
+Patient "1" --> "0..*" Appointment : ID_patient (CASCADE)
+Appointment "1" *-- "0..*" LignePrescription : ID_RV (CASCADE)
+LignePrescription "0..*" --> "1" Medicament : ID_Medicament (CASCADE)
+
+' ── Rapprochement catalogue du cabinet ⇄ référentiel national ───────────────
+Medicament "0..*" ..> "0..1" MedicamentReference : ref_id\nlien inter-schémas, index seul,\naucune FK ; repli nom + dosage
+
+' ── Relations internes au référentiel ───────────────────────────────────────
+MedicamentReference "0..*" --> "0..1" Laboratory : laboratory_id
+MedicamentReference "0..*" --> "0..1" TherapeuticClass : therapeutic_class_id
+MedicamentReference "1" *-- "0..*" MedicamentSubstance : medicament_id
+MedicamentSubstance "0..*" --> "1" Substance : substance_id
+MedicamentReference "1" *-- "0..*" MedicamentRemboursement : medicament_id\nau plus une ligne par régime
+Regime "1" --> "0..*" MedicamentRemboursement : regime
+Regime "1" --> "0..*" Remboursement : regime
+MedicamentRemboursement "0..*" ..> "0..1" Remboursement : jointure regime + ean13\nsans FK sur le couple
+Remboursement "1" ..> "0..*" VEquivalentsOfficiels : code_groupe (CNOPS)
+
+' ── Dépendances applicatives (ni FK, ni association de données) ─────────────
+MedicamentController ..> Medicament : <<use>> Eloquent
+AppointmentController ..> Medicament : <<use>> création à la volée\nd'un médicament saisi librement
+AppointmentController ..> LignePrescription : <<use>> DB::table,\nreconstruction des lignes
+MedicamentReferenceController ..> Medicament : <<use>> findOrFail / create / update
+MedicamentReferenceController ..> MedicamentReference : <<use>> SQL brut
+MedicamentReferenceController ..> MedicamentRemboursement : <<use>> SQL brut
+MedicamentReferenceController ..> VEquivalentsOfficiels : <<use>> SQL brut
+UserSettings ..> LignePrescription : <<influence>> rendu de l'ordonnance
+
+' ── Notes de lecture ────────────────────────────────────────────────────────
+note bottom of LignePrescription
+  Classe d'association : c'est ici que vit la prescription.
+  Clé primaire composite (ID_RV, ID_Medicament, ordonnance_no).
+  « frequence » encode toute la posologie dans une seule chaîne :
+  « Matin:2,Midi:1,Soir:2;après repas ».
+  « duree » est un texte libre (« 3 mois » proposé par défaut).
+  Aucune quantité ni unité n'est stockée séparément.
+end note
+
+note bottom of Medicament
+  Catalogue du cabinet. Pas de contrainte d'unicité sur « name » :
+  l'unicité est obtenue à la lecture par DISTINCT ON (LOWER(name)).
+  « archived » remplace la suppression ; aucune route DELETE n'existe.
+  « ref_id » et « brand » ne sont renseignés que par l'import depuis
+  le référentiel national, jamais par la saisie manuelle.
+end note
+
+note right of MedicamentRemboursement
+  Clé primaire (medicament_id, regime) : au plus
+  un rapprochement par régime, donc au plus deux
+  lignes (CNSS, CNOPS) par médicament national.
+  Les lectures applicatives filtrent match_score >= 90.
+end note
+
+note bottom of MedicamentReference
+  Chargé séparément par scripts/med-scraper/load_postgres.sh.
+  Si le schéma med_ref est absent, chaque endpoint de
+  MedicamentReferenceController répond « available: false »
+  avec une collection vide : le catalogue du cabinet reste
+  pleinement utilisable.
+end note
+@enduml

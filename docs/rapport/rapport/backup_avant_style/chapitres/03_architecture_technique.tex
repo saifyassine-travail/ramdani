@@ -1,0 +1,82 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Architecture technique}\label{ch:archi}
+
+\section{Vue globale}
+Le noyau est une API Laravel centrale à laquelle sont adjoints deux services Python. Le service de résumé n'a pas de base propre : il lit directement les visites terminées dans PostgreSQL, en lecture seule, puis interroge un modèle de langage servi localement par Ollama. Le service de rappels lit lui aussi directement PostgreSQL et conserve un journal SQLite distinct. L'architecture n'est donc \emph{pas} constituée exclusivement de services autonomes échangeant par API : le partage de la base est un couplage.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+\node[ext] (user) at (0,0) {Personnel\\du cabinet};
+\node[box] (front) at (2.5,0) {Frontend\\Next.js};
+\node[box] (nginx) at (5.3,0) {Nginx\\(proxy HTTP)};
+\node[box] (api) at (8,0) {API\\Laravel};
+\node[db] (pg) at (12.2,3.2) {PostgreSQL\\métier + med\_ref};
+\node[db] (redis) at (12.2,1.4) {Redis\\cache};
+\node[box] (store) at (12.2,-0.3) {Stockage local\\des documents};
+\node[box] (drive) at (12.2,-1.7) {Google OAuth /\\Drive (partiel)};
+\node[box] (news) at (12.2,-3.1) {Sources fixes\\d'actualités};
+\node[box] (sum) at (8,-2.6) {Django :\\résumé du dossier};
+\node[ext] (llm) at (8,-4.6) {Ollama local\\(qwen2.5:7b)};
+\node[box] (rem) at (8,3.6) {Django + APScheduler\\rappels};
+\node[db] (sqlite) at (3.6,3.6) {SQLite\\sent\_reminders};
+\node[ext] (meta) at (3.6,1.8) {Meta WhatsApp\\Cloud API};
+\draw[flow] (user)--(front);
+\draw[flow] (front)--(nginx);
+\draw[flow] (nginx)--(api);
+\node[font=\tiny] at ($(front)!0.5!(nginx)+(0,0.55)$) {HTTP + Bearer};
+\node[font=\tiny] at ($(nginx)!0.5!(api)+(0,0.55)$) {FastCGI};
+\draw[flow] (api.east)--(pg.west);
+\draw[flow] (api.east)--(redis.west);
+\draw[flow] (api.east)--(store.west);
+\draw[flow] (api.east)--(drive.west);
+\draw[flow] (api.east)--(news.west);
+\draw[flow] (api)--(sum);
+\node[font=\tiny,anchor=west] at ($(api)!0.5!(sum)+(0.25,0)$) {HTTP interne};
+\draw[flow] (sum)--(llm);
+\draw[flow,dashed] (sum.east) -- (10.3,-2.6) |- ($(pg.west)+(0,-0.3)$);
+\node[font=\tiny,anchor=south] at (9.75,-2.6) {lecture seule};
+\draw[flow] (rem.east) -| (pg.north);
+\node[font=\tiny,above] at (10.9,3.6) {lecture directe};
+\draw[flow] (rem)--(sqlite);
+\draw[flow] (rem.south west)--(meta.east);
+\end{tikzpicture}
+\caption{Architecture globale}
+\end{figure}
+
+Ce schéma décrit les composants et flux du périmètre. Il ne prouve ni l'exposition en HTTPS, ni l'exécution courante des planificateurs. Le modèle de langage tourne sur la machine hôte : le contenu clinique pseudonymisé ne quitte pas le poste.
+
+\section{Frontend Next.js}
+\code{Frontend/app/} utilise l'App Router : chaque page correspond à un répertoire, et les segments \code{[id]} représentent les vues de détail. Le layout racine installe l'authentification et l'enveloppe de navigation. Le chargement des données est surtout réalisé côté client par des hooks React et des clients HTTP.
+
+\code{AuthProvider} gère l'utilisateur connecté ; \code{LayoutWrapper} installe les fournisseurs de synchronisation et de messagerie ; \code{MedicalSidebar} masque les entrées de menu non autorisées. Les clients de \code{Frontend/lib/} attachent le jeton aux requêtes ; le cache HTTP en mémoire est vidé aux changements de session.
+
+Des réécritures Next.js existent vers Laravel, mais les clients utilisent aussi directement \code{NEXT\_PUBLIC\_API\_URL} : il serait inexact d'affirmer que toutes les requêtes passent par le proxy Next.js. Cette URL est intégrée au moment du build : toute modification du code ou de l'URL exige de reconstruire l'image du frontend.
+
+\section{Backend Laravel}
+\begin{table}[H]
+\centering
+\begin{tabularx}{\textwidth}{l X}
+\toprule
+\textbf{Répertoire} & \textbf{Responsabilité observée}\\
+\midrule
+\code{app/Http/Controllers/} & Transport HTTP et l'essentiel de la logique métier (22 contrôleurs)\\
+\code{app/Http/Middleware/} & Un seul middleware applicatif : \code{HandleCors}\\
+\code{app/Models/} & Tables, champs assignables, casts, relations Eloquent\\
+\code{app/Services/} & Journal d'activité, sauvegarde et export, chiffrement de l'archive, Google Drive\\
+\code{app/Observers/} & Journalisation des créations, modifications et suppressions\\
+\code{app/Console/Commands/} & Imports de corpus de cas cliniques, sauvegarde\\
+\code{database/migrations/} & Évolution du schéma (74 fichiers)\\
+\code{database/seeders/} & Données de démonstration (dont le jeu utilisé pour les captures)\\
+\bottomrule
+\end{tabularx}
+\caption{Organisation du backend Laravel}
+\end{table}
+
+L'entrée effective se configure dans \code{bootstrap/app.php}. Un ancien \code{Http/Kernel.php} subsiste mais ne fait pas référence pour l'initialisation actuelle.
+
+\section{Données et communication}
+Les échanges utilisent HTTP et JSON, avec \code{Authorization: Bearer} lorsque le jeton est disponible. Les pièces jointes passent en multipart. Les réponses ne suivent pas d'enveloppe uniforme : les consommateurs doivent connaître le contrat de chaque endpoint.
+
+Les rendez-vous sont actualisés par interrogation périodique (toutes les 5 secondes dans le hook principal lorsque l'onglet est visible). La messagerie interroge les conversations toutes les 10 secondes et les messages de la conversation ouverte toutes les 1,5 seconde. La synchronisation entre onglets repose sur les événements de stockage du navigateur ; aucun serveur WebSocket n'est utilisé.
+

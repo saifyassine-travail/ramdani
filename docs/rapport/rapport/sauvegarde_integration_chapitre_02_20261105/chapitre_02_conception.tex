@@ -1,0 +1,231 @@
+\chapter{Conception et modélisation}\label{ch:besoins}\label{ch:seq}
+
+\section{Introduction}
+% SOURCE-BEGIN 02.0 chapitres/02_analyse_des_besoins.tex
+
+Les besoins ci-dessous sont reconstitués depuis le code et le périmètre validé ; ils ne sont pas le cahier des charges d'origine.
+
+% SOURCE-END 02.0
+
+\section{Analyse des besoins fonctionnels}
+\subsection{Besoins fonctionnels}
+% SOURCE-BEGIN 02.1 chapitres/02_analyse_des_besoins.tex
+\begin{longtable}{p{1.3cm} p{5.5cm} p{7.5cm}}
+\caption{Besoins fonctionnels}\\
+\toprule
+\textbf{Id} & \textbf{Besoin} & \textbf{Réponse observée}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Id} & \textbf{Besoin} & \textbf{Réponse observée}\\
+\midrule
+\endhead
+BF-01 & Identifier le personnel et gérer ses comptes & Comptes, jetons Sanctum, rôles, permissions d'affichage du menu\\
+BF-02 & Constituer et retrouver un dossier patient & Identité, coordonnées, antécédents, filtres, recherche, archivage\\
+BF-03 & Programmer visites et contrôles & Calendrier, rendez-vous, contrôles, jours de fermeture\\
+BF-04 & Coordonner le passage au cabinet & Tableau de la journée, statuts, tickets, espace médecin\\
+BF-05 & Conserver les éléments d'une consultation & Description, constantes, diagnostic, notes, actes, historique\\
+BF-06 & Prescrire et produire les documents & Ordonnances multiples, demandes d'analyses, certificats, lettres, factures imprimables\\
+BF-07 & Administrer les ressources, suivre l'activité & Catalogues, stock, montants, crédits, statistiques\\
+BF-08 & Faciliter coordination et traçabilité & Messagerie, notifications internes, journal d'activité\\
+BF-09 & Faciliter suivi et lecture du dossier & Rappels WhatsApp et résumé IA\\
+BF-10 & Personnaliser le cabinet, accéder aux références & Paramètres, modèles documentaires, référentiel médicaments, actualités, cas cliniques\\
+\bottomrule
+\end{longtable}
+
+Des exports et des sauvegardes existent, mais la restauration présente des limites (sections~\ref{sec:sauvegardes} et~\ref{sec:registre}) : leur présence ne suffit pas à satisfaire un besoin de reprise complète après incident.
+
+% SOURCE-END 02.1
+
+\section{Analyse des besoins non fonctionnels}
+\subsection{Besoins non fonctionnels}
+% SOURCE-BEGIN 02.2 chapitres/02_analyse_des_besoins.tex
+\begin{longtable}{p{3cm} p{5.5cm} p{5.5cm}}
+\caption{Besoins non fonctionnels}\\
+\toprule
+\textbf{Besoin} & \textbf{Mécanisme observé} & \textbf{Limite}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Besoin} & \textbf{Mécanisme observé} & \textbf{Limite}\\
+\midrule
+\endhead
+Confidentialité, contrôle d'accès & Sanctum sur une partie des routes, contrôle du rôle \code{admin} dans quelques contrôleurs, chiffrement de l'archive de sauvegarde & Routes métier sans authentification ; aucun champ chiffré en base\\
+Cohérence des données & Validations, clés étrangères, contraintes \code{CHECK} sur statut et type, transactions ponctuelles & Règles de statut dispersées ; contraintes absentes sur certaines relations\\
+Réactivité, coordination & Cache, pagination, interrogation périodique, événements entre onglets & Aucun objectif chiffré ni test de charge\\
+Résilience des intégrations & Délais d'appel, reprise des erreurs temporaires WhatsApp & Disponibilité réelle non mesurée ; pas de nouvelle tentative pour le résumé\\
+Traçabilité & Journal d'activité (observers), journal SQLite des rappels & Couverture non exhaustive\\
+Maintenabilité, installation & Découpage applicatif, Dockerfiles, seeders de démonstration & Logique métier dans les contrôleurs ; pas de tests automatisés\\
+\bottomrule
+\end{longtable}
+
+% SOURCE-END 02.2
+
+\section{Architecture fonctionnelle de MediAssist}
+
+\section{Diagramme global des cas d’utilisation}
+\subsection{Acteurs et cas d'utilisation}
+% SOURCE-BEGIN 02.3 chapitres/02_analyse_des_besoins.tex
+\begin{longtable}{p{3cm} p{5.5cm} p{5.5cm}}
+\caption{Acteurs et cas d'utilisation}\\
+\toprule
+\textbf{Acteur} & \textbf{Cas d'utilisation} & \textbf{Conditions réelles}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Acteur} & \textbf{Cas d'utilisation} & \textbf{Conditions réelles}\\
+\midrule
+\endhead
+Administrateur & Gérer comptes et permissions, consulter journal et notifications, fermer des journées & Rôle \code{admin} vérifié dans le contrôleur\\
+Médecin & Consulter le dossier, renseigner la consultation, prescrire, demander un résumé & Aucune vérification de rôle côté serveur sur ces routes\\
+Accueil / infirmier & Enregistrer les patients, programmer les visites, suivre le passage & Pages visibles selon les permissions d'affichage\\
+Planificateur de rappels & Rechercher les visites du lendemain, déclencher les envois & Configuration du service et du compte Meta\\
+Services externes & Générer un résumé (Ollama local), acheminer un rappel, stocker une archive & Service configuré et joignable\\
+\bottomrule
+\end{longtable}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=0.5cm,x=1cm,y=1cm]
+% acteurs
+\node[box] (adm) at (0,4.2) {Administrateur};
+\node[box] (per) at (0,1.2) {Personnel\\du cabinet};
+\node[box] (med) at (0,-2.2) {Médecin};
+\node[box] (pla) at (0,-5.0) {Planificateur\\de rappels};
+% cas
+\tikzset{uc/.style={ent,minimum width=6.4cm}}
+\node[uc] (a1) at (6,5.4) {Gérer comptes et permissions};
+\node[uc] (a2) at (6,4.6) {Consulter journal et notifications};
+\node[uc] (a3) at (6,3.8) {Gérer les jours de fermeture};
+\node[uc] (a4) at (6,3.0) {Sauvegarder et exporter les données};
+\node[uc] (p1) at (6,2.0) {Gérer les patients};
+\node[uc] (p2) at (6,1.2) {Programmer et suivre les rendez-vous};
+\node[uc] (p3) at (6,0.4) {Échanger des messages};
+\node[uc] (p4) at (6,-0.4) {Gérer catalogues et stock};
+\node[uc] (m1) at (6,-1.4) {Consulter et renseigner la visite};
+\node[uc] (m2) at (6,-2.2) {Prescrire et imprimer les documents};
+\node[uc] (m3) at (6,-3.0) {Demander et relire un résumé};
+\node[uc] (m4) at (6,-3.8) {Consulter les statistiques};
+\node[uc] (r1) at (6,-5.0) {Rappeler les rendez-vous du lendemain};
+\node[ext] (llm) at (11.6,-3.0) {Ollama\\(local)};
+\node[ext] (wa) at (11.6,-5.0) {Meta\\WhatsApp};
+\foreach \n in {a1,a2,a3,a4}{\draw[-{Stealth[length=1.5mm]}] (adm.east)--(\n.west);}
+\foreach \n in {p1,p2,p3,p4}{\draw[-{Stealth[length=1.5mm]}] (per.east)--(\n.west);}
+\foreach \n in {m1,m2,m3,m4}{\draw[-{Stealth[length=1.5mm]}] (med.east)--(\n.west);}
+\draw[-{Stealth[length=1.5mm]}] (pla.east)--(r1.west);
+\draw[flow] (m3.east)--(llm.west);
+\draw[flow] (r1.east)--(wa.west);
+\end{tikzpicture}
+\caption{Cas d'utilisation et acteurs du périmètre retenu}
+\end{figure}
+
+Ce diagramme est une vue fonctionnelle : en dehors des cas de l'administrateur, la séparation entre acteurs n'est appliquée que par l'interface, pas par l'API. La restauration n'y figure pas comme cas finalisé.
+
+% SOURCE-END 02.3
+
+\section{Diagrammes de cas d’utilisation détaillés}
+
+\section{Diagramme de classes global}
+
+\section{Diagrammes de séquence}
+% SOURCE-BEGIN 12.0 chapitres/12_diagrammes_de_sequence.tex
+
+% SOURCE-END 12.0
+\subsection{Connexion}
+% SOURCE-BEGIN 12.1 chapitres/12_diagrammes_de_sequence.tex
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=0.95,transform shape]
+\lifeline{0}{Interface\\Next.js}{5.0}
+\lifeline{4.5}{Auth\\Controller}{5.0}
+\lifeline{9}{PostgreSQL}{5.0}
+\msg{0}{4.5}{1}{POST /api/login (e-mail, mot de passe)}
+\msg{4.5}{9}{1.8}{rechercher le compte, vérifier le hachage}
+\retmsg{4.5}{0}{2.6}{401 si identifiants invalides}
+\msg{4.5}{9}{3.4}{créer un jeton Sanctum}
+\retmsg{4.5}{0}{4.2}{utilisateur + jeton (stocké en localStorage)}
+\end{tikzpicture}
+\caption{Séquence de connexion}
+\end{figure}
+
+Les requêtes suivantes portent le jeton dans l'en-tête \code{Authorization}, mais seules les routes protégées le vérifient (chapitre~\ref{ch:api}).
+
+% SOURCE-END 12.1
+\subsection{Enregistrement d'une consultation}
+% SOURCE-BEGIN 12.2 chapitres/12_diagrammes_de_sequence.tex
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=0.95,transform shape]
+\lifeline{0}{Page de\\consultation}{6.6}
+\lifeline{4.5}{Appointment\\Controller}{6.6}
+\lifeline{9}{PostgreSQL}{6.6}
+\msg{0}{4.5}{1}{PUT /api/appointments/\{id\}/details}
+\msg{4.5}{9}{1.8}{début de transaction, lecture du RDV}
+\msg{4.5}{9}{2.6}{diagnostic, DDR éventuelle}
+\msg{4.5}{9}{3.4}{description non vide créée / mise à jour}
+\msg{4.5}{9}{4.2}{médicaments libres retrouvés ou créés}
+\msg{4.5}{9}{5.0}{remplacement des pivots ordonnances et analyses}
+\msg{4.5}{9}{5.8}{validation de la transaction}
+\retmsg{4.5}{0}{6.6}{succès (422 ou 500 avec annulation sinon)}
+\end{tikzpicture}
+\caption{Séquence d'enregistrement d'une consultation}
+\end{figure}
+
+Les pivots sont reconstruits : leur absence dans la requête entraîne leur suppression. L'interface doit transmettre la représentation complète de la consultation.
+
+% SOURCE-END 12.2
+\subsection{Génération du résumé du dossier}
+% SOURCE-BEGIN 12.3 chapitres/12_diagrammes_de_sequence.tex
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=0.9,transform shape]
+\lifeline{0}{Dossier\\patient}{7.4}
+\lifeline{3.6}{Laravel\\SummaryController}{7.4}
+\lifeline{7.2}{Service\\Django}{7.4}
+\lifeline{10.4}{PostgreSQL}{7.4}
+\lifeline{13.4}{Ollama\\(local)}{7.4}
+\msg{0}{3.6}{1}{POST /api/patients/\{id\}/summary}
+\msg{3.6}{7.2}{1.8}{relais HTTP (délai 130 s)}
+\msg{7.2}{10.4}{2.6}{visites terminées (lecture seule)}
+\retmsg{7.2}{3.6}{3.4}{404 si aucune visite terminée}
+\msg{7.2}{7.2}{4.2}{pseudonymiser, composer le dossier}
+\msg{7.2}{13.4}{5.0}{consigne + dossier (qwen2.5:7b)}
+\retmsg{13.4}{7.2}{5.8}{résumé en français}
+\retmsg{7.2}{3.6}{6.6}{résumé (ou 503 si Ollama indisponible)}
+\retmsg{3.6}{0}{7.4}{affichage pour relecture}
+\end{tikzpicture}
+\caption{Séquence de génération du résumé}
+\end{figure}
+
+L'appel est synchrone et le résultat n'est pas conservé. Le texte affiché n'est pas une décision médicale validée.
+
+% SOURCE-END 12.3
+\subsection{Rappel WhatsApp}
+% SOURCE-BEGIN 12.4 chapitres/12_diagrammes_de_sequence.tex
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=0.95,transform shape]
+\lifeline{0}{APScheduler}{7.4}
+\lifeline{3.4}{Service de\\rappels}{7.4}
+\lifeline{7}{PostgreSQL}{7.4}
+\lifeline{10}{SQLite}{7.4}
+\lifeline{13}{Meta\\WhatsApp}{7.4}
+\msg{0}{3.4}{1}{lot déclenché si l'heure configurée est atteinte}
+\msg{3.4}{7}{1.8}{visites du lendemain non annulées}
+\msg{3.4}{10}{2.6}{identifiants déjà journalisés}
+\msg{3.4}{3.4}{3.4}{normaliser le téléphone}
+\msg{3.4}{13}{4.2}{modèle approuvé : prénom et date}
+\retmsg{13}{3.4}{5.0}{réponse 200}
+\msg{3.4}{10}{5.8}{journaliser \texttt{sent}}
+\msg{3.4}{10}{6.6}{numéro inutilisable ou erreur permanente : \texttt{failed}}
+\retmsg{13}{3.4}{7.4}{erreur temporaire : non journalisée, retentée}
+\end{tikzpicture}
+\caption{Séquence d'un rappel WhatsApp}
+\end{figure}
+
+La simulation (\code{--dry-run}) n'appelle pas Meta et n'écrit pas dans le journal. Un retour HTTP positif n'est pas une preuve de livraison.
+
+% SOURCE-END 12.4
+
+\section{Conclusion}
+

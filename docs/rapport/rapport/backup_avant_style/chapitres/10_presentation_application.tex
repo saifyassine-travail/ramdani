@@ -1,0 +1,113 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Présentation de l'application}\label{ch:demo}
+
+Ce chapitre présente l'application en fonctionnement. Les captures ont été réalisées le 27 octobre 2026 sur la pile Docker locale, à la version indiquée en page de garde, avec un navigateur piloté automatiquement (résolution $1600\times900$).
+
+\textbf{Données.} Tous les patients sont fictifs. Ils ont été générés par deux seeders du dépôt : \code{TodayBoardSeeder} remplit la journée en cours (40 rendez-vous répartis dans toutes les colonnes) et \code{ReportDemoSeeder} ajoute six mois d'historique (45 patients avec antécédents, constantes, ordonnances composées de vrais médicaments du référentiel, demandes d'analyses, actes, paiements et crédits), le catalogue d'analyses, le stock, des lettres, des certificats, une conversation interne, des notifications et trois jours de fermeture. Le dossier de démonstration principal est celui de Mme Meryem Fassi (hypertension et diabète de type~2, sept visites).
+
+\section{Connexion}
+\capture{connexion}{Page de connexion}{fig:connexion}
+L'utilisateur saisit son adresse e-mail et son mot de passe ; l'API renvoie un jeton Sanctum conservé par le navigateur. Le menu latéral affiché ensuite dépend du rôle et des permissions de l'utilisateur.
+
+\section{Tableau de bord de la journée}
+\capture{accueil}{Tableau de bord : file d'attente de la journée en cours}{fig:accueil}
+L'écran d'accueil est le poste de travail de l'accueil. Le bandeau de dates permet de naviguer de jour en jour (le nombre de rendez-vous est indiqué sous chaque date). Les colonnes suivent le parcours du patient : \emph{Programmé}, \emph{Salle d'attente} (avec numéro de passage), \emph{En préparation} et \emph{En consultation} (limitées à un patient, avec ses constantes et ses antécédents), puis \emph{Terminé}. Les cartes se déplacent par glisser-déposer ; la zone rouge du bas reçoit les annulations et permet de les rétablir. L'en-tête donne accès à la création de rendez-vous et de patients, au calendrier, à la messagerie et aux notifications.
+
+\capture{nouveau-rv}{Planification d'un rendez-vous}{fig:nouveau-rv}
+La création d'un rendez-vous commence par la recherche du patient, puis la date, l'heure, le type (consultation ou contrôle) et des notes. Un jour de fermeture est refusé par le serveur.
+
+\capture{nouveau-patient}{Création d'un patient}{fig:nouveau-patient}
+Le formulaire de création couvre l'identité, la CIN, les coordonnées, la mutuelle, le groupe sanguin, les allergies et les maladies chroniques. Le bloc « Scanner la CIN » relève du module OCR, hors du périmètre de ce rapport.
+
+\capture{reporter-rv}{Report d'un rendez-vous programmé (clic droit)}{fig:reporter}
+Un clic droit sur une carte de la colonne \emph{Programmé} ouvre le report : raccourcis (demain, dans sept jours, un mois, trois mois) ou choix d'une date sur un calendrier qui signale l'occupation de chaque jour.
+
+\capture{constantes}{Saisie des constantes d'un patient en préparation}{fig:constantes}
+Sur un patient \emph{En préparation}, le clic droit ouvre la saisie rapide : description du cas, taille, poids, température, pouls, tension, SpO\textsubscript{2}, mesures personnalisées, DDR, notes et diagnostic. Ces valeurs apparaissent aussitôt sur la carte et dans l'espace médecin.
+
+\section{Patients et dossier médical}
+\capture{patients}{Liste des patients et filtres}{fig:patients}
+La liste des patients se filtre par sexe, mutuelle, groupe sanguin, tranche d'âge et solde restant, et se trie par nom, âge ou dernière visite. Les patients archivés sont consultables séparément.
+
+\capture{dossier}{Dossier patient : historique des visites et actions rapides}{fig:dossier}
+Le dossier présente l'historique des visites : type, coût, prise en charge par la mutuelle, reste à payer (en rouge lorsqu'il est dû) et accès à la facture. La colonne de droite regroupe les actions rapides (ajout d'un contrôle, certificat, impression des médicaments, résumé IA), les certificats déjà émis et les documents joints.
+
+\capture{dossier-infos}{Dossier patient : informations médicales et dernière consultation}{fig:dossier-infos}
+Plus bas, le dossier rappelle les informations médicales (allergies et maladies chroniques mises en évidence, groupe sanguin), quelques statistiques et la dernière consultation avec le prochain rendez-vous.
+
+\capture{certificat}{Rédaction d'un certificat médical}{fig:certificat}
+Le certificat est prérempli à partir du modèle défini dans les paramètres : nom du médecin, identité et CIN du patient, période d'arrêt calculée à partir des dates, ville et date du jour. Le texte reste modifiable avant enregistrement et impression.
+
+\section{Consultation et prescription}
+\capture{consultation}{Page de consultation : description, constantes et plan de traitement}{fig:consultation}
+La page de consultation réunit trois zones : la description du cas et les constantes à gauche, le plan de traitement au centre (plusieurs ordonnances, posologie par prise \emph{Matin/Midi/Soir} et durée), et le rappel du rendez-vous précédent à droite, dont les médicaments peuvent être repris d'un clic. L'en-tête porte la gratuité, les actes médicaux facturés, le montant payé et l'accès à la facture.
+
+\capture{consultation-analyses}{Demande d'analyses pendant une consultation}{fig:consultation-analyses}
+Les demandes d'analyses se composent en cochant les examens du catalogue ; les favoris (étoile) apparaissent en premier, avec leur département. Plusieurs demandes peuvent être créées pour une même visite.
+
+\capture{impression-ordonnance}{Aperçu avant impression de l'ordonnance}{fig:impression-ordonnance}
+L'aperçu place le nom du patient, la date et la liste des médicaments sur le papier à en-tête du cabinet ; la posologie est rédigée en clair (« 1 cp matin, 1 cp soir, après repas, pendant 3 mois »). Chaque élément peut être déplacé avant l'impression, sans modifier les réglages enregistrés.
+
+\capture{facture}{Aperçu de la facture d'une visite}{fig:facture}
+La facture liste les actes réalisés et leur prix, puis le total en chiffres et en lettres, la ville et la date. Il s'agit d'un document imprimable, sans numérotation légale.
+
+\section{Espace médecin et statistiques}
+\capture{espace-medecin}{Espace médecin}{fig:espace-medecin}
+L'espace médecin affiche les indicateurs de la journée (patients, recette, temps moyen de consultation), le patient en cours avec la durée écoulée, ses constantes et son dossier, ainsi que la salle d'attente et les patients en préparation. Les boutons permettent d'ouvrir le dossier, d'annuler ou de terminer la consultation.
+
+\capture{statistiques}{Statistiques : indicateurs et tendances annuelles}{fig:statistiques}
+Les statistiques présentent le nombre de patients, les rendez-vous du jour et du mois, le total des crédits impayés, puis l'évolution mensuelle des rendez-vous, des montants et des crédits, par année ou par mois.
+
+\capture{pilotage}{Statistiques : pilotage du cabinet sur trente jours}{fig:pilotage}
+Le volet « Pilotage du cabinet » mesure, sur trente jours, le volume de rendez-vous comparé à la période précédente, le taux de présence, le montant encaissé et la part de patients revenus. Il détaille la charge par jour de la semaine et par heure, et signale les points à suivre (crédits en attente, pics d'activité).
+
+\section{Médicaments et référentiel national}
+\capture{medicaments}{Catalogue des médicaments avec remboursement}{fig:medicaments}
+Le catalogue liste les spécialités avec dosage, forme, composition (DCI), prix public et prise en charge CNSS/CNOPS. Les colonnes et la densité d'affichage sont configurables ; les favoris sont proposés en priorité dans la prescription.
+
+\capture{med-glucophage}{Fiche détaillée d'un médicament}{fig:med-glucophage}
+La fiche détaillée regroupe forme, dosage, composition, classe thérapeutique, code ATC, laboratoire et statut commercial. Pour ce produit, absent des listes officielles, l'application indique qu'il reste à la charge du patient et propose des génériques substituables classés par écart de prix.
+
+\capture{med-coversyl}{Prise en charge AMO et équivalent officiel d'un médicament remboursable}{fig:med-coversyl}
+Pour un médicament remboursable, la fiche détaille la prise en charge par régime (CNOPS et CNSS) : prix public, base de remboursement, taux, montant remboursé, reste à charge, et cas d'une affection de longue durée (ALD). Elle propose aussi le groupe officiel de substitution, opposable pour le remplacement par un générique.
+
+\section{Analyses, stock et lettres}
+\capture{analyses}{Catalogue des analyses}{fig:analyses}
+Le catalogue des analyses est organisé par département (hématologie, biochimie, hormonologie, microbiologie, sérologie, radiologie). Les examens favoris sont marqués d'une étoile ; les analyses peuvent être archivées et restaurées.
+
+\capture{stock}{Gestion du stock}{fig:stock}
+Le stock suit les consommables du cabinet : quantité ajustable par les boutons $+$ et $-$, unité, date de péremption, fournisseur et prix d'achat. Un badge signale les articles sous le seuil d'alerte (« Stock bas ») et ceux qui approchent de leur péremption.
+
+\capture{lettres}{Lettres libres}{fig:lettres}
+Le module de lettres conserve des courriers rédigés avec un éditeur riche : lettres d'orientation, comptes rendus, certificats d'aptitude. Ils ne sont pas rattachés à un dossier patient.
+
+\section{Coordination de l'équipe}
+\capture{messagerie}{Messagerie interne}{fig:messagerie}
+La messagerie s'ouvre en panneau latéral depuis n'importe quelle page. Elle permet au médecin et au personnel d'échanger en cours de journée (priorité d'un patient, rupture de stock), avec indicateur de lecture et compteur de messages non lus.
+
+\capture{notifications}{Notifications}{fig:notifications}
+Les notifications signalent à l'administrateur les connexions, les crédits patients, les nouveaux rendez-vous, les annulations et les sauvegardes, avec marquage individuel ou global comme lu.
+
+\section{Actualités et cas cliniques}
+\capture{actualites}{Actualités médicales}{fig:actualites}
+La page d'actualités agrège neuf sources marocaines, officielles et de presse, filtrables par type et par source, avec recherche. Le nombre d'articles par source et les sources injoignables sont indiqués.
+
+\capture{recherche-cas}{Bibliothèque de cas cliniques : détail d'un cas}{fig:recherche-cas}
+La bibliothèque de cas cliniques permet de rechercher, par mots-clés, des cas publiés et dé-identifiés (ici une recherche « diabète » dans le corpus E3C). Le détail affiche le texte, les entités cliniques repérées, la source et la licence d'utilisation.
+
+\section{Paramètres et administration}
+\capture{params-fermetures}{Paramètres : jours de fermeture}{fig:params-fermetures}
+L'onglet \emph{Préférences} commence par les jours de fermeture : un clic sur le calendrier ferme une journée avec son motif, et le nombre de patients déjà programmés à rappeler est signalé. Il contient ensuite les mesures personnalisées, les prix par défaut, les actes médicaux, l'heure des rappels WhatsApp et les options d'affichage.
+
+\capture{params-ordonnance}{Paramètres : configuration de l'ordonnance imprimée}{fig:params-ordonnance}
+L'onglet \emph{Documents} règle l'impression de chaque document (ordonnance, facture, demande d'analyses, certificat) : format du papier, fond scanné du papier à en-tête, et position de chaque élément par glisser-déposer, y compris la page de suite.
+
+\capture{utilisateurs}{Paramètres : gestion des utilisateurs}{fig:utilisateurs}
+L'administrateur crée les comptes du personnel, leur attribue un rôle et coche les pages auxquelles ils ont accès. Comme indiqué au chapitre~\ref{ch:secu}, ces accès ne sont appliqués que par l'interface.
+
+\capture{journal}{Paramètres : journal d'activité}{fig:journal}
+Le journal d'activité retrace les connexions et les créations, modifications et suppressions de patients, rendez-vous, médicaments, analyses et utilisateurs, avec filtres par texte, type d'action et période. Les entrées marquées « Système » proviennent d'opérations sans utilisateur connecté (ici, le chargement des données de démonstration).
+
+\section{Écarts constatés pendant les captures}
+Le parcours complet de l'application a fait apparaître trois défauts d'affichage, corrigés dans le code du frontend avant les captures finales : l'espace médecin n'affichait jamais les constantes du patient en consultation (clé \code{case\_description} renvoyée par Laravel, lue sous le nom \code{caseDescription}) ; l'heure d'arrivée des patients en attente s'affichait toujours « 00:00 » ; la taille était suffixée en mètres alors que tous les formulaires la saisissent en centimètres. Deux écarts restent ouverts : les indicateurs écrits en dur de la page \emph{Mon profil} (section~\ref{sec:comptes}), et l'affichage brut de la posologie dans le panneau \emph{Rendez-vous précédent}.
+

@@ -1,0 +1,9 @@
+\begin{tikzpicture}
+  \node[securitybox] (record) at (0,0) {Dossier\\médical};
+  \node[securitybox] (prepare) at (3.2,0) {Sélection Laravel\\référence HMAC};
+  \node[securitybox] (guard) at (6.4,0) {Contrôle Django\\identifiants};
+  \node[securitybox] (ai) at (9.6,0) {Génération\\du résumé};
+  \draw[securityarrow] (record.east)--(prepare.west);
+  \draw[securityarrow] (prepare.east)--(guard.west);
+  \draw[securityarrow] (guard.east)--(ai.west);
+\end{tikzpicture}

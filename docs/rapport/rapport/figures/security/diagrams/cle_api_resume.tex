@@ -1,0 +1,16 @@
+\begin{tikzpicture}[font=\scriptsize]
+  \node[securitybox,text width=1.85cm] (client) at (0,0) {Client HTTP\\Laravel};
+  \node[securitybox,text width=1.85cm] (key) at (2.65,0) {Django\\Vérifie la clé};
+  \node[securitybox,text width=1.85cm] (quota) at (5.3,0) {Django\\Limite les requêtes};
+  \node[securitybox,text width=1.85cm] (payload) at (7.95,0) {Django\\Valide la charge};
+  \node[securitybox,text width=1.85cm] (summary) at (10.6,0) {Traitement\\du résumé};
+
+  \draw[securityarrow] (client.east)--(key.west);
+  \node[font=\scriptsize,align=center] at (1.32,1.12)
+    {Requête HTTP\\en-tête \texttt{X-API-Key}};
+  \draw[securityarrow] (key.east)--(quota.west);
+  \draw[securityarrow] (quota.east)--(payload.west);
+  \draw[securityarrow] (payload.east)--(summary.west);
+  \node[font=\scriptsize,text=medgrey] at (5.3,-1.05)
+    {Traitement uniquement après validation de la clé, du quota et de la charge};
+\end{tikzpicture}

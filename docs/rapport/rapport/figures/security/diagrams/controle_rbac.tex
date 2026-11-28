@@ -1,0 +1,11 @@
+\begin{tikzpicture}
+  \node[securitybox] (request) at (0,0) {Requête API};
+  \node[securitybox] (auth) at (3,0) {Jeton\\Sanctum};
+  \node[securitybox] (rights) at (6,0) {Rôle ou\\permission};
+  \node[securitybox] (action) at (9,0) {Contrôleur\\métier};
+  \node[securitysmall] (denied) at (6,-1.8) {Refus 403\\et trace};
+  \draw[securityarrow] (request.east)--(auth.west);
+  \draw[securityarrow] (auth.east)--(rights.west);
+  \draw[securityarrow] (rights.east)--(action.west);
+  \draw[securitydashed] (rights.south)--(denied.north);
+\end{tikzpicture}

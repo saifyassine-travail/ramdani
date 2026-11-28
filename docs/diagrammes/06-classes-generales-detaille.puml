@@ -1,0 +1,371 @@
+@startuml
+' =============================================================================
+'  MediAssist — diagramme de classes général (domaine métier)
+'  Sources : modèles Eloquent (Backend/MediAssist/app/Models), migrations
+'            (Backend/MediAssist/database/migrations), routes (routes/api.php).
+'  Les classes marquées « pivot » ou « table » n'ont pas de modèle Eloquent :
+'  elles sont manipulées par le constructeur de requêtes (DB::table).
+'  Note de notation : les types sont écrits sans parenthèses (« decimal 8,2 »)
+'  pour que PlantUML ne les classe pas comme des méthodes.
+' =============================================================================
+title MediAssist — classes métier principales
+
+skinparam shadowing false
+skinparam linetype ortho
+skinparam classAttributeIconSize 0
+skinparam padding 2
+hide circle
+hide empty members
+
+package "Dossier patient et consultation" #FBFBFD {
+
+  class Patient <<patients>> {
+    + ID_patient : bigint {PK}
+    + first_name : string
+    + last_name : string
+    + birth_day : date
+    + gender : enum {Male, Female}
+    + CIN : string {unique}
+    + guardian_cin : string [0..1]
+    + guardian_relation : string [0..1]
+    + phone_num : string
+    + email : string [0..1]
+    + mutuelle : string [0..1]
+    + allergies : text [0..1]
+    + chronic_conditions : text [0..1]
+    + blood_type : string [0..1]
+    + DDR : date [0..1]
+    + photo_base64 : text [0..1]
+    + notes : text [0..1]
+    + archived : boolean = false
+    --
+    + Appointment() : HasMany
+    + certificats() : HasMany
+    + documents() : HasMany
+    + lastAppointment() : HasOne
+    + nextAppointment() : HasOne
+  }
+
+  class Appointment <<appointments>> {
+    + ID_RV : bigint {PK}
+    + ID_patient : bigint {FK}
+    + appointment_date : date = today
+    + type : enum {Consultation, Control}
+    + status : enum {Programmé, Salle dattente,\n   En préparation, En consultation,\n   Terminé, Annulé} = Programmé
+    + queue_number : uint [0..1]
+    + diagnostic : text [0..1]
+    + notes : text [0..1]
+    + mutuelle : boolean = false
+    + is_free_consultation : boolean = false
+    + pre_free_consultation_payment : int [0..1]
+    + payement : int = 0
+    + credit : int = 0
+    + medical_acts : json → array
+    + consultation_started_at : timestamp [0..1]
+    + consultation_ended_at : timestamp [0..1]
+    --
+    + patient() : BelongsTo
+    + caseDescription() : HasOne
+    + medicaments() : BelongsToMany
+    + analyses() : BelongsToMany
+    + compteRendus() : HasMany
+  }
+
+  class CaseDescription <<case_descriptions>> {
+    + id : bigint {PK}
+    + ID_RV : bigint {FK}
+    + case_description : text
+    + weight : float [0..1]
+    + tall : float [0..1]
+    + pulse : float [0..1]
+    + temperature : float [0..1]
+    + blood_pressure : string [0..1]
+    + spo2 : float [0..1]
+    + custom_measures_values : json [0..1]
+    + notes : text [0..1]
+    --
+    + appointment() : BelongsTo
+  }
+
+  class Certificate <<certificats_medicaux>> {
+    + ID_CM : bigint {PK}
+    + ID_patient : bigint {FK}
+    + start_date : date
+    + end_date : date
+    + content : text [0..1]
+    --
+    + patient() : BelongsTo
+  }
+
+  class PatientDocument <<patient_documents>> {
+    + id : bigint {PK}
+    + ID_patient : bigint
+    + document_name : string
+    + document_type : string [0..1]
+    + file_path : string
+    + file_size : bigint [0..1]
+    + uploaded_at : timestamp
+    --
+    + patient() : BelongsTo
+  }
+}
+
+package "Prescription et catalogues du cabinet" #FAFCFB {
+
+  class LignePrescription <<pivot appointment_medicament>> {
+    + ID_RV : bigint {PK, FK}
+    + ID_Medicament : bigint {PK, FK}
+    + ordonnance_no : int {PK} = 1
+    + dosage : string 50 [0..1]
+    + frequence : string 50 [0..1]
+    + duree : string 50 [0..1]
+    + created_at : timestamp
+    + updated_at : timestamp
+  }
+
+  class Medicament <<medicaments>> {
+    + ID_Medicament : bigint {PK}
+    + ref_id : uint [0..1] {index}
+    + name : string
+    + brand : string [0..1]
+    + dosage : string [0..1]
+    + composition : text [0..1]
+    + Classe_thérapeutique : text [0..1]
+    + Code_ATCv : string [0..1]
+    + type : string [0..1]
+    + type_category : string [0..1]
+    + laboratory : string [0..1]
+    + statut : string [0..1]
+    + price : decimal 8,2 [0..1]
+    + prix_hospitalier : decimal 8,2 [0..1]
+    + is_favorite : boolean = false
+    + archived : boolean = false
+    --
+    + appointments() : BelongsToMany
+  }
+
+  class DemandeAnalyse <<pivot appointment_analyse>> {
+    + ID_RV : bigint {PK, FK}
+    + ID_Analyse : bigint {PK, FK}
+    + analyse_no : int {PK} = 1
+    + created_at : timestamp
+    + updated_at : timestamp
+  }
+
+  class Analysis <<analyses>> {
+    + ID_Analyse : bigint {PK}
+    + type_analyse : string
+    + departement : string [0..1]
+    + is_favorite : boolean = false
+    + archived : boolean = false
+    --
+    + appointments() : BelongsToMany
+  }
+}
+
+package "Comptes, configuration, communication" #FDFBFA {
+
+  class User <<users>> {
+    + id : bigint {PK}
+    + name : string
+    + email : string {unique}
+    + password : string {hashed}
+    + role : enum {admin, nurse} = nurse
+    + permissions : json [0..1]
+    + phone / address / specialization : string [0..1]
+    + bio / license / experience / education : string [0..1]
+    + avatar : string [0..1]
+    + google_id : string [0..1] {unique}
+    + google_access_token : text [0..1] {hidden}
+    + google_refresh_token : text [0..1] {hidden}
+    + google_token_expires_at : timestamp [0..1]
+  }
+
+  class UserSettings <<table user_settings>> {
+    + id : bigint {PK}
+    + user_id : bigint {FK, unique}
+    + appointment_duration : int = 30
+    + working_hours_start / _end : time
+    + working_days : json [0..1]
+    + language / date_format / time_format : string
+    + practice_name / license_number : string [0..1]
+    + separate_dosage : boolean = false
+    + show_reimbursement : boolean = true
+    + custom_measures : json [0..1]
+    + show_ddr : boolean = true
+    + default_consultation_price : int = 250
+    + default_control_price : int = 0
+    + medical_acts : text [0..1]
+    + gabarits ordonnance / facture /\n   certificat / analyse
+  }
+
+  class Message <<messages>> {
+    + id : bigint {PK}
+    + sender_id : bigint {FK}
+    + receiver_id : bigint {FK}
+    + body : text
+    + read_at : timestamp [0..1]
+    + deleted_at : timestamp [0..1] {SoftDeletes}
+    --
+    + sender() : BelongsTo
+    + receiver() : BelongsTo
+    + deletions() : HasMany
+    + scopeBetween(userA, userB) : Builder
+    + scopeNotHiddenFor(userId) : Builder
+    + isDeletedFor(userId) : bool
+  }
+
+  class MessageDeletion <<message_deletions>> {
+    + id : bigint {PK}
+    + message_id : bigint {FK}
+    + user_id : bigint {FK}
+    + created_at : timestamp
+    .. unique message_id + user_id ..
+  }
+
+  class ClosedDay <<closed_days>> {
+    + id : bigint {PK}
+    + date : date {unique}
+    + reason : string [0..1]
+    + created_by : bigint [0..1] {FK}
+    --
+    + creator() : BelongsTo
+  }
+}
+
+package "Exploitation et données autonomes" #FBFAFD {
+
+  class StockItem <<stock_items>> {
+    + ID_Stock : bigint {PK}
+    + name : string
+    + quantity : int = 0
+    + threshold : int [0..1]
+    + unit / supplier : string [0..1]
+    + purchase_price : decimal 8,2 [0..1]
+    + expiration_date : date [0..1]
+    + archived : boolean = false
+    --
+    + getIsLowStockAttribute() : bool
+    + getIsExpiringSoonAttribute() : bool
+  }
+
+  class ActivityLog <<activity_logs>> {
+    + id : bigint {PK}
+    + user_id : bigint [0..1]
+    + user_name : string [0..1]
+    + action : string
+    + description : text [0..1]
+    + subject_type / subject_id : string [0..1]
+    + ip_address : string 45 [0..1]
+  }
+
+  class AppNotification <<app_notifications>> {
+    + id : bigint {PK}
+    + type / level : string
+    + title : string
+    + message : text [0..1]
+    + link : string [0..1]
+    + data : json [0..1]
+    + read_at : timestamp [0..1]
+    --
+    + {static} record(type, title, message,\n     level, link, data) : AppNotification
+  }
+
+  class BackupLog <<backup_logs>> {
+    + id : bigint {PK}
+    + user_id : bigint {FK}
+    + drive_file_id : string [0..1]
+    + drive_file_name : string [0..1]
+    + backup_size : bigint = 0
+    + status : string = pending
+    + error_message : text [0..1]
+    --
+    + user() : BelongsTo
+  }
+
+  class CompteRendu <<compte_rendus>> {
+    + ID_CR : bigint {PK}
+    + ID_RV : bigint {FK}
+    + type : string
+    + description : string
+    --
+    + appointment() : BelongsTo
+  }
+
+  class ResearchCase <<research_cases>> {
+    + id : bigint {PK}
+    + source / source_id / language : string
+    + title : string [0..1]
+    + age : int [0..1]
+    + gender : string [0..1]
+    + summary_text : text
+    + entities : json [0..1]
+    + license / source_url : string [0..1]
+  }
+
+  class CustomDocument <<custom_documents>> {
+    + id : bigint {PK}
+    + title : string [0..1]
+    + content : text [0..1]
+  }
+}
+
+' ── Associations vérifiées ───────────────────────────────────────────────────
+Patient "1" --> "0..*" Appointment : ID_patient (CASCADE)
+Patient "1" --> "0..*" Certificate : ID_patient (CASCADE)
+Patient "1" ..> "0..*" PatientDocument : ID_patient\nlien logique, sans FK
+Appointment "1" --> "0..1" CaseDescription : ID_RV (CASCADE)
+Appointment "1" --> "0..*" CompteRendu : ID_RV (CASCADE)
+
+Appointment "1" *-- "0..*" LignePrescription
+LignePrescription "0..*" --> "1" Medicament
+Appointment "1" *-- "0..*" DemandeAnalyse
+DemandeAnalyse "0..*" --> "1" Analysis
+
+User "1" --> "0..1" UserSettings : user_id (CASCADE)
+User "1" --> "0..*" Message : sender_id
+User "1" --> "0..*" Message : receiver_id
+Message "1" *-- "0..*" MessageDeletion : message_id (CASCADE)
+User "1" --> "0..*" MessageDeletion : user_id (CASCADE)
+User "1" --> "0..*" BackupLog : user_id (CASCADE)
+User "0..1" --> "0..*" ClosedDay : created_by (SET NULL)
+User "0..1" ..> "0..*" ActivityLog : user_id\ncolonne seule, aucune\nrelation Eloquent
+
+' ── Notes de lecture ─────────────────────────────────────────────────────────
+note right of CaseDescription
+  Eloquent déclare hasOne (0..1), mais la migration
+  ne pose aucune contrainte UNIQUE sur
+  case_descriptions.ID_RV : au niveau des données,
+  plusieurs lignes restent possibles.
+end note
+
+note bottom of LignePrescription
+  Classe d'association. Clé primaire composite
+  (ID_RV, ID_Medicament, ordonnance_no) : un
+  rendez-vous peut porter plusieurs ordonnances,
+  et un même médicament peut figurer dans deux
+  ordonnances différentes du même rendez-vous.
+end note
+
+note bottom of CompteRendu
+  Table et clé étrangère présentes, mais aucune route
+  ni contrôleur ne l'exploite. Appointment::compteRendus()
+  passe 'id' comme clé étrangère : la relation est
+  inopérante en l'état.
+end note
+
+note bottom of StockItem
+  Aucune relation avec Medicament n'est définie,
+  ni en base ni dans les modèles.
+end note
+
+note bottom of ResearchCase
+  Corpus bibliographique désidentifié, strictement
+  séparé de Patient.
+end note
+
+note bottom of UserSettings
+  Table réelle, sans modèle Eloquent : lue et écrite
+  via DB::table('user_settings') dans SettingsController.
+end note
+@enduml

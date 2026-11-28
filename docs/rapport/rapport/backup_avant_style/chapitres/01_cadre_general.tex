@@ -1,0 +1,59 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Cadre général du projet}\label{ch:cadre}
+
+\section{Contexte et problématique}
+MediAssist est une application web de gestion de cabinet médical. Son code réunit la gestion administrative du patient, la programmation et le déroulement des consultations, la production de documents et le suivi de l'activité.
+
+La problématique retenue est la suivante : \emph{comment centraliser le parcours patient et la coordination du personnel d'un cabinet, tout en facilitant l'accès au dossier médical, la production documentaire et la traçabilité des opérations ?} Cette formulation est déduite des capacités observées dans le logiciel ; aucun cahier des charges contractuel ni historique complet des besoins n'a été fourni. \aconfirmer{confronter cette problématique au sujet officiel et aux attentes de l'encadrant}
+
+\section{Organisme d'accueil}
+\aconfirmer{présentation de l'organisme d'accueil, de la spécialité du cabinet et de l'organisation du personnel}
+
+\section{Objectifs et solution proposée}
+Les objectifs observables sont les suivants :
+\begin{itemize}[noitemsep]
+  \item centraliser les dossiers patients ;
+  \item organiser les rendez-vous et la file d'attente ;
+  \item assister la saisie clinique ;
+  \item produire les prescriptions et les documents ;
+  \item suivre les montants et les stocks ;
+  \item fournir des tableaux de bord, un résumé IA du dossier et des rappels WhatsApp.
+\end{itemize}
+
+La solution s'appuie sur un frontend Next.js et une API Laravel, avec PostgreSQL pour les données métier et deux services Python spécialisés pour le résumé et les rappels.
+
+\section{Utilisateurs et limites de périmètre}
+L'application accepte quatre rôles : \code{admin}, \code{doctor}, \code{nurse} et \code{receptionist} (règle de validation de \code{SettingsController}). Le rôle \code{admin} est vérifié côté serveur pour la gestion des comptes, le journal d'activité, les notifications et la modification des jours de fermeture. Les autres utilisateurs reçoivent une liste de \emph{permissions} (une par page) qui n'est exploitée que par l'interface pour afficher ou masquer les entrées du menu : elle n'est pas contrôlée par l'API (chapitre~\ref{ch:secu}). Le patient n'est pas un acteur authentifié : aucun espace patient autonome n'existe.
+
+Les patients et les rendez-vous sont partagés à l'échelle de l'application, sans identifiant de cabinet ni de propriétaire dans leurs modèles. \textbf{L'isolation entre plusieurs cabinets n'est donc pas implémentée.}
+
+\section{Périmètre du rapport}
+Le rapport couvre les modules décrits au chapitre~\ref{ch:modules}. Les modules \emph{Radiologie IA}, \emph{Application mobile} et \emph{OCR de la carte d'identité} sont encore en développement : ils ne font pas partie du travail présenté et ne sont ni décrits comme réalisations ni représentés dans les diagrammes. Le service d'extraction OCR figure toutefois dans le fichier Docker Compose, et le formulaire de création de patient affiche un bouton « Scanner la CIN » qui en dépend (figure~\ref{fig:nouveau-patient}).
+
+\section{Méthode et niveau de preuve}
+Les descriptions reposent sur les routes, contrôleurs, modèles, migrations, services, composants et configurations du dépôt, à la version indiquée en page de garde. Quatre niveaux de preuve sont distingués :
+\begin{itemize}[noitemsep]
+  \item un comportement \emph{lu dans le code} ;
+  \item un comportement \emph{observé à l'exécution} : la pile Docker a été lancée localement le 27 octobre 2026 sur un jeu de données fictif, et chaque page a été parcourue et capturée (chapitre~\ref{ch:demo}) ;
+  \item un comportement \emph{testé} par une suite automatisée (aucun à ce jour, voir section~\ref{sec:inventaire-tests}) ;
+  \item un comportement \emph{confirmé par l'étudiant} (résumé intelligent et rappels WhatsApp, confirmés de bout en bout dans un autre environnement).
+\end{itemize}
+Les fichiers de configuration donnent des possibilités et des valeurs par défaut, non la configuration effective d'une installation de production.
+
+Chaque module reçoit l'un des statuts suivants (combinables) :
+\begin{table}[H]
+\centering
+\begin{tabularx}{\textwidth}{l X}
+\toprule
+\textbf{Statut} & \textbf{Signification}\\
+\midrule
+Réalisation retenue & Fonction implémentée et intégrée au parcours web ; limites et preuves précisées.\\
+Fonction partielle & Code présent, mais défaut ou couverture incomplète.\\
+Validation manquante & Configuration réelle, activation externe, résultat ou règle métier non confirmé.\\
+\bottomrule
+\end{tabularx}
+\caption{Statuts documentaires}
+\end{table}
+
+Le projet a été développé avec l'assistance de Claude Code. Ce fait ne permet pas d'attribuer automatiquement une fonctionnalité à une personne. \aconfirmer{décrire précisément les tâches, dates et contributions personnelles}
+

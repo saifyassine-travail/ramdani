@@ -1,0 +1,30 @@
+\documentclass[tikz,border=7pt]{standalone}
+\usepackage{fontspec}
+\setmainfont{Latin Modern Roman}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{medblue}{HTML}{244462}
+\definecolor{medgray}{HTML}{F1F3F5}
+\definecolor{medgreen}{HTML}{E8F2E9}
+\definecolor{medred}{HTML}{F8EBEA}
+\begin{document}
+\begin{tikzpicture}[font=\small,
+ medstep/.style={draw=medblue,fill=medgray,rounded corners=2pt,align=center,text width=2.55cm,minimum height=1.08cm,inner sep=3pt},
+ result/.style={medstep,fill=medgreen},
+ alert/.style={medstep,fill=medred},
+ line/.style={-{Stealth[length=2mm]},line width=.75pt,draw=medblue},
+ note/.style={font=\scriptsize,fill=white,inner sep=1pt}]
+\node[medstep] (req) at (0,0) {Demande de résumé ;\\option « force »};
+\node[medstep] (hash) at (3.25,0) {Charge préparée et\\empreinte calculée};
+\node[medstep] (found) at (6.5,0) {Résumé achevé de\\même empreinte ?};
+\node[result] (reuse) at (9.75,1.2) {Oui, sans force :\\résultat réutilisé};
+\node[medstep] (pending) at (9.75,-1.2) {Non : tentative\\pending};
+\node[medstep] (django) at (13,-1.2) {Appel Django ;\\sortie contrôlée};
+\node[result] (persist) at (13,1.2) {État completed\\ou failed conservé};
+\draw[line] (req)--(hash);
+\draw[line] (hash)--(found);
+\draw[line] (found.north east)--(reuse.west);
+\draw[line] (found.south east)--(pending.west);
+\draw[line] (pending)--(django);
+\draw[line] (django.north)--(persist.south);
+\end{tikzpicture}
+\end{document}

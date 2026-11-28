@@ -1,0 +1,30 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Interface utilisateur}\label{ch:ui}
+
+\section{Pages principales}
+\begin{longtable}{p{4.6cm} p{9cm}}
+\toprule
+\textbf{Chemin} & \textbf{Usage}\\
+\midrule
+\endhead
+\code{/setup}, \code{/login} & Première installation, connexion\\
+\code{/} & Tableau de la journée, file d'attente, calendrier, actions rapides\\
+\code{/patients}, \code{/patients/[id]} & Recherche, filtres, création, dossier, historique, documents, certificats\\
+\code{/appointments/[id]}, \code{.../ordonnance} & Consultation et prescription\\
+\code{/medecin}, \code{/medecin/statistics} & Déroulement des consultations ; indicateurs et graphiques\\
+\code{/medicaments}, \code{/analyses}, \code{/stock} & Catalogues et ressources\\
+\code{/letters}, \code{/letters/new}, \code{/letters/[id]} & Lettres libres\\
+\code{/news}, \code{/research} & Actualités et cas cliniques\\
+\code{/settings}, \code{/profile} & Paramètres, comptes, documents, journal ; profil\\
+\bottomrule
+\caption{Pages principales de l'application}
+\end{longtable}
+
+La présence d'une page ne signifie pas son exposition dans le menu pour chaque utilisateur : \code{MedicalSidebar} affiche les liens selon le rôle et les permissions.
+
+\section{Composants et état}
+Les composants \code{components/ui/} fournissent boutons, champs, tableaux, dialogues et notifications. Les contextes partagés concernent l'authentification, la messagerie et la synchronisation. Les hooks métier (\code{use-patients}, \code{use-appointments}, \code{use-medicaments}, \code{use-analyses}, \code{use-stock}) encapsulent appels et états de chargement. La synchronisation entre onglets n'est pas une synchronisation réseau entre postes, qui dépend des requêtes périodiques.
+
+\section{Formulaires, impression et appels backend}
+La validation serveur reste la référence. Les montants sont sauvegardés après un délai de saisie ; les actions de file et de messagerie utilisent des mises à jour optimistes. Les aperçus d'ordonnances, de demandes d'analyses, de factures et de certificats composent une page A4 dont chaque élément (nom, date, liste\dots) peut être déplacé, puis appellent \code{print()} : l'utilisateur choisit une imprimante ou une sortie PDF. Ce parcours ne génère ni n'archive de PDF côté serveur.
+

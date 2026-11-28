@@ -1,0 +1,28 @@
+\documentclass[tikz,border=7pt]{standalone}
+\usepackage{fontspec}
+\setmainfont{Latin Modern Roman}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{medblue}{HTML}{244462}
+\definecolor{medgray}{HTML}{F1F3F5}
+\definecolor{medgreen}{HTML}{E8F2E9}
+\definecolor{medred}{HTML}{F8EBEA}
+\begin{document}
+\begin{tikzpicture}[font=\small,
+ medstep/.style={draw=medblue,fill=medgray,rounded corners=2pt,align=center,text width=2.55cm,minimum height=1.08cm,inner sep=3pt},
+ result/.style={medstep,fill=medgreen},
+ alert/.style={medstep,fill=medred},
+ line/.style={-{Stealth[length=2mm]},line width=.75pt,draw=medblue},
+ note/.style={font=\scriptsize,fill=white,inner sep=1pt}]
+\node[medstep] (src) at (0,0) {Patients, visites\\et montants};
+\node[medstep] (agg) at (3.25,1.2) {KPI, séries et\\pilotage périodique};
+\node[medstep] (cache) at (6.5,1.2) {Cache des résultats\\30 minutes};
+\node[result] (out) at (9.75,1.2) {Graphiques et\\indicateurs};
+\node[medstep] (detail) at (3.25,-1.25) {Visites filtrées,\\triées et paginées};
+\node[result] (table) at (6.5,-1.25) {Tableau détaillé\\sur demande};
+\draw[line] (src.north east) -- (agg.west);
+\draw[line] (agg) -- (cache);
+\draw[line] (cache) -- (out);
+\draw[line] (src.south east) -- (detail.west);
+\draw[line] (detail) -- (table);
+\end{tikzpicture}
+\end{document}

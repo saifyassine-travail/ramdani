@@ -1,0 +1,98 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Base de données}\label{ch:bd}
+
+PostgreSQL est nécessaire au fonctionnement complet (recherche plein texte, clés composites, schéma \code{med\_ref}). Le service de résumé n'a pas de base applicative ; le journal des rappels est un SQLite séparé.
+
+\section{Modèle clinique}
+\begin{longtable}{p{3cm} p{5.8cm} p{5cm}}
+\toprule
+\textbf{Table} & \textbf{Données principales} & \textbf{Contraintes observées}\\
+\midrule
+\endhead
+\code{patients} & \code{ID\_patient}, identité, coordonnées, antécédents, allergies, notes, DDR, groupe sanguin, responsable du mineur & \code{CHECK} sur le sexe\\
+\code{appointments} & \code{ID\_RV}, date, type, statut, ticket, montants, crédit, gratuité, diagnostic, notes, actes, horaires & FK vers patients ; \code{CHECK} sur statut et type\\
+\code{case\_descriptions} & Description, constantes, mesures personnalisées & FK \code{ID\_RV} ; pas d'unicité SQL malgré \code{hasOne}\\
+\code{compte\_rendus} & Type, description & FK \code{ID\_RV}\\
+\code{medicaments} & Nom, marque, dosage, composition, prix, laboratoire, \code{ref\_id} & \code{ref\_id} vers \code{med\_ref}, sans FK\\
+\code{analyses} & Type, département, archivage, favori & Relation inverse incohérente\\
+\code{appointment\_medicament} & \code{ID\_RV}, \code{ID\_Medicament}, \code{ordonnance\_no}, dosage, fréquence, durée & PK composite à trois champs\\
+\code{appointment\_analyse} & \code{ID\_RV}, \code{ID\_Analyse}, \code{analyse\_no} & PK composite à trois champs\\
+\code{certificats\_medicaux} & Période, contenu & FK patient\\
+\code{patient\_documents} & Nom, type, chemin, taille & Aucune FK vers le patient\\
+\bottomrule
+\caption{Tables du modèle clinique}
+\end{longtable}
+
+\section{Administration et fonctions transversales}
+\begin{longtable}{p{3.2cm} p{10.5cm}}
+\toprule
+\textbf{Table} & \textbf{Rôle et particularités}\\
+\midrule
+\endhead
+\code{users} & Profil, rôle, permissions JSON, mot de passe haché, liaison Google\\
+\code{user\_settings} & Unicité \code{user\_id} ; horaires, préférences, tarifs, actes, modèles et dispositions d'impression\\
+\code{personal\_access\_tokens} & Jetons Sanctum (empreinte, sans expiration configurée)\\
+\code{messages}, \code{message\_deletions} & Expéditeur/destinataire, lecture, suppression logique et masquage individuel\\
+\code{activity\_logs} & Acteur, action, sujet, IP\\
+\code{app\_notifications} & Notifications communes au cabinet\\
+\code{backup\_logs} & Utilisateur, fichier Drive, taille, état, erreur\\
+\code{stock\_items} & Quantité, seuil, fournisseur, péremption ; pas de FK vers médicaments\\
+\code{closed\_days} & Date unique, motif, créateur\\
+\code{custom\_documents} & Titre, contenu HTML ; association au patient supprimée\\
+\code{research\_cases} & Source, langue, texte, entités JSONB, licence ; unicité source/identifiant, index plein texte\\
+\bottomrule
+\caption{Tables d'administration et transversales}
+\end{longtable}
+
+\section{Référentiel pharmaceutique et journal des rappels}
+Le schéma \code{med\_ref} contient notamment \code{medicament}, \code{laboratory}, \code{therapeutic\_class}, \code{substance}, \code{medicament\_substance}, \code{regime} et \code{remboursement}, plus des vues pour les fiches, les remboursements et les équivalents. Son script de chargement réinitialise le schéma cible : ce n'est pas une migration incrémentale.
+
+La table SQLite \code{sent\_reminders} (identifiant de rendez-vous unique, patient, date, téléphone normalisé, état, erreur, horodatage) référence logiquement PostgreSQL, sans clé étrangère entre les deux bases.
+
+\section{Migrations}
+Le dépôt compte 74 migrations. Les évolutions majeures portent sur : le socle clinique, les paramètres et permissions, l'identité du mineur et les documents patients, les prescriptions multiples, la gratuité, la file d'attente, le référentiel médicaments, les jours de fermeture, les cas cliniques et les lettres libres. Les migrations ont été appliquées sans erreur sur la base PostgreSQL 16 de l'environnement des captures.
+
+\section{Diagramme entité-relation}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=0.9,transform shape]
+\node[ent] (users) at (6,6) {\textbf{users}};
+\node[ent] (patients) at (0,6) {\textbf{patients}};
+\node[ent] (appt) at (0,3.2) {\textbf{appointments}};
+\node[ent] (cd) at (-4,1) {case\_descriptions};
+\node[ent] (cr) at (-1.6,1) {compte\_rendus};
+\node[ent] (am) at (1.6,1) {appointment\_\\medicament};
+\node[ent] (aa) at (4.6,1) {appointment\_\\analyse};
+\node[ent] (med) at (1.6,-1) {medicaments};
+\node[ent] (ana) at (4.6,-1) {analyses};
+\node[ent] (ref) at (1.6,-2.8) {med\_ref.medicament};
+\node[ent] (cert) at (-4,4.6) {certificats\_medicaux};
+\node[ent] (doc) at (-4,6.6) {patient\_documents};
+\node[ent] (set) at (9,6) {user\_settings};
+\node[ent] (msg) at (9,3.6) {messages};
+\node[ent] (md) at (9,1.6) {message\_deletions};
+\node[ent] (bl) at (6,3.6) {backup\_logs};
+\node[ent] (cl) at (6,1.6) {closed\_days};
+\node[ent] (rem) at (-4,-1.4) {sent\_reminders\\(SQLite)};
+\draw (patients)--(appt) node[midway,right,font=\tiny]{1--0..*};
+\draw (appt)--(cd);
+\draw (appt)--(cr);
+\draw (appt)--(am);
+\draw (appt)--(aa);
+\draw (am)--(med);
+\draw (aa)--(ana);
+\draw[dashed] (med)--(ref) node[midway,right,font=\tiny]{ref\_id};
+\draw (patients)--(cert);
+\draw[dashed] (patients)--(doc) node[midway,above,font=\tiny]{logique, sans FK};
+\draw (users)--(set);
+\draw (users)--(msg);
+\draw (msg)--(md);
+\draw (users)--(bl);
+\draw (users)--(cl);
+\draw[dashed] (appt) to[bend right=25] (rem);
+\end{tikzpicture}
+\caption{Diagramme entité-relation simplifié (liens pointillés : références logiques sans clé étrangère)}
+\end{figure}
+
+Les tables indépendantes (\code{stock\_items}, \code{custom\_documents}, \code{research\_cases}, \code{app\_notifications}, \code{activity\_logs}) sont laissées sans association inventée. Une double relation entre utilisateurs et messages distingue expéditeur et destinataire.
+

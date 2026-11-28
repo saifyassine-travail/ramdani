@@ -1,0 +1,115 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Tests et déploiement}\label{ch:tests}
+
+\section{Inventaire des tests présents}\label{sec:inventaire-tests}
+\begin{table}[H]
+\centering
+\begin{tabularx}{\textwidth}{l X X}
+\toprule
+\textbf{Partie} & \textbf{Tests repérés} & \textbf{Limites}\\
+\midrule
+Laravel & Deux fichiers d'exemple générés par le framework (\code{tests/Feature/ExampleTest.php}, \code{tests/Unit/ExampleTest.php}) & Aucun test métier\\
+Services Python & Aucun fichier de test & Mode simulation (\code{--dry-run}) pour les rappels\\
+Frontend & Scripts ponctuels \code{test\_api.js}, \code{test\_settings.js} & Pas de suite d'interface ni de bout en bout\\
+\bottomrule
+\end{tabularx}
+\caption{Inventaire des tests}
+\end{table}
+
+\section{Contrôles exécutés}
+\begin{table}[H]
+\centering
+\begin{tabularx}{\textwidth}{l X}
+\toprule
+\textbf{Élément} & \textbf{Résultat}\\
+\midrule
+Lecture des sources & Réalisée sur la version indiquée en page de garde\\
+Exécution locale (27/10/2026) & Pile Docker démarrée (backend, frontend, Nginx, Redis, PostgreSQL 16, rappels) ; migrations appliquées ; données de démonstration chargées\\
+Parcours fonctionnel & Toutes les pages et leurs onglets, dialogues, menus contextuels et aperçus d'impression ouverts par un navigateur piloté (Puppeteer) ; 91 captures, dont celles du chapitre~\ref{ch:demo}\\
+Corrections & Trois défauts d'affichage corrigés (chapitre~\ref{ch:demo}), frontend reconstruit et vérifié\\
+Résumé et WhatsApp & Fonctionnement de bout en bout confirmé par l'étudiant dans un autre environnement ; service de résumé non lancé lors des captures\\
+Tests automatisés, charge & Non disponibles\\
+\bottomrule
+\end{tabularx}
+\caption{Contrôles réalisés}
+\end{table}
+
+Un parcours manuel ou piloté montre que les écrans fonctionnent sur un jeu de données ; il ne remplace pas des tests automatisés des règles métier, des droits d'accès et de la restauration.
+
+\section{Intégration continue}
+Le dépôt ne contient aucun workflow d'intégration continue. La configuration Next.js contient \code{ignoreDuringBuilds: true} (ESLint) et \code{ignoreBuildErrors: true} (TypeScript) : un build réussi ne garantit donc pas l'absence d'erreurs de typage ou de lint.
+
+\section{Installation}
+\begin{table}[H]
+\centering
+\begin{tabularx}{\textwidth}{l X}
+\toprule
+\textbf{Composant} & \textbf{Paramètres pertinents (sans valeurs)}\\
+\midrule
+Laravel & \code{APP\_KEY}, \code{APP\_URL}, \code{DB\_*}, \code{SUMMARY\_SERVICE\_URL}\\
+Frontend & \code{NEXT\_PUBLIC\_API\_URL} (intégrée au build)\\
+Cache & \code{REDIS\_HOST}, \code{REDIS\_PORT}\\
+Résumé & \code{DB\_*}, \code{OLLAMA\_HOST}, \code{SUMMARY\_MODEL}, \code{OLLAMA\_TIMEOUT\_S}\\
+Rappels & \code{DB\_*}, \code{SQLITE\_PATH}, \code{WHATSAPP\_TOKEN}, \code{WHATSAPP\_PHONE\_NUMBER\_ID}, \code{WHATSAPP\_TEMPLATE\_NAME}\\
+Drive (facultatif) & \code{GOOGLE\_CLIENT\_ID}, \code{GOOGLE\_CLIENT\_SECRET}, \code{GOOGLE\_REDIRECT\_URI}\\
+\bottomrule
+\end{tabularx}
+\caption{Variables d'environnement par composant}
+\end{table}
+
+Les secrets sont renseignés localement et ne figurent pas dans ce rapport. Séquence utilisée pour l'environnement des captures, depuis la racine du dépôt :
+
+\begin{lstlisting}
+docker compose up -d db redis backend nginx frontend
+docker exec laravel_app php artisan key:generate --force
+docker exec laravel_app php artisan migrate --force
+# premier compte : assistant /setup dans le navigateur
+docker exec laravel_app php artisan db:seed --class=TodayBoardSeeder --force
+docker exec laravel_app php artisan db:seed --class=ReportDemoSeeder --force
+\end{lstlisting}
+
+La génération de clé doit être omise sur une installation possédant déjà des données. Le frontend étant servi en mode production, toute modification de son code exige \code{docker compose build frontend}.
+
+\section{Docker, Nginx et PostgreSQL}
+\begin{table}[H]
+\centering
+\begin{tabularx}{\textwidth}{l X X}
+\toprule
+\textbf{Service} & \textbf{Exécution} & \textbf{Persistance et réseau}\\
+\midrule
+backend & \code{php:8.4-fpm} & Code monté, volume de dépendances\\
+frontend & \code{node:20-alpine}, \code{next start} & Port 3000\\
+nginx & \code{nginx:latest}, FastCGI vers le backend & Port 8000 vers HTTP 80\\
+redis & \code{redis:alpine} & Port 6379 publié\\
+patient-summary & Python 3.12, Gunicorn & Port 8300 interne ; Ollama sur l'hôte\\
+whatsapp-reminder & Python 3.12, Gunicorn, APScheduler & Volume SQLite dédié, pas de port publié\\
+extraction & Python 3.12 (OCR, hors périmètre) & Port 8100 interne\\
+db (fichier local) & \code{postgres:16} & Volume \code{mediassist\_pgdata}, port 5432 publié\\
+\bottomrule
+\end{tabularx}
+\caption{Services Docker Compose}
+\end{table}
+
+Le fichier principal pointe Laravel, le résumé et les rappels vers un PostgreSQL de l'hôte (\code{host.docker.internal}) ; le fichier \code{docker-compose.override.yml} utilisé localement ajoute un PostgreSQL conteneurisé et n'y redirige que Laravel. Les deux services Python peuvent donc lire une autre base si la configuration n'est pas harmonisée. Aucun service ne lance l'ordonnanceur Laravel, nécessaire à une sauvegarde planifiée. TLS n'est pas configuré.
+
+\section{Registre des limites}\label{sec:registre}
+\begin{longtable}{p{3cm} p{6.2cm} p{4.4cm}}
+\toprule
+\textbf{Priorité} & \textbf{Limite constatée} & \textbf{Action}\\
+\midrule
+\endhead
+Critique (accès) & Routes métier publiques ; permissions appliquées par l'interface seulement ; impact des fermetures public & Middleware \code{auth:sanctum} et permissions sur toutes les routes métier\\
+Critique (session) & Jetons sans expiration, stockés en \code{localStorage} ; pas de limitation des tentatives & Expiration, limitation de débit, double authentification\\
+Critique (reprise) & Restauration partielle ; pièces jointes non sauvegardées & Sauvegarde complète, test de restauration\\
+Importante (métier) & Consultation unique non garantie partout ; réordonnancement sans contrôle du jour & Machine à états centrale et tests\\
+Importante (données) & Relation inverse des analyses ; \code{hasOne} sans contrainte ; documents sans FK & Contraintes et correction du modèle\\
+Importante (finances) & Ventilation par mode de paiement incohérente ; actions financières sans contrôle de rôle & Modèle de paiement explicite\\
+Importante (résumé) & Textes libres non filtrés ; aucune mise en cache ni évaluation & Filtrage, cache, évaluation encadrée\\
+Importante (rappels) & Pas de suivi de livraison & Webhook de statut Meta\\
+Importante (déploiement) & HTTP, ports publiés, bases non harmonisées & Recette de l'installation cible\\
+Interface & Indicateurs du profil en dur ; posologie brute dans le rendez-vous précédent & Corrections ciblées\\
+Couverture & Aucun test automatisé ; build ignorant typage et lint & Suite PHPUnit, tests d'API\\
+\bottomrule
+\caption{Registre synthétique des limites}
+\end{longtable}
+

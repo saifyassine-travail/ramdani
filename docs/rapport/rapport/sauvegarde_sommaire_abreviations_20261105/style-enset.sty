@@ -1,0 +1,232 @@
+% ======================================================================
+%  style-enset.sty
+%  Reproduit le style du « Template du rapport du stage Ingénieur » (ENSET)
+%  À compiler avec XeLaTeX ou LuaLaTeX.
+%
+%  Utilisation : dans le préambule de votre rapport, ajouter
+%      \usepackage{style-enset}
+%  puis structurer le document avec \frontmatter, \mainmatter, \backmatter
+%  (voir la notice en bas de ce fichier).
+% ======================================================================
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{style-enset}[2026/11/05 Style académique rapport de stage ENSET]
+
+\RequirePackage{iftex}
+\ifPDFTeX
+  \PackageError{style-enset}{Ce style doit etre compile avec XeLaTeX ou LuaLaTeX}
+  {Sur Overleaf : Menu > Compilateur > XeLaTeX.}
+\fi
+
+\RequirePackage{etoolbox}
+\RequirePackage{fontspec}
+\RequirePackage{xcolor}
+\RequirePackage{graphicx}
+\RequirePackage{array}
+
+% ----------------------------------------------------------------------
+% 1. Format de page : A4, marges du modèle ENSET
+%    En-tête à 1,25 cm du haut, pied de page à 1,4 cm du bas
+% ----------------------------------------------------------------------
+\RequirePackage[a4paper,top=2.5cm,bottom=2.5cm,left=3cm,right=2cm,
+  headheight=14pt,headsep=0.75cm,footskip=1.1cm]{geometry}
+
+% ----------------------------------------------------------------------
+% 2. Police du rapport : Latin Modern Roman, dans le corps et les titres.
+%    La page de garde reste le PDF source indépendant.
+% ----------------------------------------------------------------------
+\setmainfont{Latin Modern Roman}
+
+\newcommand{\enset@fs}[2]{\fontsize{#1}{#2}\selectfont}
+
+% ----------------------------------------------------------------------
+% 3. Paragraphes : interligne 1,5 ; alinéa 1,25 cm ; justifié ;
+%    6 pt après chaque paragraphe ; césure modérée
+% ----------------------------------------------------------------------
+\RequirePackage{setspace}
+\onehalfspacing
+\RequirePackage{indentfirst}
+\setlength{\parindent}{1.25cm}
+\setlength{\parskip}{6pt}
+\hyphenpenalty=400
+\exhyphenpenalty=400
+\tolerance=2000
+\setlength{\emergencystretch}{3em}
+
+% ----------------------------------------------------------------------
+% 4. Parties du rapport : \frontmatter / \mainmatter / \backmatter
+%    - pages liminaires : numérotation i, ii, iii (gras italique), sans en-tête
+%    - corps (à partir de l'Introduction générale) : 1, 2, 3 + en-tête
+%    - fin (Bibliographie, Annexes) : numérotation continue, sans en-tête
+% ----------------------------------------------------------------------
+\newif\ifenset@main
+\newif\ifenset@front
+\ifdefined\frontmatter
+  \let\enset@orig@front\frontmatter
+  \let\enset@orig@main\mainmatter
+  \let\enset@orig@back\backmatter
+\else
+  \let\enset@orig@front\relax
+  \let\enset@orig@main\relax
+  \let\enset@orig@back\relax
+\fi
+\def\frontmatter{\clearpage\enset@orig@front
+  \pagenumbering{roman}\enset@fronttrue\enset@mainfalse}
+\def\mainmatter{\clearpage\enset@orig@main
+  \pagenumbering{arabic}\enset@frontfalse\enset@maintrue}
+\def\backmatter{\clearpage\enset@orig@back
+  \enset@frontfalse\enset@mainfalse}
+
+% ----------------------------------------------------------------------
+% 5. Titres
+%    Chapitre : « Chapitre I. Titre » centré, gras 22 pt + ligne horizontale
+%    I.1  : gras 16 pt   |  I.1.1 : gras 14 pt  |  I.1.1.1 : gras 12 pt
+%    Titres sans numéro :
+%      - dans le corps (Introduction/Conclusion générale) : centré gras 22 pt
+%      - ailleurs (Remerciements, Table des matières, Bibliographie...) :
+%        Latin Modern Roman gras 18 pt aligné à droite
+% ----------------------------------------------------------------------
+\RequirePackage[explicit]{titlesec}
+\ifdefined\c@chapter\else
+  \PackageError{style-enset}{La classe doit avoir des chapitres (report ou book)}{}
+\fi
+\renewcommand{\thechapter}{\Roman{chapter}}
+\renewcommand{\thesection}{\thechapter.\arabic{section}}
+\renewcommand{\thesubsection}{\thesection.\arabic{subsection}}
+\renewcommand{\thesubsubsection}{\thesubsection.\arabic{subsubsection}}
+\setcounter{secnumdepth}{3}
+\setcounter{tocdepth}{3}
+
+\titleformat{\chapter}[block]
+  {\centering\bfseries\enset@fs{22}{27}}
+  {}{0pt}
+  {Chapitre~\thechapter.~~#1}
+  [\vspace{12pt}\rule{0.62\textwidth}{0.5pt}]
+\titlespacing*{\chapter}{0pt}{0pt}{24pt}
+
+\titleformat{name=\chapter,numberless}[block]
+  {\ifenset@main\centering\bfseries\enset@fs{22}{27}%
+   \else\raggedleft\bfseries\enset@fs{18}{22}\fi}
+  {}{0pt}
+  {\enset@starmark{#1}#1}
+\titlespacing*{name=\chapter,numberless}{0pt}{12pt}{30pt}
+
+\titleformat{\section}
+  {\raggedright\bfseries\enset@fs{16}{19}}{\thesection}{0.6em}{#1}
+\titlespacing*{\section}{0pt}{12pt}{6pt}
+
+\titleformat{\subsection}
+  {\raggedright\bfseries\enset@fs{14}{17}}{\thesubsection}{0.6em}{#1}
+\titlespacing*{\subsection}{0pt}{12pt}{6pt}
+
+\titleformat{\subsubsection}
+  {\raggedright\bfseries\enset@fs{12}{15}}{\thesubsubsection}{0.6em}{#1}
+\titlespacing*{\subsubsection}{0pt}{12pt}{6pt}
+
+% marques pour l'en-tête
+\newcommand{\enset@starmark}[1]{\ifenset@main\markboth{}{#1}\else\markboth{}{}\fi}
+
+% ----------------------------------------------------------------------
+% 6. En-tête et pied de page
+%    En-tête : chapitre à gauche, titre à droite (petites majuscules,
+%    10,5 pt) et filet fin – uniquement dans le corps du rapport
+%    Pied : numéro de page centré, gras 10,5 pt (gras italique en liminaire)
+% ----------------------------------------------------------------------
+\RequirePackage{fancyhdr}
+\fancypagestyle{enset}{%
+  \fancyhf{}%
+  \fancyhead[L]{\ifenset@main\scshape\enset@fs{10.5}{12.5}\leftmark\fi}%
+  \fancyhead[R]{\ifenset@main\scshape\enset@fs{10.5}{12.5}\rightmark\fi}%
+  \fancyfoot[C]{\enset@fs{10.5}{12}\bfseries\ifenset@front\itshape\fi\thepage}%
+  \renewcommand{\headrulewidth}{\ifenset@main0.4pt\else0pt\fi}%
+  \renewcommand{\footrulewidth}{0pt}%
+  \renewcommand{\chaptermark}[1]{\markboth{Chapitre \thechapter}{##1}}%
+  \renewcommand{\sectionmark}[1]{}}
+\fancypagestyle{plain}{\pagestyle{enset}}
+\pagestyle{enset}
+
+% ----------------------------------------------------------------------
+% 7. Légendes : « Figure 1 – Titre » centré sous la figure
+%               « Tableau 1 – Titre » centré en gras au-dessus du tableau
+%    Numérotation continue dans tout le rapport
+% ----------------------------------------------------------------------
+\RequirePackage{caption}
+\captionsetup{labelsep=endash,font={normalsize,singlespacing},justification=centering,skip=6pt}
+\captionsetup[figure]{name=Figure,position=bottom}
+\captionsetup[table]{name=Tableau,position=top,font={bf,normalsize,singlespacing}}
+\counterwithout{figure}{chapter}
+\counterwithout{table}{chapter}
+\AtBeginDocument{%
+  \renewcommand{\figurename}{Figure}%
+  \renewcommand{\tablename}{Tableau}%
+  \renewcommand{\listfigurename}{Liste des figures}%
+  \renewcommand{\listtablename}{Liste des tableaux}%
+  \renewcommand{\contentsname}{Table des matières}%
+  \renewcommand{\bibname}{Bibliographie}}
+
+% ----------------------------------------------------------------------
+% 8. Notes de bas de page : 9 pt, interligne simple, sans alinéa
+% ----------------------------------------------------------------------
+\renewcommand{\footnotesize}{\enset@fs{9}{11}}
+\renewcommand\@makefntext[1]{\noindent\hb@xt@1.2em{\hss\@makefnmark~}#1}
+
+% ----------------------------------------------------------------------
+% 9. Listes à puces : ● / o / ▪ , retrait de 1 cm par niveau
+% ----------------------------------------------------------------------
+\RequirePackage{enumitem}
+\setlist{topsep=6pt,itemsep=6pt,parsep=0pt,partopsep=0pt}
+\setlist[itemize,1]{label=\textbullet,leftmargin=1cm}
+\setlist[itemize,2]{label=o,leftmargin=1cm}
+\setlist[itemize,3]{label=\raisebox{0.25ex}{\rule{0.55ex}{0.55ex}},leftmargin=1cm}
+\setlist[enumerate]{leftmargin=1cm}
+
+% ----------------------------------------------------------------------
+% 10. Table des matières, liste des figures, liste des tableaux
+%     (Latin Modern Roman 11 pt, numéros de page alignés à droite)
+% ----------------------------------------------------------------------
+\RequirePackage{titletoc}
+\newcommand{\enset@tocfont}{\normalfont\enset@fs{11}{13}}
+\titlecontents{chapter}[0pt]
+  {\addvspace{6pt}\enset@tocfont}
+  {\hspace*{0.42cm}\bfseries Chapitre~\thecontentslabel.\quad}
+  {}
+  {\hfill\contentspage}[\addvspace{2pt}]
+\titlecontents{section}[1.85cm]
+  {\enset@tocfont}{\contentslabel{1cm}}{}{\hfill\contentspage}[\addvspace{1pt}]
+\titlecontents{subsection}[2.57cm]
+  {\enset@tocfont}{\contentslabel{1.3cm}}{}{\hfill\contentspage}[\addvspace{1pt}]
+\titlecontents{subsubsection}[3.3cm]
+  {\enset@tocfont}{\contentslabel{1.6cm}}{}{\hfill\contentspage}[\addvspace{1pt}]
+\titlecontents{figure}[0pt]
+  {\addvspace{4pt}\enset@tocfont\sloppy}{Figure~\thecontentslabel~–~}{}{\hfill\contentspage}
+\titlecontents{table}[0pt]
+  {\addvspace{4pt}\enset@tocfont}{Tableau~\thecontentslabel~–~}{}{\hfill\contentspage}
+
+% ----------------------------------------------------------------------
+% 11. Annexes : \annexe{Titre}  ->  « Annexe 1 » / « Titre » centrés, gras 14 pt
+% ----------------------------------------------------------------------
+\newcounter{annexe}
+\newcommand{\annexe}[1]{%
+  \clearpage
+  \refstepcounter{annexe}%
+  \addcontentsline{toc}{chapter}{Annexe~\theannexe~~#1}%
+  \begin{center}\bfseries\enset@fs{14}{17}Annexe~\theannexe\\#1\end{center}%
+  \vspace{24pt}}
+
+\endinput
+% ======================================================================
+%  NOTICE – structure attendue
+%  \begin{document}
+%    (page de garde)
+%    \frontmatter
+%      \chapter*{Dédicaces} ...  \chapter*{Remerciements} ...
+%      \tableofcontents  \listoffigures  \listoftables
+%      \chapter*{Liste des abréviations} ...
+%    \mainmatter
+%      \chapter*{Introduction générale} ...
+%      \chapter{Titre du chapitre 1} \section{Introduction} ...
+%      \chapter*{Conclusion générale} ...
+%    \backmatter
+%      \chapter*{Bibliographie} (ou \printbibliography / thebibliography)
+%      \chapter*{Annexes} \annexe{Journal du stage} ...
+%  \end{document}
+% ======================================================================

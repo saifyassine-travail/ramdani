@@ -1,0 +1,100 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --font-sans: var(--font-inter), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: var(--font-manrope), var(--font-inter), sans-serif;
+}
+
+* {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: #F1EBE0;
+  color: #14283C;
+  overflow-x: hidden;
+  font-family: var(--font-sans);
+}
+
+/* The 3D experience should feel full-bleed and prevent accidental scroll. */
+body.experience-locked {
+  overflow: hidden;
+}
+
+::selection {
+  background: rgba(20, 184, 166, 0.25);
+  color: #06101f;
+}
+
+/* Custom, refined scrollbar for the showcase surfaces */
+.scroll-elegant::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+.scroll-elegant::-webkit-scrollbar-thumb {
+  background: rgba(11, 27, 51, 0.18);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+.scroll-elegant::-webkit-scrollbar-thumb:hover {
+  background: rgba(11, 27, 51, 0.32);
+  background-clip: padding-box;
+}
+
+.glass {
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+}
+
+.glass-dark {
+  background: rgba(8, 18, 34, 0.55);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.text-gradient {
+  background: linear-gradient(120deg, #0b1b33 0%, #2b74bd 55%, #14b8a6 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+
+.text-gradient-light {
+  background: linear-gradient(120deg, #ffffff 0%, #bfe3ff 55%, #7fe9dc 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+
+/* Accessible focus ring used across interactive elements */
+.focus-ring:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.55), 0 0 0 6px rgba(43, 116, 189, 0.3);
+  border-radius: 10px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}

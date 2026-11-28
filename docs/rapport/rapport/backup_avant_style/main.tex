@@ -1,0 +1,104 @@
+\documentclass[12pt,a4paper]{report}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage[table]{xcolor}
+\usepackage{booktabs,longtable,array,tabularx}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{positioning,shapes.geometric,arrows.meta,fit,calc}
+\usepackage[hidelinks]{hyperref}
+\usepackage{setspace}
+\usepackage{caption}
+\usepackage{float}
+\usepackage[htt]{hyphenat}
+\setlength{\emergencystretch}{3em}
+
+\graphicspath{{captures/}}
+
+\onehalfspacing
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.6em}
+
+\definecolor{ensetblue}{HTML}{1F3A6E}
+\definecolor{lightgrey}{HTML}{F2F2F2}
+\definecolor{todo}{HTML}{B00020}
+
+\titleformat{\chapter}[display]{\normalfont\huge\bfseries\color{ensetblue}}{\chaptertitlename\ \thechapter}{12pt}{\Huge}
+\titleformat{\section}{\normalfont\Large\bfseries\color{ensetblue}}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\normalfont\large\bfseries}{\thesubsection}{0.8em}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small Rapport PFA --- MediAssist}
+\fancyhead[R]{\small\leftmark}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\lstset{basicstyle=\ttfamily\small,backgroundcolor=\color{lightgrey},frame=single,breaklines=true,columns=fullflexible,keepspaces=true}
+
+% Utilitaires
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\aconfirmer}[1]{\textcolor{todo}{\textbf{[À compléter : #1]}}}
+\newcommand{\statut}[1]{\textit{Statut : #1.}}
+
+% Capture d'écran pleine largeur : fichier, légende, étiquette
+\newcommand{\capture}[3]{%
+  \begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{#1}
+  \caption{#2}
+  \label{#3}
+  \end{figure}}
+
+\tikzset{
+  box/.style={draw=ensetblue,fill=ensetblue!8,rounded corners=2pt,align=center,font=\scriptsize,minimum height=0.8cm,inner sep=4pt},
+  db/.style={cylinder,shape border rotate=90,draw=ensetblue,fill=ensetblue!15,aspect=0.25,align=center,font=\scriptsize,minimum height=1cm,minimum width=1.8cm},
+  ext/.style={draw=gray,fill=gray!10,rounded corners=2pt,align=center,font=\scriptsize,minimum height=0.8cm,inner sep=4pt},
+  flow/.style={-{Stealth[length=2mm]},thick},
+  ent/.style={draw=ensetblue,fill=white,align=center,font=\scriptsize,minimum height=0.7cm,inner sep=3pt,rounded corners=1pt}
+}
+
+% Diagrammes de séquence simplifiés
+\newcommand{\lifeline}[3]{% x, name, height
+  \node[box] at (#1,0) {#2};
+  \draw[dashed,gray] (#1,-0.4)--(#1,-#3);
+}
+\newcommand{\msg}[4]{% x1 x2 y text
+  \draw[flow] (#1,-#3)--(#2,-#3) node[midway,above,font=\tiny,align=center]{#4};
+}
+\newcommand{\retmsg}[4]{%
+  \draw[flow,dashed] (#1,-#3)--(#2,-#3) node[midway,above,font=\tiny,align=center]{#4};
+}
+
+\begin{document}
+
+\input{parties/page_de_garde}
+\input{parties/remerciements}
+\input{parties/resume}
+\input{parties/abstract}
+\input{parties/listes}
+\input{parties/introduction_generale}
+\input{chapitres/01_cadre_general}
+\input{chapitres/02_analyse_des_besoins}
+\input{chapitres/03_architecture_technique}
+\input{chapitres/04_technologies_utilisees}
+\input{chapitres/05_modules_fonctionnels}
+\input{chapitres/06_base_de_donnees}
+\input{chapitres/07_architecture_des_api}
+\input{chapitres/08_securite_applicative}
+\input{chapitres/09_interface_utilisateur}
+\input{chapitres/10_presentation_application}
+\input{chapitres/11_tests_et_deploiement}
+\input{chapitres/12_diagrammes_de_sequence}
+\input{chapitres/13_choix_limites_perspectives}
+\input{parties/conclusion_generale}
+\input{parties/annexe_informations_a_confirmer}
+\input{parties/annexe_donnees_demonstration}
+\end{document}

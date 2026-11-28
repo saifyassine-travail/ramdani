@@ -1,0 +1,108 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Résumés du rapport en trois langues : français, anglais, arabe.
+% NB : le bloc arabe nécessite un moteur Unicode (XeLaTeX / LuaLaTeX) avec
+% polyglossia/bidi pour un rendu typographique correct en LaTeX natif. La
+% version PDF produite via HTML/Chrome affiche l'arabe nativement.
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\cleardoublepage
+\phantomsection
+\addcontentsline{toc}{chapter}{Résumé}
+\chapter*{Résumé}
+
+MediAssist est une application web de gestion de cabinet médical conçue pour
+regrouper, dans un même outil, l'ensemble du parcours quotidien : accueil du
+patient, planification des rendez-vous, suivi de la file d'attente,
+consultation, production des ordonnances et des certificats, encaissement,
+suivi du stock et pilotage statistique. L'application est organisée autour du
+\emph{dossier patient}, fil conducteur commun à toutes les activités, et
+distingue plusieurs rôles — administrateur, médecin, infirmier et
+réceptionniste — avec des espaces de travail adaptés.
+
+Deux fonctions d'assistance intelligente complètent le parcours. Un
+\emph{résumé du dossier} est produit par un modèle de langage exécuté
+localement, après retrait des identifiants directs, et est présenté comme une
+aide à la lecture soumise à la relecture du médecin. Un service de
+\emph{rappels WhatsApp} prévient les patients de leur rendez-vous du
+lendemain à travers l'API officielle de Meta.
+
+Un \emph{référentiel national des médicaments} est construit par collecte sur
+les listes officielles CNSS et CNOPS et sur le catalogue commercial
+marocain ; il fournit la prise en charge AMO, les équivalents substituables
+et le reste à charge par présentation. Le rattachement au catalogue du
+cabinet est protégé par un score minimal afin de ne jamais afficher un
+montant sur une correspondance de nom seule. Le tableau de bord statistique,
+quant à lui, applique une règle d'honnêteté stricte : chaque indicateur
+affiché est mesuré sur les données réelles, ou n'est pas affiché.
+
+\textbf{Mots-clés :} cabinet médical, dossier patient, Laravel, Next.js,
+PostgreSQL, Ollama, WhatsApp Cloud API, CNSS, CNOPS, AMO, résumé médical
+assisté, tableau de bord, rappels de rendez-vous.
+
+\cleardoublepage
+\phantomsection
+\addcontentsline{toc}{chapter}{Abstract}
+\chapter*{Abstract}
+
+MediAssist is a web application for medical practice management, designed to
+bring together, in a single tool, the full daily workflow of a private
+clinic: patient intake, appointment scheduling, waiting-room tracking,
+consultation, prescription and certificate printing, payment collection,
+stock monitoring, and statistical reporting. The application is organised
+around the \emph{patient record}, which acts as the common thread through
+every activity, and defines several roles — administrator, physician, nurse,
+and receptionist — each with a tailored workspace.
+
+Two assistive-intelligence features extend this workflow. A \emph{patient
+summary} is produced by a locally executed language model after direct
+identifiers are stripped, and is presented strictly as a reading aid subject
+to the physician's review. A \emph{WhatsApp reminder service} notifies
+patients of their next-day appointments through Meta's official Cloud API.
+
+A \emph{national medicine reference base} is built by scraping the official
+CNSS and CNOPS lists together with the Moroccan commercial catalogue; it
+provides AMO reimbursement rates, substitutable equivalents, and the
+remainder-to-be-paid per presentation. Matching against the practice's own
+catalogue is gated by a minimum confidence score, so that no refund amount
+is ever shown on a name-only match. The statistical dashboard follows a
+strict rule of honesty: every indicator displayed is measured on real data,
+or it is not displayed.
+
+\textbf{Keywords:} medical practice, patient record, Laravel, Next.js,
+PostgreSQL, Ollama, WhatsApp Cloud API, CNSS, CNOPS, AMO, AI-assisted
+medical summary, dashboard, appointment reminders.
+
+\cleardoublepage
+\phantomsection
+\addcontentsline{toc}{chapter}{ملخص}
+\chapter*{\textarabic{ملخص}}
+
+\begin{otherlanguage*}{arabic}
+\begin{flushright}
+\RL{ميدي أسيست (MediAssist) هو تطبيق ويب لإدارة العيادات الطبية، صُمِّم لجمع
+مجمل مسار العمل اليومي في أداة واحدة: استقبال المرضى، جدولة المواعيد، متابعة
+قائمة الانتظار، إجراء الاستشارة، إنتاج الوصفات والشهادات الطبية، تحصيل
+المبالغ، مراقبة المخزون، والقيادة الإحصائية للنشاط. يرتكز التطبيق على
+\emph{ملف المريض} باعتباره الخيط الرابط بين جميع الأنشطة، ويميّز بين عدة أدوار:
+المسؤول، الطبيب، الممرض، وموظف الاستقبال، مع فضاءات عمل ملائمة لكل دور.}
+
+\RL{تُكمل هذه المسيرة وظيفتان مساعدتان قائمتان على الذكاء الاصطناعي. تُولَّد
+\emph{خلاصة ملف المريض} بواسطة نموذج لغوي يُنفَّذ محلياً بعد إزالة المعرّفات
+المباشرة، وتُقدَّم باعتبارها مساعدةً على القراءة تخضع لمراجعة الطبيب. وتتولى
+خدمة \emph{تذكيرات واتساب} إشعار المرضى بمواعيد الغد عبر الواجهة البرمجية
+الرسمية لشركة ميتا.}
+
+\RL{تُبنى \emph{قاعدة وطنية للأدوية} عبر جمع البيانات من القوائم الرسمية للصندوق
+الوطني للضمان الاجتماعي (CNSS) والصندوق الوطني لمنظمات الاحتياط الاجتماعي
+(CNOPS) ومن الفهرس التجاري المغربي. وتوفّر هذه القاعدة نسب التغطية في إطار
+التأمين الإجباري عن المرض، والبدائل القابلة للاستبدال، والمبلغ المتبقي على
+عاتق المريض لكل تقديمة. ويُضبط الربط مع فهرس العيادة بعتبة دقّة دنيا تمنع
+إظهار أي مبلغ تعويضي استناداً إلى تطابق الاسم وحده. أما لوحة القيادة
+الإحصائية فتتبع قاعدة صرامة صادقة: كل مؤشر معروض مقيس على البيانات الحقيقية،
+وإلا فلا يُعرض.}
+
+\textbf{\RL{كلمات مفتاحية:} \RL{عيادة طبية، ملف المريض، لارافل، نكست.جي.إس،
+بوسطغريس كيو إل، أولاما، واجهة واتساب السحابية، الصندوق الوطني للضمان
+الاجتماعي، التأمين الإجباري عن المرض، خلاصة طبية مساعَدة، لوحة قيادة،
+تذكيرات المواعيد.}}
+\end{flushright}
+\end{otherlanguage*}

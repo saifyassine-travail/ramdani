@@ -1,0 +1,18 @@
+\begin{tikzpicture}
+  \node[securitybox] (browser) at (0,0) {Navigateur};
+  \node[securitybox] (next) at (3.2,0) {Frontend\\Next.js};
+  \node[securitybox] (laravel) at (6.4,0) {Backend\\Laravel};
+  \node[securitybox] (db) at (9.6,0) {PostgreSQL};
+  \node[securitysmall] (redis) at (6.4,2.25) {Redis\\cache partagé};
+  \node[securitysmall] (extract) at (3.2,-2.5) {Extraction CIN\\Django};
+  \node[securitysmall] (summary) at (6.4,-2.5) {Résumé IA\\Django};
+  \node[securitysmall] (reminder) at (9.6,-2.5) {Rappels\\WhatsApp};
+  \draw[securityarrow] (browser.east)--(next.west);
+  \draw[securityarrow] (next.east)--(laravel.west);
+  \draw[securityarrow] (laravel.east)--(db.west);
+  \draw[securityarrow] (laravel.north)--(redis.south);
+  \draw[securityarrow] (next.south)--(extract.north);
+  \draw[securityarrow] (laravel.south)--(summary.north);
+  \draw[securityarrow] (laravel.south west)--(4.7,-1.15)--(4.7,-2.5)--(extract.east);
+  \draw[securityarrow] (reminder.north)--(db.south);
+\end{tikzpicture}

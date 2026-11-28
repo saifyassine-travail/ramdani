@@ -1,0 +1,50 @@
+@startuml
+title MediAssist - classes des médicaments
+skinparam shadowing false
+skinparam linetype ortho
+left to right direction
+hide empty members
+
+package "Prescription et catalogue du cabinet" {
+  class Patient
+  class RendezVous as Appointment
+  class "Ligne d'ordonnance" as LignePrescription <<appointment_medicament>>
+  class "Médicament local" as Medicament
+  class "Article en stock" as StockItem
+}
+package "Référentiel national med_ref" {
+  class "Médicament national" as MedicamentReference <<med_ref.medicament>>
+  class Laboratoire as LaboratoireReference <<med_ref.laboratory>>
+  class "Classe thérapeutique" as ClasseTherapeutiqueReference <<med_ref.therapeutic_class>>
+  class Composition as CompositionReference <<med_ref.medicament_substance>>
+  class Substance as SubstanceReference <<med_ref.substance>>
+  class "Rapprochement AMO" as RapprochementRemboursement <<med_ref.medicament_remboursement>>
+  class "Régime AMO" as RegimeAMO <<med_ref.regime>>
+  class "Remboursement publié" as RemboursementReference <<med_ref.remboursement>>
+}
+
+Patient "1" -- "0..*" Appointment : possède
+Appointment "1" -- "0..*" LignePrescription : contient
+LignePrescription "0..*" -- "1" Medicament : référence
+Medicament "0..*" .. "0..1" MedicamentReference : ref_id facultatif
+MedicamentReference "0..*" -- "0..1" LaboratoireReference : laboratory_id
+MedicamentReference "0..*" -- "0..1" ClasseTherapeutiqueReference : therapeutic_class_id
+MedicamentReference "1" -- "0..*" CompositionReference : composé de
+CompositionReference "0..*" -- "1" SubstanceReference : substance_id
+MedicamentReference "1" -- "0..*" RapprochementRemboursement : medicament_id
+RegimeAMO "1" -- "0..*" RapprochementRemboursement : régime
+RegimeAMO "1" -- "0..*" RemboursementReference : publie
+RapprochementRemboursement "0..*" .. "0..1" RemboursementReference : régime + EAN13
+
+note bottom of Medicament
+  ref_id est un lien logique facultatif.
+  Pas de FK créée dans les migrations Laravel.
+end note
+note bottom of StockItem
+  Aucune relation avec Medicament dans le schéma.
+end note
+note bottom of RapprochementRemboursement
+  Rapprochement avec remboursement sur
+  le couple (régime, EAN13) dans les requêtes SQL.
+end note
+@enduml

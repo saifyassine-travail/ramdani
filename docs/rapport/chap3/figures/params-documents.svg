@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360">
+  <defs><marker id="arrow" markerWidth="12" markerHeight="10" refX="11" refY="5" orient="auto"><path d="M1 1 L11 5 L1 9 Z" fill="#242424"/></marker></defs>
+  <style>
+  .boxText{font-family:Arial,Helvetica,sans-serif;font-size:23px;fill:#202020}
+  .linkText{font-family:Arial,Helvetica,sans-serif;font-size:18px;fill:#202020;paint-order:stroke;stroke:#fff;stroke-width:7px;stroke-linejoin:round}
+  .noteText{font-family:Arial,Helvetica,sans-serif;font-size:19px;fill:#404040}
+  .titleText{font-family:Arial,Helvetica,sans-serif;font-size:26px;font-weight:bold;fill:#1f3a6e}
+  .valText{font-family:Arial,Helvetica,sans-serif;font-size:22px;font-weight:bold;fill:#1f2a40}
+  .catText{font-family:Arial,Helvetica,sans-serif;font-size:19px;fill:#303030}
+  .donText{font-family:Arial,Helvetica,sans-serif;font-size:20px;font-weight:bold;fill:#fff}
+  .legText{font-family:Arial,Helvetica,sans-serif;font-size:19px;fill:#303030}
+  .tagText{font-family:Arial,Helvetica,sans-serif;font-size:20px;font-weight:bold;fill:#fff}
+  </style>
+  <rect width="1200" height="360" fill="#fff"/><text x="600" y="40" text-anchor="middle" class="titleText">Quatre documents, chacun personnalisable</text><rect x="430" y="150" width="340" height="80" rx="10" fill="#fff0c9" stroke="#242424" stroke-width="3"/><text x="600" y="183" text-anchor="middle" class="boxText">Chaque document</text><text x="600" y="213" text-anchor="middle" class="boxText">fond + disposition</text><path d="M430 190 H360 V110 H300" fill="none" stroke="#242424" stroke-width="2.3" marker-end="url(#arrow)"/><path d="M430 190 H360 V270 H300" fill="none" stroke="#242424" stroke-width="2.3" marker-end="url(#arrow)"/><path d="M770 190 H840 V110 H900" fill="none" stroke="#242424" stroke-width="2.3" marker-end="url(#arrow)"/><path d="M770 190 H840 V270 H900" fill="none" stroke="#242424" stroke-width="2.3" marker-end="url(#arrow)"/><rect x="30" y="75" width="270" height="70" rx="10" fill="#d8e8f6" stroke="#242424" stroke-width="2.2"/><text x="165" y="118" text-anchor="middle" class="boxText">Ordonnance</text><rect x="30" y="235" width="270" height="70" rx="10" fill="#d8e8f6" stroke="#242424" stroke-width="2.2"/><text x="165" y="278" text-anchor="middle" class="boxText">Facture</text><rect x="900" y="75" width="270" height="70" rx="10" fill="#dcebd9" stroke="#242424" stroke-width="2.2"/><text x="1035" y="118" text-anchor="middle" class="boxText">Demande d'analyse</text><rect x="900" y="235" width="270" height="70" rx="10" fill="#dcebd9" stroke="#242424" stroke-width="2.2"/><text x="1035" y="278" text-anchor="middle" class="boxText">Certificat</text><text x="600" y="345" text-anchor="middle" class="noteText">Image de fond téléversée et disposition (JSON) enregistrées par membre</text></svg>

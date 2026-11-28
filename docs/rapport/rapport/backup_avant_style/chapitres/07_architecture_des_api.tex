@@ -1,0 +1,63 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Architecture des API}\label{ch:api}
+
+\section{Organisation et traitement}
+\code{bootstrap/app.php} charge \code{routes/api.php} (préfixe \code{/api}) et \code{routes/web.php} (liaison Google). Le parcours d'une requête est : routage $\rightarrow$ authentification éventuelle $\rightarrow$ validation $\rightarrow$ contrôleur ou service $\rightarrow$ modèle ou appel externe $\rightarrow$ réponse.
+
+Notation : \textbf{P} = route publique (aucune authentification) ; \textbf{A} = \code{auth:sanctum} ; \textbf{A+admin} = authentification et vérification du rôle \code{admin} dans le contrôleur. Aucune route ne porte de middleware de permission ni de limitation de débit.
+
+\section{Identité et comptes}
+\begin{longtable}{p{1.5cm} p{5.3cm} p{6.7cm}}
+\toprule
+\textbf{Méthode} & \textbf{URI} & \textbf{Protection et fonction}\\
+\midrule
+\endhead
+GET & \code{/setup/status} & P ; état de première installation\\
+POST & \code{/setup/create-admin} & P ; refusé dès qu'un utilisateur existe\\
+POST & \code{/login} & P ; émission du jeton\\
+POST & \code{/logout} & A\\
+GET & \code{/user} & A\\
+PUT & \code{/user/profile} & A\\
+GET, POST & \code{/users} & A+admin\\
+PUT, DELETE & \code{/users/\{id\}} & A+admin\\
+PUT & \code{/users/\{id\}/permissions} & A+admin\\
+\bottomrule
+\caption{Routes d'identité et d'administration des comptes}
+\end{longtable}
+
+\section{Routes métier}
+\begin{longtable}{p{4.6cm} p{6.4cm} p{2.5cm}}
+\toprule
+\textbf{Routes} & \textbf{Fonction} & \textbf{Protection}\\
+\midrule
+\endhead
+\code{/appointments/*} & Liste, création (trois contrats), statut, réordonnancement, détails, prix, crédit, gratuité, mutuelle & P\\
+\code{/patients/*} & Dossiers, recherche, archivage, historique, documents joints, résumé IA & P\\
+\code{/case-descriptions/suggestions} & Autocomplétion des descriptions & P\\
+\code{/medecin/*} & Espace médecin et statistiques & P\\
+\code{/medicaments/*}, \code{/medicaments/reference/*} & Catalogue, référentiel, remboursement, équivalents, import & P\\
+\code{/analyses/*}, \code{/stock/*} & Catalogues & P\\
+\code{/certificates/*}, \code{/custom-documents/*} & Certificats et lettres & P\\
+\code{/research-cases/*}, \code{/news} & Cas cliniques, actualités & P\\
+\code{/closed-days} (GET), \code{/closed-days/impact/\{date\}} & Lecture des fermetures et patients concernés & P\\
+\code{/closed-days} (POST, DELETE) & Fermer, rouvrir une journée & A+admin\\
+\code{/messages/*} & Messagerie & A\\
+\code{/settings} & Lecture et mise à jour des paramètres, téléversement des fonds & A\\
+\code{/settings/*-background/\{fichier\}} & Fonds d'impression (balises \code{<img>}) & P\\
+\code{/activity-logs}, \code{/notifications/*} & Journal et notifications & A+admin\\
+\code{/backup/*} & Sauvegarde, export, restauration & A\\
+\bottomrule
+\caption{Routes métier et protection effective}
+\end{longtable}
+
+La route \code{/patients/search} est déclarée deux fois (vers \code{AppointmentController::search} et \code{PatientController::search}) : ce doublon est à traiter en maintenance.
+
+\section{Services Python}
+\begin{itemize}[noitemsep]
+  \item \textbf{Résumé} : \code{POST /api/patients/<id>/summary} et \code{GET} de santé, sur le port interne 8300, sans clé de service ; appelé par Laravel via \code{SUMMARY\_SERVICE\_URL}.
+  \item \textbf{Rappels} : vues \code{health} et \code{send-now} (avec option de simulation), sans port publié ; commande \code{send\_reminders --dry-run}.
+\end{itemize}
+
+\section{Contrats et gestion des erreurs}
+Les listes patients utilisent la pagination Laravel ; plusieurs catalogues utilisent une autre enveloppe. Les codes usuels sont 401, 403, 404 et 422, sans garantie uniforme : plusieurs blocs \code{catch} transforment les erreurs en 500. Pour le résumé, Laravel renvoie le code du service : 404 (aucune visite terminée), 503 (Ollama indisponible) ; aucune nouvelle tentative n'est effectuée.
+

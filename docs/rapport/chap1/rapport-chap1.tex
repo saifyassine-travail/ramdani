@@ -1,0 +1,89 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% MediAssist — Chapitre 1 (document autonome, compilable seul)
+% Ce dossier contient tout le nécessaire :
+%   - rapport-chap1.tex      (ce fichier : préambule + page de garde)
+%   - ch01-presentation.tex  (le texte du chapitre)
+%   - les figures PNG référencées, dans le même dossier
+% Compilation : pdfLaTeX (Overleaf : glisser le dossier et compiler ce fichier).
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\documentclass[12pt,a4paper]{report}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{amsmath}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage[table]{xcolor}
+\usepackage{booktabs,longtable,array,tabularx}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{listings}
+\usepackage[hidelinks]{hyperref}
+\usepackage{setspace}
+\usepackage{caption}
+\usepackage{float}
+\usepackage[htt]{hyphenat}
+\setlength{\emergencystretch}{3em}
+
+% Les figures sont dans le même dossier que ce fichier.
+\graphicspath{{./}}
+
+\onehalfspacing
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.6em}
+
+\definecolor{ensetblue}{HTML}{1F3A6E}
+\definecolor{lightgrey}{HTML}{F2F2F2}
+\definecolor{todo}{HTML}{B00020}
+
+\titleformat{\chapter}[display]{\normalfont\huge\bfseries\color{ensetblue}}{\chaptertitlename\ \thechapter}{12pt}{\Huge}
+\titleformat{\section}{\normalfont\Large\bfseries\color{ensetblue}}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\normalfont\large\bfseries}{\thesubsection}{0.8em}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small Rapport PFA --- MediAssist}
+\fancyhead[R]{\small\leftmark}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\lstset{basicstyle=\ttfamily\small,backgroundcolor=\color{lightgrey},frame=single,breaklines=true,columns=fullflexible,keepspaces=true}
+
+% Utilitaires partagés
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\aconfirmer}[1]{\textcolor{todo}{\textbf{[À compléter : #1]}}}
+
+\begin{document}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{titlepage}
+\centering
+{\large \textbf{École Normale Supérieure de l'Enseignement Technique de Mohammedia (ENSET)}}\\[0.3cm]
+{\normalsize Cycle d'ingénieur\\
+Année universitaire 2026/2027}\\[2cm]
+
+{\Large \textbf{RAPPORT DE PROJET DE FIN D'ANNÉE (PFA)}}\\[1.2cm]
+
+\rule{\linewidth}{1.2pt}\\[0.5cm]
+{\Huge \bfseries \color{ensetblue} MediAssist}\\[0.4cm]
+{\Large Application web de gestion de cabinet médical}\\[0.3cm]
+\rule{\linewidth}{1.2pt}\\[2cm]
+
+\begin{tabular}{rl}
+\textbf{Réalisé par :} & Saif Yassine TOUIL\\[0.3cm]
+\textbf{Encadré par :} & \makebox[6cm][l]{\dotfill}\\[0.3cm]
+\textbf{Période :} & \makebox[6cm][l]{\dotfill}\\
+\end{tabular}
+
+\vfill
+{\large Chapitre 1 --- Présentation du projet}
+\end{titlepage}
+
+\tableofcontents
+\listoffigures
+
+\input{ch01-presentation}
+
+\end{document}

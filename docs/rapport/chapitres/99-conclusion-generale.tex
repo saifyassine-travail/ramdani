@@ -1,0 +1,148 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Conclusion générale — synthèse, apports, limites et perspectives.
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\cleardoublepage
+\phantomsection
+\addcontentsline{toc}{chapter}{Conclusion générale}
+\chapter*{Conclusion générale}
+
+Ce projet de fin d'année a mené la conception et le développement d'une
+application web de gestion de cabinet médical, nommée MediAssist, dont
+l'ambition était de \emph{réunir dans un même outil l'ensemble du parcours
+d'un cabinet}, depuis l'accueil du patient jusqu'au pilotage de l'activité.
+Le présent document a rendu compte de ce travail en trois étapes
+complémentaires, dont il convient maintenant de rappeler les apports, de
+reconnaître les limites et d'identifier les prolongements possibles.
+
+\section*{Ce que le projet a produit}
+
+Le \textbf{premier chapitre} a situé le \emph{pourquoi} du projet. Il a
+caractérisé la dispersion des outils dans un cabinet de ville et les
+difficultés concrètes qui en découlent — accès lent au dossier, production
+documentaire fastidieuse, suivi financier approximatif, absence de lecture
+consolidée de l'activité — puis a présenté la solution retenue~: une
+application unique organisée autour du dossier patient, avec quatre rôles,
+un ensemble cohérent de fonctionnalités et un planning réaliste.
+
+Le \textbf{deuxième chapitre} a présenté la \emph{conception} du logiciel.
+Les cas d'utilisation ont situé les responsabilités du médecin, de l'infirmier
+et du réceptionniste. Le modèle de classes a rendu lisibles les liens entre
+le patient, ses rendez-vous, les observations cliniques et les documents
+produits. Les diagrammes de séquence ont montré l'ordre des échanges
+nécessaires aux principales opérations — connexion, création de compte,
+planification d'une visite, enregistrement d'une consultation, lecture d'une
+CIN, génération du résumé et rappels WhatsApp. L'illustration de conception
+du résumé intelligent a été conservée dans son intégralité, avec une
+distinction claire entre ce que le schéma propose et ce que la version
+étudiée réalise effectivement.
+
+Le \textbf{troisième chapitre} a détaillé le \emph{travail qui se tient
+derrière les données} du système. Le référentiel médicamenteux a été
+reconstruit à partir des listes officielles CNSS et CNOPS et du catalogue
+commercial \texttt{medicament.ma}, puis chargé dans un schéma dédié
+\texttt{med\_ref} aux côtés des tables applicatives, sans jamais les toucher.
+Le rapprochement entre le catalogue du cabinet et la fiche nationale est
+protégé par un score minimal, ce qui garantit qu'aucun montant n'est jamais
+affiché sur une correspondance de nom seule. Le pilotage statistique a
+remplacé des « prévisions » fictives par des indicateurs mesurés sur les
+données réelles — taux de présence, encaissé, fidélisation, patients à
+relancer, charge par jour et par heure — selon une règle explicite~: mesuré,
+ou pas affiché. Les paramètres, enfin, adaptent l'application à une pratique
+précise, des horaires aux tarifs et jusqu'à la personnalisation des documents
+imprimés, le tout protégé par une liste blanche des colonnes autorisées à
+l'enregistrement.
+
+\section*{Apports}
+
+Trois apports se dégagent de ce travail.
+
+\textbf{Un apport fonctionnel.} MediAssist couvre l'essentiel du parcours
+d'un cabinet dans une interface unique et cohérente. L'équipe retrouve au
+même endroit le dossier du patient, le planning de la journée, la file
+d'attente, la saisie clinique, la production documentaire, le suivi
+financier et la lecture mesurée de l'activité. Les documents imprimables
+sont paramétrables par membre et conservent la mise en forme attendue par le
+cabinet.
+
+\textbf{Un apport méthodologique.} L'exigence de traçabilité a imposé, à
+chaque étape, de relier l'écriture du rapport au code du dépôt — routes,
+contrôleurs, migrations, scripts de collecte — et de distinguer sans
+complaisance le réalisé du proposé. Cette discipline a notamment conduit à
+supprimer des indicateurs de prévision fabriqués et à documenter les
+chantiers de sécurité qui restent ouverts, plutôt qu'à masquer l'écart entre
+l'intention affichée et le logiciel livré.
+
+\textbf{Un apport local.} La reconstruction d'un référentiel médicamenteux
+marocain, enrichi de la prise en charge AMO et des équivalents
+substituables, constitue un jeu de données réutilisable au-delà du projet
+lui-même. Les 5\,030 présentations rattachées aux listes officielles et le
+calcul transparent du reste à charge ouvrent la voie à des analyses de
+substitution et d'économie à l'échelle d'un cabinet.
+
+\section*{Limites de la version étudiée}
+
+Trois limites doivent être reconnues.
+
+D'abord, la \textbf{couverture des contrôles de sécurité} reste inégale~:
+l'identification du personnel, la vérification du rôle administrateur pour la
+gestion des comptes et le chiffrement des sauvegardes sont en place, mais
+l'autorisation systématique de chaque opération métier côté serveur, le
+contrôle d'appartenance des documents téléchargés et un chiffrement
+applicatif des données en base restent à mettre en œuvre avant un usage en
+production réelle. Le chapitre consacré à la sécurité, annoncé dans
+l'introduction des chapitres précédents, est réservé à une version
+ultérieure du rapport.
+
+Ensuite, plusieurs \textbf{fonctions d'assistance intelligente} présentent
+une conception plus ambitieuse que l'implémentation actuelle. Le résumé du
+dossier existe comme service synchrone exécuté localement, sans validation
+structurée, sans empreinte de réutilisation et sans enregistrement de la
+synthèse produite. La lecture de la carte nationale d'identité est présente
+dans la configuration du projet mais n'a pas fait l'objet d'une validation
+complète dans le périmètre de ce rapport.
+
+Enfin, la \textbf{mise en production réelle} n'a pas été conduite. Les
+données affichées dans les tableaux de bord sont mesurées sur un jeu
+synthétique de rendez-vous généré pour les démonstrations, et les rappels
+WhatsApp, bien que techniquement opérationnels, dépendent de l'approbation
+d'un modèle de message (\emph{template}) par Meta, procédure qui échappe au
+contrôle du développeur.
+
+\section*{Perspectives}
+
+Les prolongements envisagés s'articulent en trois horizons.
+
+À court terme, un \textbf{chapitre dédié à la sécurité} viendra compléter le
+rapport pour y traiter, de façon systématique, l'architecture
+d'authentification et d'autorisation, la sécurité du transport, les mesures
+d'atténuation des risques OWASP, l'analyse des dépendances, la journalisation
+et la supervision, ainsi que les tests associés. Les chantiers déjà
+identifiés — autorisation de chaque opération métier, vérification
+d'appartenance des documents, chiffrement applicatif, second facteur
+d'authentification effectif — y trouveront leur cadre.
+
+À moyen terme, un \textbf{déploiement pilote} dans un cabinet partenaire
+permettra d'éprouver l'outil en conditions réelles et de mesurer, à partir
+de données vraies, la fiabilité des indicateurs, le confort d'utilisation
+quotidien et la qualité des rappels. Cette phase doit s'accompagner d'une
+procédure de restauration des sauvegardes réellement éprouvée, aujourd'hui
+incomplète.
+
+À plus long terme, plusieurs \textbf{évolutions fonctionnelles} sont
+naturelles~: un module d'analyses de laboratoire relié aux prescriptions,
+l'ouverture d'un espace patient en lecture, une application mobile
+compagnon pour l'équipe, ainsi qu'une consolidation du référentiel
+médicamenteux avec une procédure de rafraîchissement automatique à cadence
+définie.
+
+\section*{Mot de la fin}
+
+Au-delà de ses résultats techniques, ce projet a été, pour son auteur,
+l'occasion d'éprouver la difficulté de construire un outil qui ne se contente
+pas de fonctionner, mais qui cherche à mériter la confiance de ses
+utilisateurs. Dans un domaine où l'information décrit une personne et une
+situation clinique réelles, l'exigence d'honnêteté — reconnaître ce qui est
+mesuré, nommer ce qui reste proposé, ne pas afficher ce qui est inventé —
+constitue autant une discipline d'ingénierie qu'une responsabilité
+professionnelle. MediAssist en est, dans sa version étudiée, une première
+mise en pratique.

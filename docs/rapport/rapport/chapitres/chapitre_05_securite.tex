@@ -1,0 +1,370 @@
+% Chapitre autonome à intégrer avec \input ou \include.
+% Préambule requis : voir main.tex et README.md.
+\providecommand{\CodeCapture}[3]{%
+  \par\smallskip\noindent\begin{minipage}{\linewidth}
+    \centering
+    \IfFileExists{figures/security/code/#1}{%
+      \includegraphics[width=.83\linewidth,height=.34\textheight,keepaspectratio]{figures/security/code/#1}%
+    }{%
+      \fcolorbox{medgrey!65}{white}{\begin{minipage}[c][.66cm][c]{.78\linewidth}
+        \centering\footnotesize\color{medgrey} Capture CodeSnap à insérer --- \texttt{\detokenize{#1}}
+      \end{minipage}}%
+    }%
+    \captionof{figure}{#2}\label{#3}
+  \end{minipage}\par\smallskip
+}
+\input{figures/security/diagrams/styles.tex}
+
+\chapter{Implémentation de la sécurité de MediAssist}
+\label{chap:securite-mediassist}
+\label{ch:secu}% [intégration] label conservé du rapport principal (renvois des chapitres 1, 4 et de l introduction)
+
+\section{Introduction}
+\label{sec:securite-introduction}
+
+Une application de gestion de cabinet médical traite des informations dont la divulgation, l'altération ou l'indisponibilité peut affecter directement la prise en charge des patients. MediAssist réunit dans un même système des identités, des coordonnées, des rendez-vous, des observations cliniques, des documents et des résumés assistés par intelligence artificielle. La sécurité ne peut donc être réduite à la seule vérification du mot de passe : elle concerne aussi les droits associés à chaque action, la protection des données conservées, la maîtrise des échanges entre services et la capacité à retrouver les événements significatifs.
+
+Ce chapitre présente les mécanismes intégrés à l'état actuel de MediAssist, en suivant le parcours des données et des utilisateurs. Chaque protection est expliquée à partir de son rôle dans l'application, de son fonctionnement et d'un résultat de vérification lorsque celui-ci existe. Les essais décrits à la section~\ref{sec:securite-tests} ont été réalisés principalement sur le backend Laravel avec SQLite en mémoire ; les constats relatifs à l'infrastructure et aux services distants conservent donc leur portée propre.
+
+L'organisation du chapitre suit les couches de l'application. Après l'architecture globale viennent l'identité et les droits, la sécurité des API, la protection des données et des fichiers, les services spécialisés, les mesures web transversales, la traçabilité et la sécurité du développement. Les liens avec les risques courants sont expliqués au niveau des contrôles constatés, sans attribuer à MediAssist une couverture exhaustive d'un référentiel de sécurité.
+
+\section{Architecture de sécurité de MediAssist}
+\label{sec:securite-architecture}
+
+\subsection{Répartition des responsabilités}
+
+Le frontend Next.js affiche les parcours de connexion et les pages métier. Il conserve le jeton obtenu après authentification, l'ajoute aux appels API et adapte l'affichage de plusieurs pages aux permissions de l'utilisateur. Le composant \texttt{LayoutWrapper} et les clients d'API forment cette première couche de présentation. Les décisions qui autorisent une action REST sont prises par Laravel, ce qui maintient le contrôle au niveau du serveur lorsque le navigateur appelle directement l'API.
+
+L'API Laravel reçoit les identifiants, valide les paramètres, vérifie les jetons Sanctum et applique, selon les routes, un rôle ou une permission. Elle accède aux modèles Eloquent et à la base de données. Les casts chiffrés sont placés sur plusieurs attributs cliniques ; ils agissent lors des écritures et lectures par ces modèles. Le cache sert notamment aux défis temporaires du second facteur et aux limiteurs de requêtes. Dans la configuration Docker examinée, Laravel est dirigé vers Redis, tandis que les tests automatisés emploient un cache en mémoire et une base SQLite en mémoire.
+
+Deux chemins de traitement CIN sont intégrés : une route du backend Laravel et une route du frontend Next.js transmettent chacune une image au service d'extraction. Le service de résumé médical suit un circuit distinct : Laravel prépare une charge réduite en identifiants et appelle Django avec une clé de service. Le service de rappels consulte les rendez-vous pour préparer les notifications WhatsApp. La figure~\ref{fig:architecture-securite} rassemble ces communications et les composants de stockage utilisés par l'application.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{.98\linewidth}{!}{\input{figures/security/architecture/architecture_globale.tex}}
+  \caption{Architecture des contrôles de sécurité et des communications constatées dans MediAssist. Les deux chemins vers l'extraction CIN sont représentés distinctement.}
+  \label{fig:architecture-securite}
+\end{figure}
+
+Cette architecture répartit les contrôles sur plusieurs couches : validation à l'entrée de l'API, authentification, autorisation des opérations, chiffrement ciblé des champs conservés et vérification de la charge reçue par le service de résumé. Les mécanismes sont appliqués selon la nature de chaque route et de chaque service. Leur articulation fournit une défense en profondeur adaptée aux échanges médicaux représentés dans la figure.
+
+\subsection{Frontières de confiance et données échangées}
+
+Trois échanges structurent l'analyse de sécurité. Entre le navigateur et Laravel, le jeton identifie l'utilisateur et les paramètres sont validés par le serveur. Entre Laravel et Django, la charge du résumé est réduite avant transmission, puis soumise à un contrôle supplémentaire dans le service destinataire. Enfin, la base et les documents sont protégés par des mécanismes distincts : les casts agissent sur certains attributs Eloquent, tandis que les pièces jointes suivent les règles du disque privé et des routes de téléchargement.
+
+\section{Authentification et autorisation}
+\label{sec:securite-identites}
+
+\subsection{Authentification par jetons personnels Sanctum}
+\label{subsec:sanctum}
+
+Le point d'entrée \texttt{POST /api/login} valide le format de l'adresse électronique et la présence du mot de passe. \texttt{AuthController::login()} emploie ensuite \texttt{Auth::attempt()} pour comparer les informations fournies au compte enregistré. Les opérations de création et de modification de comptes utilisent \texttt{Hash::make()} ; le modèle \texttt{User} possède également un cast \texttt{hashed} pour le mot de passe. Le serveur ne transmet pas de mot de passe dans sa réponse. En cas d'échec, la route renvoie 401 et crée un événement de sécurité associé à la tentative.
+
+Après validation du mot de passe, \texttt{AuthController::login()} émet un jeton personnel Sanctum lorsque le compte ne demande pas de second facteur. Le client le présente ensuite dans l'en-tête \texttt{Authorization: Bearer}. Sur les routes concernées, \texttt{auth:sanctum} retrouve l'utilisateur associé au jeton avant l'exécution du contrôleur et répond 401 si l'authentification manque. La durée de validité est paramétrable ; son réglage effectif dépend de l'installation. Le parcours du compte équipé du second facteur diffère : le jeton n'est délivré qu'après validation du défi TOTP.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{.95\linewidth}{!}{\input{figures/security/diagrams/flux_sanctum.tex}}
+  \caption{Émission, présentation et révocation d'un jeton personnel Sanctum dans le parcours Laravel.}
+  \label{fig:flux-sanctum}
+\end{figure}
+
+La figure~\ref{fig:flux-sanctum} retrace l'émission et la révocation du jeton. \texttt{AuthController::logout()} supprime le jeton courant, tandis que \texttt{logoutAll()} retire tous les jetons du compte. Dans l'essai de route réalisé, une requête protégée a répondu 401 sans jeton, 200 avec le jeton reçu à la connexion, puis de nouveau 401 après sa révocation. Le client web conserve ce jeton dans \texttt{localStorage} ; l'essai cité confirme le comportement du backend et ne porte pas sur le stockage dans le navigateur.
+
+\CodeCapture{sanctum_login.png}{Branchement de la connexion entre défi MFA et émission d'un jeton Sanctum dans \texttt{AuthController::login()}.}{fig:code-sanctum-login}
+
+Dans \texttt{AuthController::login()}, la condition \texttt{hasTwoFactorEnabled()} précède l'appel \texttt{createToken()}. Cet ordre évite d'émettre un jeton après le seul mot de passe lorsque le second facteur est confirmé. Le code distingue ainsi la révocation du jeton courant et celle de l'ensemble des jetons du compte.
+
+
+\subsection{Authentification multifacteur par TOTP}
+\label{subsec:mfa}
+
+Le second facteur répond au scénario de compromission du mot de passe : un secret connu du seul logiciel d'authentification doit aussi être prouvé lors de la connexion. Dans MediAssist, l'enrôlement commence par \texttt{TwoFactorController::enroll()}, qui demande à \texttt{TwoFactorService} un secret TOTP et un QR code encodé comme URI de données SVG. Le secret est enregistré mais le second facteur ne devient actif qu'après \texttt{confirm()}, lorsque l'utilisateur saisit un premier code valide. Cette distinction évite qu'un enrôlement interrompu verrouille immédiatement le compte. Le secret et les codes de récupération sont enregistrés à l'aide de casts chiffrés ; ils sont cachés dans la sérialisation ordinaire du modèle \texttt{User}.
+
+Lors d'une connexion à un compte MFA actif, \texttt{AuthController::login()} crée un défi opaque valable cinq minutes dans le cache. Le client transmet ce défi avec un code à la route de validation du second facteur. \texttt{TwoFactorController::loginChallenge()} accepte un code TOTP valide ou un code de récupération, consomme le défi et émet alors le jeton Sanctum. Huit codes de récupération sont créés à la confirmation ; chacun est retiré après utilisation. La vérification TOTP tolère un léger écart d'horloge et les tentatives sur cette route sont limitées en fréquence. Le test a établi l'usage unique dans la séquence de requêtes exécutée.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{.96\linewidth}{!}{\input{figures/security/diagrams/sequence_mfa.tex}}
+  \caption{Séquence de connexion TOTP : émission d'un défi temporaire puis délivrance du jeton après validation du second facteur.}
+  \label{fig:sequence-mfa}
+\end{figure}
+
+Le test ciblé a couvert l'enrôlement, la confirmation, l'utilisation d'un code de récupération et le refus de rejouer un défi consommé. Il a également constaté que le secret enregistré dans la colonne brute diffère de sa valeur initiale. Le parcours backend est ainsi confirmé avec des comptes fictifs. L'interface de connexion et le composant de configuration du second facteur sont reliés à ce parcours ; leur fonctionnement visuel n'a pas été évalué par un test de navigateur.
+
+\CodeCapture{mfa_challenge.png}{Vérification du code et consommation du défi dans \texttt{TwoFactorController::loginChallenge()}.}{fig:code-mfa-challenge}
+
+\subsection{Rôles, permissions et séparation des actions}
+\label{subsec:rbac}
+
+Les routes Laravel emploient deux contrôles complémentaires. \texttt{EnsureRole} compare le rôle de l'utilisateur aux rôles indiqués par la route ; \texttt{EnsurePermission} vérifie une clé présente dans la liste des permissions du compte, avec un accès administratif prévu dans le middleware. La gestion des utilisateurs et les opérations de sauvegarde utilisent le rôle administrateur, tandis que les groupes de routes des patients, analyses, médicaments ou stocks demandent des permissions propres. La figure~\ref{fig:controle-rbac} illustre la décision prise après l'authentification.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{.94\linewidth}{!}{\input{figures/security/diagrams/controle_rbac.tex}}
+  \caption{Chaîne de contrôle des routes protégées par rôle ou permission côté backend.}
+  \label{fig:controle-rbac}
+\end{figure}
+
+Le middleware d'autorisation intervient après l'authentification : une identité absente conduit à 401 ; une identité reconnue qui ne satisfait pas le rôle ou la permission conduit à 403. Un essai sur des comptes fictifs a obtenu 403 sur la liste des patients sans permission, 200 après attribution de \texttt{patients}, puis toujours 403 sur une route réservée à l'administrateur. L'accès refusé a aussi produit une trace en base et dans le journal de sécurité. La figure~\ref{fig:controle-rbac} représente cette décision serveur, indépendante de la présence du lien dans le menu Next.js.
+
+\CodeCapture{rbac_permissions.png}{Vérification de la permission et réponse 403 dans \texttt{EnsurePermission::handle()}.}{fig:code-rbac-permission}
+
+Le frontend relie plusieurs pages à des permissions et adapte l'interface lorsqu'un droit manque. Cette vérification rend le parcours plus lisible pour l'utilisateur ; les middlewares du backend contrôlent les appels REST correspondants. Les essais ont porté sur des routes déterminées de patients et d'administration. Le chapitre décrit ces contrôles à leur niveau d'application, sans étendre le résultat à toutes les opérations métier ni à une règle d'accès individuel à chaque dossier patient.
+
+\section{Sécurisation des API REST}
+\label{sec:securite-api}
+
+\subsection{Validation à l'entrée des contrôleurs}
+
+Une API REST reçoit des types, identifiants et contenus que le client peut modifier librement. Laravel applique des règles explicites sur une partie des requêtes avant de consulter les modèles ou d'appeler un service externe. Les règles de \texttt{GeneratePatientSummaryRequest} exigent ainsi un identifiant patient entier existant, limitent la langue aux valeurs \texttt{fr} et \texttt{en}, et traitent l'option de régénération comme un booléen. Les paramètres non validés ne sont pas repris dans la charge transmise au service de résumé. Cette conception réduit les erreurs de contrat et les appels inutilement coûteux à l'IA.
+
+Les contrôleurs de patients et de rendez-vous appliquent également des règles Laravel aux champs obligatoires, aux formats et aux valeurs métier. Les accès SQL examinés utilisent principalement Eloquent ou le Query Builder. Lorsqu'une expression brute est nécessaire, le paramètre de recherche est lié à la requête au lieu d'être concaténé, notamment dans \texttt{AppointmentController}. Cette combinaison de validation et de liaison des paramètres réduit l'exposition aux entrées malformées dans les parcours décrits.
+
+\subsection{Authentification, autorisation et réponses HTTP}
+
+L'API distingue les points d'entrée publics nécessaires à la connexion ou à la consultation de contenus ouverts et les groupes de routes métier protégés par un jeton. Selon la ressource, une permission ou un rôle est demandé en complément. La vérification est effectuée côté Laravel avant l'exécution des contrôleurs concernés. Ce périmètre correspond aux routes citées dans les sections suivantes ; il ne suppose pas une protection uniforme de toutes les routes de l'application.
+
+Les codes HTTP rendent explicite le résultat d'un contrôle sur les routes testées : 401 indique qu'aucune authentification valide n'a été présentée, 403 marque un refus de rôle ou de permission, et 429 signale un quota atteint. La configuration Laravel force une réponse JSON pour les routes API, ce qui permet au frontend de traiter ces états de manière cohérente. Les essais ciblés ont reproduit chacun de ces trois codes.
+
+\subsection{Limitation des requêtes abusives}
+
+Les limiteurs déclarés dans \texttt{AppServiceProvider::boot()} sont associés aux routes par \texttt{throttle}. Leur objectif dépend du coût de l'opération : empêcher des essais de mot de passe rapides, ralentir la recherche d'un code TOTP, contenir les uploads, ou protéger un appel au modèle de résumé. Le quota de connexion est indexé par une combinaison adresse électronique--IP, tandis que les quotas réservés à un compte connecté utilisent son identifiant avec repli sur l'IP. Lorsqu'un quota est atteint, un rappel \texttt{response()} produit un 429 et crée un événement \texttt{security.rate\_limited}.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}lclX@{}}
+\toprule
+\textbf{Limiteur} & \textbf{Seuil/min} & \textbf{Clé} & \textbf{Usage représentatif} \\
+\midrule
+\texttt{login} & 5 & e-mail + IP & Connexion par mot de passe \\
+\texttt{two-factor} & 5 & défi ou IP & Vérification du second facteur \\
+\texttt{patient-summary} & 5 & utilisateur ou IP & Routes du résumé médical \\
+\texttt{account-security} & 10 & utilisateur ou IP & Actions sensibles sur les comptes \\
+\texttt{heavy-upload} & 20 & utilisateur ou IP & Téléversements volumineux \\
+\texttt{bulk-import} & 10 & utilisateur ou IP & Import de référentiel \\
+\texttt{backup-ops} & 5 & utilisateur ou IP & Opérations de sauvegarde \\
+\texttt{news-feed} & 10 & IP & Agrégation d'actualités \\
+\bottomrule
+\end{tabularx}
+\caption{Limiteurs nommés déclarés par Laravel et rattachés à des routes de MediAssist.}
+\label{tab:rate-limiters}
+\end{table}
+
+\CodeCapture{rate_limiting.png}{Limitation de la connexion et journalisation d'un dépassement dans \texttt{AppServiceProvider::boot()}.}{fig:code-rate-limit}
+
+La déclaration illustrée par la figure~\ref{fig:code-rate-limit} associe une clé e-mail/IP au seuil \texttt{perMinute(5)} et à une réponse 429. Le test correspondant a envoyé six mots de passe invalides pour le même identifiant fictif : les cinq premiers appels ont renvoyé 401, le sixième 429, accompagné d'un événement de sécurité. Le quota du résumé possède aussi un test dans la suite Laravel existante : une sixième demande dans la minute est rejetée. Dans les tests, le cache est un tableau en mémoire ; la portée d'un limiteur entre plusieurs instances de l'application dépendrait du cache partagé effectivement utilisé en déploiement.
+
+\section{Protection des données médicales et des fichiers}
+\label{sec:securite-donnees}
+
+\subsection{Chiffrement ciblé par les modèles Eloquent}
+
+Les informations cliniques stockées ne présentent pas toutes le même besoin de recherche SQL. MediAssist utilise le cast \texttt{encrypted} sur des attributs dont la lecture ne requiert pas de recherche par sous-chaîne dans la base. Lors de l'écriture par Eloquent, le modèle remet la valeur au système de chiffrement Laravel ; à la lecture par le même modèle, le déchiffrement est transparent pour le contrôleur. La figure~\ref{fig:chiffrement-champs} expose cette frontière entre l'objet applicatif et la colonne SQL.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{.94\linewidth}{!}{\input{figures/security/diagrams/chiffrement_champs.tex}}
+  \caption{Chiffrement ciblé des attributs cliniques par cast Eloquent lors des lectures et écritures du modèle.}
+  \label{fig:chiffrement-champs}
+\end{figure}
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabularx}{.88\linewidth}{@{}lX@{}}
+\toprule
+\textbf{Modèle} & \textbf{Attributs dotés d'un cast chiffré} \\
+\midrule
+\texttt{Patient} & Notes ; photographie encodée. \\
+\texttt{Appointment} & Diagnostic ; notes du rendez-vous. \\
+\texttt{CompteRendu} & Description. \\
+\texttt{PatientSummary} & Résumé médical au format JSON. \\
+\texttt{User} & Secret TOTP ; codes de récupération. \\
+\bottomrule
+\end{tabularx}
+\caption{Attributs sensibles chiffrés par les modèles Eloquent de MediAssist.}
+\label{tab:champs-chiffres}
+\end{table}
+
+\CodeCapture{eloquent_encryption.png}{Déclaration des casts chiffrés du modèle \texttt{Patient}.}{fig:code-casts}
+
+L'essai ciblé a créé un dossier fictif avec une note synthétique. La lecture SQL brute a retourné une valeur différente du texte saisi ; la lecture par Eloquent a restitué la note initiale. Cette vérification confirme le cast de \texttt{Patient.notes} dans l'environnement de test. Les autres attributs du tableau~\ref{tab:champs-chiffres} sont déclarés dans les modèles, mais n'ont pas tous fait l'objet d'une vérification sur une base déployée. Le mécanisme porte sur des champs choisis, sans constituer un chiffrement intégral de la base.
+
+\subsection{Validation et accès aux documents}
+
+Les documents patients sont envoyés à une route exigeant la permission \texttt{patients}. La méthode \texttt{store()} du contrôleur limite le fichier à des formats déclarés et à une taille maximale de 10 Mio, puis appelle \texttt{UploadedFileGuard::assertRealMimeIn()}. Cette méthode utilise \texttt{finfo} sur les octets effectivement reçus. La vérification complète la validation des propriétés annoncées par le client et rejette un contenu dont le type détecté ne figure pas dans la liste attendue. Un essai avec un fichier fictif nommé comme une image mais contenant du texte a produit une exception de validation.
+
+\CodeCapture{file_validation.png}{Vérification du type MIME réel d'un téléversement dans \texttt{UploadedFileGuard}.}{fig:code-file-validation}
+
+Les documents sont enregistrés sur un disque local privé, puis téléchargés au travers d'une route exigeant un jeton et la permission \texttt{patients}. La méthode \texttt{download()} recherche le document sous l'identifiant patient présent dans l'URL avant de le servir. Les essais réalisés avec un document fictif ont observé 401 sans jeton, 403 sans permission et 200 avec un compte autorisé sur le bon patient. Le stockage privé évite un service direct par le répertoire public ; la confidentialité des pièces jointes dépend aussi des droits sur le disque et de l'accès au serveur.
+
+\section{Sécurisation des services spécialisés}
+\label{sec:securite-services}
+
+\subsection{Contrat Laravel--Django pour le résumé médical}
+
+La génération du résumé ne part pas directement du navigateur vers le moteur d'IA. La route Laravel \texttt{/api/patients/\{id\}/summary} authentifie la demande, exige la permission \texttt{patients} et applique le limiteur \texttt{patient-summary}. Une requête dédiée valide l'identifiant et les options. Le service Laravel prépare l'historique, puis un client HTTP dédié appelle Django. Cette séparation permet d'appliquer la validation et la réduction des identifiants avant que la charge ne quitte Laravel.
+
+\subsection{Réduction des identifiants et pseudonymisation}
+
+\texttt{PatientAnonymizer::anonymize()} construit explicitement les champs \texttt{patient} et \texttt{consultations} à partir d'une liste autorisée. Il n'exporte pas l'objet patient complet. Les champs directs tels que nom, CIN, téléphone ou chemin de fichier ne sont pas copiés ; une référence de patient est calculée par HMAC-SHA256 à partir de l'identifiant interne et de la clé applicative, puis tronquée. La valeur est stable au sein d'une installation, ce qui facilite la cohérence du traitement, mais elle n'est pas l'identifiant SQL transmis en clair. Les dates et textes cliniques utiles au résumé demeurent dans la charge ; certaines expressions régulières retirent des motifs ressemblant à des adresses électroniques, téléphones ou CIN.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{.98\linewidth}{!}{\input{figures/security/diagrams/pseudonymisation_ia.tex}}
+  \caption{Réduction des identifiants entre le dossier médical et le traitement du résumé par le fournisseur configuré.}
+  \label{fig:pseudonymisation}
+\end{figure}
+
+\CodeCapture{patient_pseudonymization.png}{Construction des champs patients autorisés dans \texttt{PatientAnonymizer::anonymizePatient()}.}{fig:code-anonymization}
+
+Le service Django contrôle la charge JSON brute avant la désérialisation. Son garde \texttt{pii\_guard} refuse des clés identifiantes et plusieurs motifs sensibles ; il complète la sélection de champs effectuée par Laravel. Les tests unitaires Laravel de l'anonymiseur ont réussi, et un contrôle Python autonome a accepté une charge fictive conforme puis rejeté trois charges identifiantes. Il s'agit d'une réduction des identifiants et d'une pseudonymisation technique : un détail libre saisi dans une note peut encore révéler l'identité du patient. La suite Django complète reste à exécuter en environnement équipé de ses dépendances.
+
+\subsection{Clé de service, validation et résilience}
+
+Le client HTTP Laravel place une clé partagée dans l'en-tête \texttt{X-API-Key} et fixe des délais de connexion et de réponse. Côté Django, la vue de résumé applique une classe de permission qui compare la clé avec \texttt{hmac.compare\_digest}, ainsi qu'un limiteur de requêtes. Après ces contrôles, \texttt{SummaryPipeline.run()} vérifie les identifiants résiduels, valide le schéma, construit l'invite et appelle le fournisseur configuré. Les réponses mal formées ou les indisponibilités sont traitées par le client Laravel, qui distingue certains échecs réessayables et ouvre temporairement un circuit après des échecs consécutifs.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{.95\linewidth}{!}{\input{figures/security/diagrams/cle_api_resume.tex}}
+  \caption{Contrôles déclarés à l'entrée du service Django de résumé médical.}
+  \label{fig:api-key-resume}
+\end{figure}
+
+
+Les tests Laravel de \texttt{DjangoSummaryClient} ont réussi avec un transport HTTP simulé. Ils exercent les en-têtes, les délais, les nouvelles tentatives sur certaines erreurs et l'ouverture temporaire du circuit après plusieurs échecs. Côté Django, les classes de permission, de limitation et de validation sont raccordées à la vue de résumé ; leur suite complète n'a pas pu être exécutée dans l'environnement local. Le résultat annoncé pour cette liaison est donc celui du client Laravel et des contrôles Python autonomes décrits plus loin.
+
+\subsection{Extraction CIN et rappels}
+
+Pour l'extraction CIN, la route Laravel vérifie la présence de l'image, sa taille et son type MIME réel avant sa transmission au service Django. Celui-ci possède également un sérialiseur qui limite les formats et la taille. Une route du frontend transmet aussi des images vers ce service ; la vérification présentée ici concerne le chemin Laravel et les règles du sérialiseur, sans attribuer les mêmes contrôles à tous les chemins d'appel. Les essais de la suite Django n'ont pas été exécutés localement.
+
+Le service de rappels WhatsApp lit les rendez-vous utiles aux notifications et conserve son historique de déduplication dans un volume dédié. Sa configuration Docker ne publie pas de port vers l'hôte. Ces éléments décrivent son intégration dans l'architecture ; le fonctionnement de son déclenchement et de l'envoi externe n'a pas été vérifié par les essais de ce chapitre.
+
+\section{Prévention des vulnérabilités web}
+\label{sec:securite-web}
+
+\subsection{Requêtes vers la base et contenus affichés}
+
+La prévention des injections commence par la séparation des valeurs et de la syntaxe SQL. Dans les parcours examinés, les contrôleurs Laravel s'appuient sur Eloquent ou le Query Builder, qui lient les paramètres des filtres. Lorsqu'une expression SQL brute est nécessaire, la recherche de \texttt{AppointmentController} conserve elle aussi un paramètre lié. Les caractères transmis par le client sont ainsi traités comme des données. Les \texttt{FormRequest} et les validations de contrôleur complètent ce traitement en imposant des types, des formats et des longueurs avant l'appel des services métier.
+
+Le rendu React échappe par défaut le texte fourni comme contenu d'un composant. Le frontend définit également une Content Security Policy qui limite plusieurs destinations de chargement et interdit les objets embarqués. Pour rester compatible avec le rendu actuel de Next.js, cette politique accepte \texttt{'unsafe-inline'} pour les scripts et les styles. Elle contribue donc au contrôle des ressources chargées, tandis que l'échappement du rendu et la validation des entrées demeurent essentiels face au XSS. La CSP de Laravel dispose d'une directive de script distincte, limitée à l'origine de l'application.
+
+\subsection{Requêtes sortantes et prévention des accès internes}
+
+Le flux d'actualités récupère des contenus externes et peut ensuite charger une image indiquée par ces contenus. Comme cette URL est obtenue d'une source distante, la méthode \texttt{assertSafeUrl()} du contrôleur d'actualités n'autorise que HTTP ou HTTPS, résout le nom d'hôte et refuse les adresses privées ou réservées. Le contrôle est appelé avant la requête et lors des redirections ; l'analyse XML interdit en outre les chargements réseau induits par le parseur. Un essai ciblé a confirmé le rejet d'une URL locale. Ce résultat porte sur le cas exécuté, sans généralisation à toutes les réponses des sources externes.
+
+
+\subsection{En-têtes HTTP, CSP et politique CORS}
+
+Le middleware \texttt{SecurityHeaders} ajoute des en-têtes aux réponses Laravel. Il fixe notamment \texttt{X-Content-Type-Options} à \texttt{nosniff} et \texttt{X-Frame-Options} à \texttt{DENY}, puis définit une politique de référent, une politique de permissions du navigateur et une CSP. Cette dernière limite les origines de chargement et interdit notamment les objets embarqués. HSTS est conditionné à la reconnaissance d'une requête sécurisée : il n'a pas été émis sur la requête HTTP utilisée par l'essai. Next.js déclare des en-têtes analogues dans sa configuration, avec une CSP adaptée au rendu du frontend. Le chargement de cette configuration par Node a confirmé ses directives principales ; la réponse HTTP du serveur Next.js n'a pas été testée.
+
+
+La configuration CORS de Laravel énumère les méthodes et en-têtes acceptés, des origines locales ainsi qu'une origine frontend configurable. L'envoi de justificatifs de type cookie entre origines est désactivé. Cette politique définit les lectures autorisées par les navigateurs entre origines ; l'accès aux routes métier reste décidé par Sanctum et les permissions côté serveur. La configuration a été examinée, sans essai navigateur complet.
+
+Ces mesures rejoignent plusieurs familles de risques OWASP : contrôle d'accès, défauts cryptographiques, injection, mauvaises configurations et requêtes forgées côté serveur. Leur présence est décrite par les points précis ci-dessus. Aucune conclusion de couverture complète des catégories OWASP ne découle de cette correspondance.
+
+\section{Journalisation et traçabilité}
+\label{sec:securite-journalisation}
+
+\subsection{Traces métier et événements de sécurité}
+
+La traçabilité répond au besoin de reconstruire une action sur un dossier ou un droit après l'événement. \texttt{ActivityLogger::log()} enregistre dans \texttt{activity\_logs} l'action, une description, l'utilisateur résolu, le type et l'identifiant de l'objet concerné, ainsi que l'adresse IP disponible. L'identité peut être fournie directement ou retrouvée au travers du garde Sanctum. Avant l'écriture, \texttt{sanitizeForLog()} remplace les caractères de contrôle et tronque les chaînes trop longues ; ce traitement réduit le risque qu'un retour à la ligne fourni par un client imite une entrée distincte dans les journaux.
+
+Les actions commençant par \texttt{security.} sont également écrites dans un canal de journalisation dédié, avec rotation quotidienne et une durée de conservation configurable. L'application conserve ainsi une trace d'activité en base et une trace séparée dans un journal de sécurité. Une notification d'administration est produite pour les refus d'accès reconnus. Le déclenchement éventuel d'une alerte externe dépend de la configuration du déploiement et n'a pas été inclus dans les essais.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{.96\linewidth}{!}{\input{figures/security/diagrams/journalisation.tex}}
+  \caption{Production des traces d'activité et des événements de sécurité dans MediAssist.}
+  \label{fig:journalisation}
+\end{figure}
+
+\CodeCapture{security_logging.png}{Double écriture des événements de sécurité dans \texttt{ActivityLogger::log()}.}{fig:code-logging}
+
+\subsection{Refus d'accès et observation des modèles}
+
+Les middlewares \texttt{EnsureRole} et \texttt{EnsurePermission} appellent la méthode de journalisation des refus d'accès lorsqu'un utilisateur authentifié demande une action interdite. La méthode crée aussi une notification d'administration. Le frontend peut déclarer un refus de page au moyen d'une route dédiée ; \texttt{ActivityController::reportPageAccessDenied()} limite les noms de permission admis et vérifie côté serveur que l'utilisateur manque réellement du droit annoncé avant de créer une trace. Cette seconde voie décrit un refus d'affichage côté interface, et non une tentative de contournement de l'API.
+
+\texttt{ActivityObserver} suit les créations, mises à jour et suppressions des modèles enregistrés dans \texttt{AppServiceProvider}. Il complète les événements explicitement journalisés par les contrôleurs et middlewares. Lors de l'essai ciblé, un refus de permission a produit une ligne \texttt{security.access\_denied} en base et une entrée dans le canal de sécurité ; le dépassement du quota de connexion a créé l'événement \texttt{security.rate\_limited}. La vérification couvre ces événements et les modèles raccordés à l'observateur.
+
+\section{Sauvegardes et sécurité du développement}
+\label{sec:securite-sauvegardes}
+
+\subsection{Chiffrement et exploitation des archives}
+
+Le service de sauvegarde prépare un export JSON des données médicales reliées à la base, appelle \texttt{EncryptionService::encrypt()}, puis transmet l'archive chiffrée au stockage distant via \texttt{GoogleDriveService}. Le chiffreur tire une clé de 256 bits d'un mot de passe et d'un sel aléatoire par PBKDF2-SHA-256 avec 100\,000 itérations. Il crée aussi un vecteur d'initialisation aléatoire, chiffre avec AES-256-CBC et encode \texttt{sel || IV || texte chiffré} en Base64. Le sel et l'IV n'ont pas à rester secrets ; le mot de passe, lui, détermine la possibilité de déchiffrer l'archive. La méthode inverse rejette un format trop court et signale un mot de passe incorrect ou une corruption détectée par le déchiffrement.
+
+
+Un essai local de \texttt{EncryptionService} a confirmé la restitution d'un texte fictif avec le mot de passe correct et l'échec du déchiffrement avec un autre mot de passe. La méthode \texttt{createBackup()} du contrôleur exige un mot de passe d'au moins douze caractères et les routes de sauvegarde requièrent le rôle administrateur. La preuve expérimentale porte sur le chiffrement et le déchiffrement du service ; la sauvegarde distante complète, sa restauration et l'intégrité cryptographique de l'archive ne sont pas déduites de ce seul essai.
+
+La création d'une archive mobilise \texttt{BackupService}, le service de chiffrement et le client du stockage distant. Une commande de sauvegarde planifiée est déclarée pour les comptes ayant relié ce stockage. Le chapitre présente cette chaîne telle qu'elle est intégrée au code ; son exécution programmée et son échange avec le fournisseur distant demandent une vérification en environnement de déploiement.
+
+\subsection{Configuration d'exécution et suivi des dépendances}
+
+La configuration d'exécution relie Laravel à Redis pour le cache et le contrôle des quotas. Les services d'extraction et de rappels y sont joignables sur le réseau interne sans port publié vers l'hôte ; le service de résumé dispose d'un port publié et contrôle sa clé de service. Nginx sert le répertoire public de Laravel, désactive l'index des répertoires et refuse les fichiers cachés. Ces paramètres ont été lus dans la configuration. Le fonctionnement des conteneurs et l'activation éventuelle du transport HTTPS n'ont pas été observés dans l'environnement de vérification.
+
+La sécurité du développement comprend un workflow d'analyse des dépendances : Composer Audit pour Laravel, npm Audit pour Next.js et pip-audit pour les trois services Python. Il est configuré pour les changements de la branche principale, les demandes de fusion et une exécution hebdomadaire. Dependabot programme des propositions de mise à jour des dépendances. Ces fichiers prouvent l'intégration des contrôles à la chaîne de développement ; aucun résultat de leur dernière exécution distante n'est revendiqué ici.
+
+\section{Tests de sécurité et validation}
+\label{sec:securite-tests}
+
+\subsection{Environnement et méthode}
+
+La vérification a combiné la lecture des routes et des méthodes, l'exécution de la suite Laravel existante et des scénarios ciblés sur une copie temporaire du backend. Le code métier du dépôt n'a pas été modifié. Les essais Laravel ont utilisé PHP~8.4.23, une base SQLite en mémoire et le cache \texttt{array}. Les comptes, numéros, documents et notes introduits dans les scénarios étaient fictifs. Ce protocole vérifie les réponses HTTP et certains effets en base du code Laravel, tout en évitant de manipuler des données médicales réelles. Les appels distants des tests existants de résumé ont été simulés lorsque leur objectif portait sur le client HTTP ; ils ne prouvent pas une réponse du fournisseur externe.
+
+La suite Laravel existante a réussi 79 tests sur 80, pour 217 assertions au total. Les scénarios de sécurité ciblés ont réussi 12 tests sur 13, pour 59 assertions. Les deux résultats globaux comprennent chacun un échec, consigné dans le tableau de preuves interne. Le tableau~\ref{tab:tests-securite} présente les comportements de sécurité effectivement confirmés par les scénarios réussis, sans les confondre avec un résultat de déploiement.
+
+\subsection{Résultats observés sur les contrôles principaux}
+
+Le tableau~\ref{tab:tests-securite} synthétise les observations les plus utiles à la validation du chapitre. Tous les scénarios ciblés utilisent des données fictives et la base SQLite en mémoire ; une réponse ou un effet en base observé s'interprète dans ce périmètre.
+
+\begingroup\small
+\begin{longtable}{@{}p{.28\linewidth}p{.65\linewidth}@{}}
+\caption{Résultats confirmés par les scénarios de sécurité exécutés.}\label{tab:tests-securite}\\
+\toprule
+\textbf{Contrôle} & \textbf{Observation} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Contrôle} & \textbf{Observation} \\
+\midrule
+\endhead
+Sanctum & 401 sans jeton, 200 avec le jeton obtenu, puis 401 après révocation. \\
+\addlinespace[.35em]
+MFA/TOTP & Enrôlement, confirmation, code de récupération et refus du rejeu d'un défi réussis en séquence. \\
+\addlinespace[.35em]
+Rôles et permissions & 403 sans la permission \texttt{patients}, 200 après attribution ; 403 sur une route administrative avec un autre rôle. \\
+\addlinespace[.35em]
+Limitation des connexions & Cinq réponses 401, puis 429 à la sixième tentative fictive ; événement de sécurité créé. \\
+\addlinespace[.35em]
+Chiffrement ciblé & Note patient fictive illisible en SQL brut et restituée par Eloquent ; secret TOTP absent en clair de sa colonne. \\
+\addlinespace[.35em]
+Documents et fichiers & Téléchargement : 401 sans jeton, 403 sans permission et 200 pour le bon patient ; faux type MIME rejeté. \\
+\addlinespace[.35em]
+Données du résumé & Tests de \texttt{PatientAnonymizer} réussis ; garde Python : une charge conforme acceptée, trois charges identifiantes refusées. \\
+\addlinespace[.35em]
+En-têtes HTTP & En-têtes principaux présents sur une réponse Laravel en HTTP. \\
+\addlinespace[.35em]
+Traçabilité & Refus 403 consigné dans la table d'activité et le journal de sécurité ; quota dépassé tracé séparément. \\
+\addlinespace[.35em]
+Archives chiffrées & Texte fictif retrouvé avec le bon mot de passe ; déchiffrement refusé avec un autre mot de passe. \\
+\addlinespace[.35em]
+Requêtes sortantes & URL locale refusée par le contrôle des destinations du flux d'actualités. \\
+\bottomrule
+\end{longtable}
+\endgroup
+
+Les tests Laravel existants vérifient aussi la construction de la charge du résumé et plusieurs propriétés de \texttt{PatientAnonymizer} et de \texttt{DjangoSummaryClient}, avec un transport HTTP simulé pour le client. Un contrôle Python autonome de \texttt{pii\_guard.check()} a accepté une charge fictive conforme et rejeté trois charges comportant des éléments identifiants. Ces résultats étayent la réduction des identifiants décrite à la section~\ref{sec:securite-services}.
+
+\subsection{Frontière de validation et interprétation}
+
+Les résultats présentés concernent principalement le backend Laravel sur SQLite en mémoire et des contrôles Python isolés. Les suites Django complètes, les conteneurs Docker, une base PostgreSQL déployée et les parcours navigateur n'ont pas été exécutés pendant cette vérification. Les mécanismes décrits à partir de leurs fichiers de configuration sont donc présentés comme des dispositions intégrées, sans résultat d'exécution associé.
+
+La distinction entre code intégré, essai local réussi et déploiement vérifié permet d'interpréter chaque figure et chaque résultat à sa juste portée. Elle prépare des essais complémentaires sur l'environnement cible tout en conservant une description précise des mécanismes déjà démontrés.
+
+\section{Conclusion}
+\label{sec:securite-conclusion}
+
+La sécurité de MediAssist s'appuie sur des contrôles placés à plusieurs points du parcours médical. L'authentification par jetons personnels Sanctum et le second facteur TOTP règlent la délivrance de l'accès ; les middlewares de rôle et de permission décident ensuite des actions autorisées. La validation des requêtes, les quotas et les contrôles de fichiers limitent les entrées abusives. Les attributs cliniques ciblés sont chiffrés au niveau des modèles, tandis que le service de résumé reçoit une charge construite selon une liste de champs autorisés et vérifiée à nouveau à son entrée. La journalisation fournit une trace complémentaire des activités et des refus d'accès.
+
+Les essais locaux confirment l'émission et la révocation des jetons, le défi TOTP, certains refus de permission, les quotas, le chiffrement ciblé d'une note fictive et la traçabilité des événements correspondants. Les services distants et l'infrastructure demandent encore une validation en situation de déploiement. La démarche illustre ainsi une sécurité construite par couches, fondée sur des contrôles techniques explicites et sur des observations dont la portée est clairement définie.

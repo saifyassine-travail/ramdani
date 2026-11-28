@@ -1,0 +1,40 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Choix techniques, limites et perspectives}\label{ch:perspectives}
+
+\section{Choix techniques et justifications}
+Les justifications ci-dessous sont des interprétations techniques compatibles avec le code ; elles ne sont pas présentées comme des décisions historiques sans confirmation. \aconfirmer{indiquer les motivations réelles des choix}
+
+\begin{longtable}{p{4cm} p{9.6cm}}
+\toprule
+\textbf{Choix constaté} & \textbf{Justification technique proposée}\\
+\midrule
+\endhead
+Laravel, Eloquent & Regrouper routage, validation, accès aux données et authentification dans un socle cohérent\\
+Next.js, React, TypeScript & Organiser pages, composants interactifs et contrats de données\\
+PostgreSQL & Représenter les relations, clés composites et recherche plein texte\\
+Sanctum & Authentification par jeton simple pour un client web\\
+Services Python séparés & Isoler les dépendances Python et les appels externes ; le partage de base reste un couplage\\
+LLM local (Ollama) & Garder les données cliniques sur la machine du cabinet, sans coût par requête\\
+WhatsApp Cloud API & Canal officiel, modèles de message approuvés, sans dépendre d'une session WhatsApp Web\\
+Référentiel \code{med\_ref} & Disposer des prix et du remboursement AMO officiels au moment de la prescription\\
+Impression navigateur & Produire des documents à partir des modèles d'interface sans service PDF serveur\\
+\bottomrule
+\caption{Choix techniques}
+\end{longtable}
+
+\section{Limites}
+Les limites principales sont résumées dans le registre de la section~\ref{sec:registre} : absence de contrôle d'accès côté serveur sur les routes métier, sessions sans expiration ni second facteur, restauration non fiable, invariants métier appliqués différemment selon l'endpoint, absence de tests automatisés, et déploiement non durci (HTTP, ports publiés, bases non harmonisées).
+
+\section{Perspectives}
+\begin{itemize}[noitemsep]
+  \item protéger toutes les routes métier par \code{auth:sanctum} et appliquer les permissions côté serveur ;
+  \item ajouter l'expiration des jetons, la limitation de débit et la double authentification ;
+  \item centraliser les règles de transition de statut et de fermeture ;
+  \item fiabiliser la sauvegarde et la restauration complète (numéros d'ordonnance, pièces jointes) ;
+  \item corriger les relations (analyses, \code{hasOne}) et écrire une suite de tests PHPUnit couvrant les modules courants ;
+  \item pour le résumé : filtrage des textes libres, mise en cache, modèle spécialisé issu de \code{summary-lab}, évaluation clinique encadrée ;
+  \item pour les rappels : suivi de livraison par webhook, fuseaux horaires, tests automatisés ;
+  \item durcir le déploiement (TLS, ports fermés, base unique).
+\end{itemize}
+Ces points sont des travaux futurs, non des réalisations.
+

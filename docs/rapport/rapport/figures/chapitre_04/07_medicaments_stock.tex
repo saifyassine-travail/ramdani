@@ -1,0 +1,26 @@
+\documentclass[tikz,border=7pt]{standalone}
+\usepackage{fontspec}
+\setmainfont{Latin Modern Roman}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{medblue}{HTML}{244462}
+\definecolor{medgray}{HTML}{F1F3F5}
+\definecolor{medgreen}{HTML}{E8F2E9}
+\definecolor{medred}{HTML}{F8EBEA}
+\begin{document}
+\begin{tikzpicture}[font=\small,
+ medstep/.style={draw=medblue,fill=medgray,rounded corners=2pt,align=center,text width=2.55cm,minimum height=1.08cm,inner sep=3pt},
+ result/.style={medstep,fill=medgreen},
+ alert/.style={medstep,fill=medred},
+ line/.style={-{Stealth[length=2mm]},line width=.75pt,draw=medblue},
+ note/.style={font=\scriptsize,fill=white,inner sep=1pt}]
+\node[medstep] (form) at (0,0) {Article : quantité, seuil,\\unité, prix, péremption};
+\node[medstep] (db) at (3.3,0) {Enregistrement\\StockItem};
+\node[medstep] (delta) at (6.6,0) {Ajustement manuel\\par delta};
+\node[medstep] (calc) at (9.9,0) {Quantité bornée à zéro ;\\indicateurs calculés};
+\node[result] (list) at (13.2,0) {Liste : stock bas,\\expiration, archivage};
+\draw[line] (form) -- (db);
+\draw[line] (db) -- (delta);
+\draw[line] (delta) -- (calc);
+\draw[line] (calc) -- (list);
+\end{tikzpicture}
+\end{document}

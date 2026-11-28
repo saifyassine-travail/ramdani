@@ -1,0 +1,90 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Diagrammes de séquence}\label{ch:seq}
+
+\section{Connexion}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=0.95,transform shape]
+\lifeline{0}{Interface\\Next.js}{5.0}
+\lifeline{4.5}{Auth\\Controller}{5.0}
+\lifeline{9}{PostgreSQL}{5.0}
+\msg{0}{4.5}{1}{POST /api/login (e-mail, mot de passe)}
+\msg{4.5}{9}{1.8}{rechercher le compte, vérifier le hachage}
+\retmsg{4.5}{0}{2.6}{401 si identifiants invalides}
+\msg{4.5}{9}{3.4}{créer un jeton Sanctum}
+\retmsg{4.5}{0}{4.2}{utilisateur + jeton (stocké en localStorage)}
+\end{tikzpicture}
+\caption{Séquence de connexion}
+\end{figure}
+
+Les requêtes suivantes portent le jeton dans l'en-tête \code{Authorization}, mais seules les routes protégées le vérifient (chapitre~\ref{ch:api}).
+
+\section{Enregistrement d'une consultation}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=0.95,transform shape]
+\lifeline{0}{Page de\\consultation}{6.6}
+\lifeline{4.5}{Appointment\\Controller}{6.6}
+\lifeline{9}{PostgreSQL}{6.6}
+\msg{0}{4.5}{1}{PUT /api/appointments/\{id\}/details}
+\msg{4.5}{9}{1.8}{début de transaction, lecture du RDV}
+\msg{4.5}{9}{2.6}{diagnostic, DDR éventuelle}
+\msg{4.5}{9}{3.4}{description non vide créée / mise à jour}
+\msg{4.5}{9}{4.2}{médicaments libres retrouvés ou créés}
+\msg{4.5}{9}{5.0}{remplacement des pivots ordonnances et analyses}
+\msg{4.5}{9}{5.8}{validation de la transaction}
+\retmsg{4.5}{0}{6.6}{succès (422 ou 500 avec annulation sinon)}
+\end{tikzpicture}
+\caption{Séquence d'enregistrement d'une consultation}
+\end{figure}
+
+Les pivots sont reconstruits : leur absence dans la requête entraîne leur suppression. L'interface doit transmettre la représentation complète de la consultation.
+
+\section{Génération du résumé du dossier}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=0.9,transform shape]
+\lifeline{0}{Dossier\\patient}{7.4}
+\lifeline{3.6}{Laravel\\SummaryController}{7.4}
+\lifeline{7.2}{Service\\Django}{7.4}
+\lifeline{10.4}{PostgreSQL}{7.4}
+\lifeline{13.4}{Ollama\\(local)}{7.4}
+\msg{0}{3.6}{1}{POST /api/patients/\{id\}/summary}
+\msg{3.6}{7.2}{1.8}{relais HTTP (délai 130 s)}
+\msg{7.2}{10.4}{2.6}{visites terminées (lecture seule)}
+\retmsg{7.2}{3.6}{3.4}{404 si aucune visite terminée}
+\msg{7.2}{7.2}{4.2}{pseudonymiser, composer le dossier}
+\msg{7.2}{13.4}{5.0}{consigne + dossier (qwen2.5:7b)}
+\retmsg{13.4}{7.2}{5.8}{résumé en français}
+\retmsg{7.2}{3.6}{6.6}{résumé (ou 503 si Ollama indisponible)}
+\retmsg{3.6}{0}{7.4}{affichage pour relecture}
+\end{tikzpicture}
+\caption{Séquence de génération du résumé}
+\end{figure}
+
+L'appel est synchrone et le résultat n'est pas conservé. Le texte affiché n'est pas une décision médicale validée.
+
+\section{Rappel WhatsApp}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=0.95,transform shape]
+\lifeline{0}{APScheduler}{7.4}
+\lifeline{3.4}{Service de\\rappels}{7.4}
+\lifeline{7}{PostgreSQL}{7.4}
+\lifeline{10}{SQLite}{7.4}
+\lifeline{13}{Meta\\WhatsApp}{7.4}
+\msg{0}{3.4}{1}{lot déclenché si l'heure configurée est atteinte}
+\msg{3.4}{7}{1.8}{visites du lendemain non annulées}
+\msg{3.4}{10}{2.6}{identifiants déjà journalisés}
+\msg{3.4}{3.4}{3.4}{normaliser le téléphone}
+\msg{3.4}{13}{4.2}{modèle approuvé : prénom et date}
+\retmsg{13}{3.4}{5.0}{réponse 200}
+\msg{3.4}{10}{5.8}{journaliser \texttt{sent}}
+\msg{3.4}{10}{6.6}{numéro inutilisable ou erreur permanente : \texttt{failed}}
+\retmsg{13}{3.4}{7.4}{erreur temporaire : non journalisée, retentée}
+\end{tikzpicture}
+\caption{Séquence d'un rappel WhatsApp}
+\end{figure}
+
+La simulation (\code{--dry-run}) n'appelle pas Meta et n'écrit pas dans le journal. Un retour HTTP positif n'est pas une preuve de livraison.
+

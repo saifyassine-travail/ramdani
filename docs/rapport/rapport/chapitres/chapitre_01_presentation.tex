@@ -1,0 +1,444 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Chapitre 1 — Présentation du projet
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Présentation du projet}\label{ch:presentation}
+
+Ce premier chapitre expose le \emph{pourquoi} du projet. Il décrit le contexte d'un
+cabinet médical, la \textbf{problématique} à laquelle MediAssist répond et
+\textbf{la solution} proposée, avant de présenter le planning de réalisation,
+l'organisation des utilisateurs et les fonctionnalités principales. Le chapitre reste
+volontairement non technique : il dit \emph{ce que} fait l'application et
+\emph{pourquoi}, tandis que les choix techniques et l'architecture détaillée sont
+traités dans les chapitres suivants. Plusieurs schémas accompagnent le texte afin
+d'en faciliter la lecture.
+
+
+\section{Contexte du stage}
+
+Dans le cadre de notre formation en cycle d'ingénieur
+en Cybersécurité et Confiance Numérique, nous avons
+effectué un stage de huit semaines au sein de
+PredictiveMind.
+
+Ce stage s'inscrit dans les activités de développement
+logiciel de l'entreprise, avec une orientation vers
+la conception d'applications web intégrant des
+fonctionnalités intelligentes et des mécanismes
+de protection des données.
+
+Le projet qui nous a été confié, intitulé
+\textbf{MediAssist}, consiste à développer une
+plateforme web destinée à la gestion des activités
+d'un cabinet médical.
+
+Cette application vise à centraliser les informations
+des patients, faciliter le travail du personnel médical
+et automatiser certaines tâches administratives.
+Elle intègre également des fonctionnalités reposant
+sur l'intelligence artificielle afin d'assister les
+professionnels de santé dans leur travail quotidien.
+
+À travers ce projet, nous avons eu l'occasion
+de mettre en pratique nos connaissances en
+développement web, en intelligence artificielle
+et en sécurité applicative.
+
+Cette expérience nous a également permis de
+renforcer nos compétences en conception logicielle,
+en résolution de problèmes et en travail collaboratif,
+tout en nous familiarisant avec les exigences
+d'un environnement professionnel.
+
+La section suivante présente les objectifs
+de MediAssist ainsi que les besoins auxquels
+notre solution cherche à répondre.
+
+\section{Objectif}
+
+L'objectif de MediAssist est de \textbf{réunir, dans une seule application web,
+l'ensemble du parcours d'un cabinet médical}, depuis l'enregistrement du patient
+jusqu'au suivi de l'activité, en passant par la consultation et la production des
+documents.
+
+De façon plus précise, le projet vise à :
+\begin{itemize}[noitemsep]
+  \item regrouper les dossiers patients et en faciliter la recherche ;
+  \item organiser les rendez-vous, les contrôles et la file d'attente du jour ;
+  \item assister la saisie clinique pendant la consultation ;
+  \item produire les ordonnances, demandes d'analyses, certificats, lettres et
+        factures imprimables ;
+  \item suivre les montants encaissés, les crédits et le stock de consommables ;
+  \item offrir des tableaux de bord, un référentiel national des médicaments avec
+        taux de remboursement, un résumé du dossier assisté par intelligence
+        artificielle et des rappels de rendez-vous par WhatsApp.
+\end{itemize}
+
+L'objectif n'est pas de remplacer un logiciel hospitalier complet, mais de fournir
+à un cabinet de ville un outil unique, cohérent et imprimable, qui épouse le flux
+réel du travail quotidien.
+
+\section{Nom de l'application}
+
+L'application est nommée \textbf{MediAssist}, contraction de \emph{Medi}
+(pour « médical ») et de \emph{Assist} (pour « assistance »). Ce nom traduit
+l'intention du projet : non pas automatiser le jugement médical, mais
+\emph{assister} le praticien et son équipe dans les tâches de gestion, de production
+documentaire et de suivi qui entourent l'acte médical. Les deux fonctions
+d'intelligence artificielle du projet --- le résumé du dossier et les rappels ---
+illustrent cette posture : elles préparent et facilitent le travail, mais la décision
+reste au médecin.
+
+\section{La problématique}
+
+La gestion d'un cabinet médical suppose de coordonner, tout au long de la journée,
+plusieurs activités qui se succèdent : accueillir le patient, planifier et ordonner
+les visites, conduire la consultation, rédiger les ordonnances et les certificats,
+encaisser les paiements et suivre les consommables. Toutes ces activités tournent
+autour d'une même donnée centrale --- le \emph{dossier du patient} --- qu'elles
+produisent ou consomment tour à tour.
+
+Or, dans de nombreux cabinets, ces activités reposent sur des \textbf{outils
+dispersés} : un agenda papier ou tenu à part, un traitement de texte pour les
+ordonnances, un tableur pour la caisse et le stock, des dossiers papier pour les
+antécédents. Ces outils ne communiquent pas entre eux : la même information sur un
+même patient se retrouve éclatée en plusieurs endroits, sans lien. La
+figure~\ref{fig:problematique} illustre cette dispersion et les difficultés qu'elle
+engendre.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figure/fig-problematique.png}
+\caption{La dispersion des outils et les difficultés qu'elle engendre}
+\label{fig:problematique}
+\end{figure}
+
+Quatre difficultés concrètes en découlent :
+\begin{itemize}[noitemsep]
+  \item \textbf{un accès au dossier lent et incertain :} retrouver l'historique d'un
+        patient, ses antécédents et ses prescriptions passées demande du temps et
+        laisse place à l'erreur, surtout quand ces éléments sont répartis entre le
+        papier et plusieurs fichiers ;
+  \item \textbf{une production documentaire fastidieuse :} les ordonnances, les
+        certificats et les factures sont ressaisis à la main, ce qui est long et
+        ouvre la porte aux incohérences entre les documents ;
+  \item \textbf{une équipe mal coordonnée :} sans vue partagée et à jour de la file
+        d'attente, l'accueil, l'infirmier et le médecin ne disposent pas du même état
+        des patients présents, ce qui crée des temps morts et des oublis ;
+  \item \textbf{une traçabilité faible :} les opérations ne laissent pas de trace
+        homogène, ce qui complique le suivi de l'activité, des montants et des
+        responsabilités.
+\end{itemize}
+
+Ces constats conduisent à la question centrale à laquelle ce projet entend répondre :
+
+\begin{quote}
+\emph{Comment centraliser le parcours du patient et la coordination du personnel d'un
+cabinet médical, tout en facilitant l'accès au dossier, la production des documents et
+la traçabilité des opérations ?}
+\end{quote}
+
+\section{Notre solution}
+
+MediAssist répond à cette question par une \textbf{application web unique} qui épouse
+le parcours naturel du cabinet. L'application est accessible depuis les postes du
+cabinet par un simple navigateur, sans logiciel à installer sur chaque ordinateur, et
+toute l'équipe travaille sur les \textbf{mêmes données, tenues à jour en temps
+réel} : lorsqu'un patient se présente à l'accueil, le médecin le voit aussitôt
+apparaître dans sa file d'attente. L'information cesse ainsi d'être dispersée : elle
+est rassemblée autour du dossier du patient et suivie d'un bout à l'autre du
+parcours, comme le montre la figure~\ref{fig:parcours}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figure/fig-parcours.png}
+\caption{Le parcours patient pris en charge par MediAssist}
+\label{fig:parcours}
+\end{figure}
+
+\subsection*{Comment la solution répond à chaque difficulté}
+
+L'intérêt d'un outil unique apparaît clairement lorsqu'on confronte chaque difficulté
+identifiée plus haut à la réponse qu'y apporte MediAssist
+(tableau~\ref{tab:probleme-solution}).
+
+\begin{table}[H]
+\centering
+\begin{tabularx}{\textwidth}{>{\bfseries}p{4.6cm} X}
+\toprule
+\textbf{Difficulté} & \textbf{Réponse de MediAssist}\\
+\midrule
+Accès au dossier lent & Dossier patient centralisé, recherche instantanée,
+historique longitudinal des consultations et des prescriptions.\\
+\addlinespace
+Production documentaire fastidieuse & Ordonnances, certificats, lettres et factures
+générés directement depuis le dossier, prêts à imprimer.\\
+\addlinespace
+Équipe mal coordonnée & File d'attente partagée et mise à jour en temps réel,
+visible par l'accueil, l'infirmier et le médecin.\\
+\addlinespace
+Traçabilité faible & Journal d'activité, suivi des montants et des crédits,
+tableaux de bord de l'activité.\\
+\bottomrule
+\end{tabularx}
+\caption{De la difficulté à la réponse apportée}
+\label{tab:probleme-solution}
+\end{table}
+
+\subsection*{Deux assistants intelligents}
+
+Au cœur de l'application, deux assistants allègent le travail quotidien sans jamais
+se substituer au médecin :
+\begin{itemize}[noitemsep]
+  \item un \textbf{assistant de synthèse} prépare automatiquement un résumé du
+        dossier du patient, que le médecin relit avant la consultation pour gagner du
+        temps sans perdre le fil de l'histoire clinique ;
+  \item un \textbf{assistant de rappel} envoie aux patients, par WhatsApp, un rappel
+        de leur rendez-vous du lendemain, ce qui réduit les oublis et les absences.
+\end{itemize}
+Dans les deux cas, l'application \emph{assiste sans décider} : le résumé est une aide
+à la lecture, relue et validée par le médecin avant tout usage.
+
+\subsection*{Un référentiel national des médicaments}
+
+Un dernier atout distingue la solution d'un simple logiciel de caisse : le
+\textbf{référentiel national des médicaments}. Le catalogue du cabinet peut être relié
+à une base de référence qui fournit, pour chaque médicament, ses équivalents et ses
+taux de remboursement CNSS/CNOPS. Le médecin prescrit ainsi en sachant d'emblée ce
+qui sera remboursé à son patient, et peut proposer un équivalent lorsque c'est utile.
+
+\section{Des fonctions pensées pour le cabinet}
+
+Au-delà du dossier et de la consultation, MediAssist intègre plusieurs fonctions qui
+répondent chacune à un besoin concret du cabinet. Cette section présente, pour quatre
+d'entre elles, le \emph{problème} rencontré puis la \emph{réponse} apportée : les
+rappels de rendez-vous, la lecture de la carte d'identité, le résumé du dossier et la
+protection des données.
+
+\subsection{Les rappels de rendez-vous}
+
+\textbf{Le problème.} Les rendez-vous oubliés sont l'une des pertes les plus
+courantes d'un cabinet : un patient qui ne vient pas laisse un créneau vide, qui ne
+peut plus être proposé à quelqu'un d'autre, et désorganise la journée. Rappeler
+chaque patient par téléphone, la veille, est efficace mais chronophage pour le
+personnel d'accueil ; en pratique, ces appels sont souvent abandonnés faute de temps.
+
+\textbf{La réponse.} MediAssist envoie automatiquement, la veille, un rappel de
+rendez-vous aux patients par \textbf{WhatsApp}, un canal que presque tout le monde
+consulte (figure~\ref{fig:rappel}). Le cabinet n'a rien à faire : l'application repère
+les rendez-vous du lendemain et déclenche les messages. Le patient est prévenu, les
+oublis et les absences diminuent, et le personnel d'accueil est déchargé d'une tâche
+répétitive. Le choix de WhatsApp, plutôt que d'un SMS payant, répond aussi à une
+contrainte de coût : la messagerie est gratuite pour le patient comme pour le cabinet.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figure/fig-rappel.png}
+\caption{Les rappels de rendez-vous envoyés automatiquement}
+\label{fig:rappel}
+\end{figure}
+
+\subsection{La lecture de la carte d'identité}
+
+\textbf{Le problème.} La création d'un dossier patient commence par la saisie de son
+identité : nom, prénom, numéro de carte d'identité (CIN), date de naissance. Faite à
+la main, à l'accueil, cette saisie est lente et source d'erreurs --- une lettre
+inversée dans un nom ou un chiffre erroné dans la CIN se répercute ensuite sur tous
+les documents du patient.
+
+\textbf{La réponse.} MediAssist vise à \textbf{lire automatiquement la carte
+d'identité} : la carte est scannée, et les champs du dossier (nom, prénom, CIN, date
+de naissance) sont pré-remplis à partir de son contenu (figure~\ref{fig:cin}).
+L'accueil n'a plus qu'à vérifier et compléter. Le gain est double : un enregistrement
+plus rapide et moins d'erreurs de recopie. Cette fonction est en cours d'intégration ;
+elle illustre la volonté du projet de réduire les tâches manuelles répétitives.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figure/fig-cin.png}
+\caption{La lecture de la carte d'identité à l'accueil}
+\label{fig:cin}
+\end{figure}
+
+\subsection{Le résumé du dossier}
+
+\textbf{Le problème.} Au fil des consultations, le dossier d'un patient s'épaissit :
+antécédents, consultations passées, prescriptions, résultats. Avant chaque visite, le
+médecin doit reprendre cet historique pour se remettre en tête la situation du
+patient. Pour un dossier volumineux, cette relecture prend du temps, un temps pris sur
+la consultation elle-même.
+
+\textbf{La réponse.} MediAssist propose un \textbf{résumé du dossier généré
+automatiquement} par une intelligence artificielle, qui condense l'essentiel de
+l'historique en quelques lignes (figure~\ref{fig:resume}). Le médecin relit ce résumé
+avant la consultation pour se remettre rapidement dans le contexte. Un point est
+essentiel : \textbf{le résumé ne décide de rien}. C'est une aide à la lecture, que le
+médecin relit et valide ; la responsabilité clinique reste entièrement la sienne. Ce
+choix de prudence est au cœur de l'esprit du projet, que son nom résume : MediAssist
+\emph{assiste}, il ne remplace pas.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figure/fig-resume.png}
+\caption{Le résumé du dossier, relu et validé par le médecin}
+\label{fig:resume}
+\end{figure}
+
+\subsection{La protection des données}
+
+\textbf{Le problème.} Un cabinet manipule des \textbf{données de santé}, parmi les
+plus sensibles qui soient : identité des patients, antécédents, diagnostics,
+prescriptions. Ces données doivent être protégées à la fois contre les accès non
+autorisés et contre la perte, et leur confidentialité est une exigence autant éthique
+que réglementaire.
+
+\textbf{La réponse.} MediAssist prend en compte cet enjeu à travers plusieurs mesures
+(figure~\ref{fig:securite}) : chaque membre de l'équipe dispose d'un \textbf{compte} et
+n'accède qu'aux pages qui le concernent ; l'\textbf{intelligence artificielle
+s'exécute sur place}, de sorte que le contenu clinique ne quitte pas le poste du
+cabinet ; les \textbf{sauvegardes sont chiffrées} ; et les identifiants des patients
+sont \textbf{masqués (pseudonymisés)} avant d'être soumis à l'assistant de synthèse.
+La sécurité est un chantier continu, traité en détail dans un chapitre dédié ; les
+mesures présentées ici en donnent les principes directeurs.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figure/fig-securite.png}
+\caption{Les mesures de protection des données de santé}
+\label{fig:securite}
+\end{figure}
+
+\section{Diagramme de Gantt}
+
+La réalisation a été planifiée sur \textbf{huit semaines}, organisées en six phases
+qui se chevauchent volontairement, le projet étant conduit par une seule personne qui
+alterne conception, développement et rédaction. La figure~\ref{fig:gantt} présente ce
+planning.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figure/01-gantt.png}
+\caption{Planning prévisionnel du projet MediAssist sur huit semaines}
+\label{fig:gantt}
+\end{figure}
+
+Le découpage suit les grands modules de l'application :
+\begin{itemize}[noitemsep]
+  \item \textbf{S1--S2} --- cadrage, conception et mise en place du socle de
+        l'application (connexion et premiers écrans) ;
+  \item \textbf{S3--S4} --- dossier patient, agenda, file d'attente et consultation ;
+  \item \textbf{S5--S6} --- module des médicaments (catalogue et remboursement),
+        ordonnances, puis gestion du cabinet (paiements, statistiques, stock) ;
+  \item \textbf{S7} --- lecture de la carte d'identité, résumé assisté, rappels de
+        rendez-vous, messagerie et sauvegardes ;
+  \item \textbf{S8} --- intégration, validation, mise en service, rédaction du
+        rapport et préparation de la soutenance.
+\end{itemize}
+
+La livraison est placée au premier jour de la neuvième semaine, à l'issue des huit
+semaines de travail.
+
+\section{Rôles et accès}
+
+MediAssist est destinée au personnel d'un cabinet ; le patient n'est pas un
+utilisateur de l'application. L'organisation retenue distingue \textbf{trois rôles} :
+le \textbf{médecin}, qui est aussi l'\textbf{administrateur} du cabinet, et deux rôles
+d'accueil et de soins --- l'\textbf{infirmier} et le \textbf{réceptionniste}
+(tableau~\ref{tab:roles}).
+
+\begin{table}[H]
+\centering
+\begin{tabularx}{\textwidth}{>{\bfseries}l X}
+\toprule
+\textbf{Rôle} & \textbf{Fonctions principales}\\
+\midrule
+Médecin / Administrateur & Consulter le dossier, renseigner la consultation,
+prescrire, imprimer les documents, demander un résumé ; et, comme administrateur,
+gérer les comptes et les accès, consulter le journal d'activité, fermer des journées
+et sauvegarder les données.\\
+Infirmier & Enregistrer et suivre les patients, préparer la consultation, gérer la
+file d'attente et l'agenda.\\
+Réceptionniste & Accueillir les patients, programmer les rendez-vous, échanger des
+messages avec l'équipe.\\
+\bottomrule
+\end{tabularx}
+\caption{Rôles des utilisateurs}
+\label{tab:roles}
+\end{table}
+
+Chaque page de l'application est accessible selon le rôle. Le médecin voit toutes les
+pages ; l'infirmier et le réceptionniste voient celles qui sont utiles à leur travail
+(figure~\ref{fig:roles}). Ces accès sont \textbf{configurables page par page} : le
+médecin, qui administre le cabinet, peut les ouvrir ou les restreindre afin d'adapter
+l'application à l'organisation propre à chaque cabinet.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figure/fig-roles.png}
+\caption{Accès des rôles aux pages de l'application (exemple de répartition)}
+\label{fig:roles}
+\end{figure}
+
+\section{Fonctionnalités principales}
+
+Les fonctionnalités de MediAssist se regroupent en cinq domaines, synthétisés par la
+figure~\ref{fig:fonctionnalites} puis détaillés dans le
+tableau~\ref{tab:fonctionnalites}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figure/fig-fonctionnalites.png}
+\caption{Les cinq domaines fonctionnels de MediAssist}
+\label{fig:fonctionnalites}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\begin{tabularx}{\textwidth}{>{\bfseries}l X}
+\toprule
+\textbf{Domaine} & \textbf{Fonctionnalités}\\
+\midrule
+Dossier patient &
+Création et recherche des patients, identité et coordonnées, antécédents et
+allergies, archivage, pièces jointes et documents, historique longitudinal des
+consultations.\\
+\addlinespace
+Agenda et consultation &
+Programmation des rendez-vous et des contrôles, jours de fermeture, tableau de la
+journée et file d'attente en temps réel, saisie des constantes, du diagnostic et des
+actes pendant la consultation.\\
+\addlinespace
+Prescription et documents &
+Ordonnances multiples par consultation avec posologies, demandes d'analyses,
+certificats médicaux, lettres et factures imprimables ; référentiel national des
+médicaments avec équivalents et remboursement CNSS/CNOPS.\\
+\addlinespace
+Gestion du cabinet &
+Catalogues des médicaments et des analyses, suivi du stock et des seuils, suivi des
+montants, des crédits et des factures, tableaux de bord et statistiques d'activité.\\
+\addlinespace
+Coordination et IA &
+Messagerie interne entre membres de l'équipe, notifications et journal d'activité,
+résumé du dossier patient généré automatiquement et relu par le médecin, rappels de
+rendez-vous par WhatsApp.\\
+\bottomrule
+\end{tabularx}
+\caption{Fonctionnalités principales par domaine}
+\label{tab:fonctionnalites}
+\end{table}
+
+Deux modules --- \emph{radiologie assistée par IA} et \emph{application mobile} ---
+sont encore en développement. Ils ne sont pas présentés comme des réalisations
+abouties et ne sont pas décrits dans la suite du rapport.
+
+\section{Conclusion}
+
+Ce chapitre a posé le \emph{pourquoi} de MediAssist. Il est parti d'un constat --- la
+dispersion des outils d'un cabinet médical et les quatre difficultés qui en
+découlent --- pour formuler une problématique claire : centraliser le parcours du
+patient et la coordination de l'équipe. Il a ensuite présenté la solution : une
+application web unique qui rassemble l'information autour du dossier du patient,
+répond point par point à chaque difficulté, et s'enrichit de deux assistants
+intelligents et d'un référentiel national des médicaments. Le planning sur huit
+semaines, l'organisation des utilisateurs et les cinq domaines fonctionnels ont
+complété ce panorama. Le chapitre suivant analysera les besoins du cabinet, puis
+détaillera l'architecture technique qui porte cette solution.

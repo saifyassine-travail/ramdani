@@ -1,0 +1,56 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% PAGE DE GARDE
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{titlepage}
+\thispagestyle{empty}
+\definecolor{coverblue}{HTML}{0069B9}
+\begin{tikzpicture}[remember picture,overlay,every node/.style={font=\sffamily}]
+  \node[anchor=north west,inner sep=0] at ([xshift=36pt,yshift=-13pt]current page.north west)
+    {\includegraphics[width=523pt]{parties/entete_page_de_garde.png}};
+
+  \node[anchor=north,align=center,text width=530pt,inner sep=0] at ([yshift=-84pt]current page.north)
+    {{\fontsize{15}{18}\selectfont\bfseries DÉPARTEMENT MATHÉMATIQUES ET INFORMATIQUE}};
+
+  \node[anchor=north,align=center,text width=500pt,inner sep=0] at ([yshift=-127pt]current page.north)
+    {{\color{coverblue}\fontsize{25}{28}\selectfont\bfseries Rapport du\\Stage Ingénieur}};
+
+  \node[anchor=north,align=center,text width=530pt,inner sep=0] at ([yshift=-224pt]current page.north)
+    {{\color{coverblue}\fontsize{18}{22}\selectfont\bfseries Filière :}\\[5pt]
+     {\color{coverblue}\fontsize{14}{18}\selectfont\bfseries « Ingénierie Informatique : Cybersécurité et Confiance Numérique »}\\[5pt]
+     {\color{coverblue}\fontsize{22}{26}\selectfont\bfseries II-CCN}};
+
+  \draw[coverblue,line width=2.3pt] ([xshift=46pt,yshift=-325pt]current page.north west)
+    rectangle ([xshift=555pt,yshift=-426pt]current page.north west);
+  \node[align=center,text width=470pt,inner sep=0] at ([yshift=-375pt]current page.north)
+    {{\fontsize{20}{24}\selectfont\bfseries MediAssist}\\[7pt]
+     {\fontsize{12}{15}\selectfont\bfseries Conception et réalisation d'une application web de gestion de cabinet médical, avec résumé intelligent du dossier patient et rappels WhatsApp}};
+
+  \node[anchor=north,align=center,text width=510pt,inner sep=0] at ([yshift=-440pt]current page.north)
+    {{\fontsize{14}{17}\selectfont\bfseries Lieu du stage : ………………………………………………}};
+
+  \draw[line width=0.5pt] ([xshift=254pt,yshift=-468pt]current page.north west)
+    rectangle ([xshift=340pt,yshift=-531pt]current page.north west);
+  \node[anchor=north,align=center,text width=80pt,inner sep=0] at ([yshift=-473pt]current page.north)
+    {{\fontsize{10}{12}\selectfont\bfseries « Logo\\entreprise »}};
+
+  \node[anchor=north,align=center,text width=500pt,inner sep=0] at ([yshift=-546pt]current page.north)
+    {{\fontsize{14}{17}\selectfont\bfseries Soutenu le jj/mm/2026}};
+
+  \draw[coverblue,line width=2.3pt] ([xshift=40pt,yshift=-585pt]current page.north west)
+    rectangle ([xshift=555pt,yshift=-695pt]current page.north west);
+  \node[anchor=north west,align=left,text width=215pt,inner sep=0] at ([xshift=54pt,yshift=-591pt]current page.north west)
+    {{\fontsize{14}{17}\selectfont\bfseries\underline{Réalisé par :}}\\[13pt]
+     {\fontsize{13}{17}\selectfont Saif Yassine TOUIL}};
+  \node[anchor=north west,align=left,text width=215pt,inner sep=0] at ([xshift=370pt,yshift=-591pt]current page.north west)
+    {{\fontsize{14}{17}\selectfont\bfseries\underline{Soutenu devant :}}\\[13pt]
+     {\fontsize{13}{17}\selectfont Membres de Jury}};
+
+  \node[anchor=north,align=center,text width=500pt,inner sep=0] at ([yshift=-719pt]current page.north)
+    {{\fontsize{14}{17}\selectfont\bfseries Année Universitaire : 2026-2027}};
+
+  \node[anchor=north west,inner sep=0] at ([xshift=42pt,yshift=-739pt]current page.north west)
+    {\includegraphics[width=511pt]{parties/pied_page_de_garde.png}};
+\end{tikzpicture}
+\null
+\end{titlepage}
+

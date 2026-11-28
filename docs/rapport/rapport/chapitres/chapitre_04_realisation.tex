@@ -1,0 +1,237 @@
+\chapter{Réalisation et résultats}\label{ch:ui}\label{ch:demo}\label{ch:tests}
+
+% Les sources TikZ et les PDF vectoriels restent dans figures/chapitre_04.
+% La largeur peut être adaptée par figure ; aucune hauteur fixe ne réduit les schémas détaillés.
+\newcommand{\schemaChapitreQuatre}[4][\linewidth]{%
+  \begin{figure}[htbp]
+    \centering
+    \includegraphics[width=#1]{figures/chapitre_04/#2.pdf}
+    \caption{#3}\label{#4}
+  \end{figure}}
+
+\section{Introduction}
+Ce chapitre examine la mise en œuvre des modules de MediAssist à partir des routes, des contrôleurs, des services et des parcours du client web. Les captures des interfaces ne peuvent pas être diffusées selon les règles de confidentialité de l'entreprise d'accueil. Des schémas vectoriels décrivent donc les entrées, les traitements et les résultats sans reproduire l'application ni exposer des dossiers de patients. Le texte distingue les fonctionnalités présentes dans le code, les contrôles exécutés et les comportements dont la validation dépend encore d'un environnement complet.
+
+\section{Authentification et gestion des profils}
+\subsection{Initialisation, connexion et sessions}\label{sec:comptes}
+Au premier lancement, le client consulte l'état d'installation. Tant que la table des utilisateurs est vide, la procédure de configuration permet de créer le premier administrateur ; une nouvelle tentative est refusée dès qu'un compte existe. Le formulaire impose un nom, une adresse électronique unique et un mot de passe confirmé. Après création, le serveur renvoie un jeton Sanctum, ce qui permet de poursuivre la configuration avec la session ouverte.
+
+Pour une connexion ordinaire, le client transmet l'adresse électronique et le mot de passe à Laravel. Le contrôleur vérifie ces identifiants et, en l'absence de second facteur actif, émet un jeton associé au nom de l'appareil. Lorsque le second facteur est activé, il renvoie d'abord un défi temporaire sans jeton. Le formulaire demande alors un code TOTP ou un code de récupération ; le jeton n'est remis qu'après validation du défi. L'enrôlement lui-même comporte une étape de préparation et une confirmation par un premier code valide. La figure~\ref{fig:ch4-connexion} rend visibles ces deux branches du parcours.
+\schemaChapitreQuatre{01_connexion}{Connexion au compte et branche conditionnelle du second facteur.}{fig:ch4-connexion}
+
+Les appels métier présentent ensuite le jeton aux routes protégées. La déconnexion supprime uniquement le jeton en cours, tandis que la commande de déconnexion générale retire les jetons de tous les appareils du compte. La consultation du profil utilise l'identité authentifiée ; sa mise à jour enregistre notamment le nom, les coordonnées, la spécialisation et les éléments professionnels après validation. Le fonctionnement des contrôles de sécurité, notamment les limites de débit, est développé au chapitre~\ref{ch:secu}.
+
+\subsection{Rôles, permissions et indicateurs de profil}
+L'administrateur attribue aux membres du cabinet un rôle et une liste de permissions. Le client adapte la navigation et interdit le rendu des pages non autorisées. Des groupes de routes Laravel contrôlent aussi les permissions des patients, médicaments, analyses, stocks, paramètres ou statistiques ; les opérations d'administration utilisent le rôle administrateur. Toutes les routes n'appliquent cependant pas le même niveau de granularité : les parcours de rendez-vous, par exemple, sont majoritairement accessibles après authentification, tandis que certaines modifications financières demandent un rôle précis. Il faut donc décrire les autorisations module par module.
+
+La page de profil affiche quatre indicateurs, mais elle n'interroge pas les statistiques du cabinet pour les alimenter. Les nombres de patients traités et de rendez-vous mensuels ainsi que le taux de satisfaction sont définis dans le composant ; les années d'expérience proviennent du profil avec une valeur de repli. Ces affichages ne sont pas des résultats mesurés et ne sont pas réutilisés dans l'évaluation fonctionnelle.
+
+\section{Tableaux de bord et statistiques}
+\subsection{Tableau de la journée et espace médecin}
+L'accueil charge les rendez-vous d'une date choisie en appelant l'API avec cette date. Laravel récupère les visites avec leur patient, leur description clinique et leurs médicaments, puis les regroupe selon les états enregistrés. Le client les répartit dans les colonnes \emph{Programmé}, \emph{Salle d'attente}, \emph{En préparation}, \emph{En consultation}, \emph{Terminé} et \emph{Annulé}. La navigation quotidienne s'appuie sur ce chargement ; le calendrier interroge séparément les nombres de rendez-vous par date du mois. Un changement d'état actualise la liste, et le client force un nouveau chargement lorsque le serveur vient d'attribuer un numéro de passage.
+
+Le tableau constitue également un point d'entrée vers la création d'un patient ou d'un rendez-vous, le report, la saisie rapide des constantes et la consultation d'une visite terminée. Ces actions n'effectuent pas toutes le même traitement : le déplacement d'une carte change son état, tandis qu'un dépôt sur une carte de la même colonne change l'ordre de passage. La section consacrée à la file d'attente détaille cette distinction.
+
+L'espace médecin charge les rendez-vous du jour avec les informations cliniques nécessaires. Il identifie le patient en consultation, les patients en attente ou en préparation, les visites terminées et les prochaines visites. Pour le patient courant, le contrôleur récupère aussi un historique récent et les constantes déjà enregistrées. Les actions de navigation permettent de prendre le suivant, de revenir à un patient terminé ou de clore une consultation. Le nombre de patients de la journée et la recette affichée proviennent de cette même sélection de rendez-vous.
+
+La recette journalière est la somme du champ \texttt{payement} des rendez-vous terminés, et non une somme démontrée de règlements bancaires. La durée moyenne utilise d'abord les horodatages de début et de fin de consultation. Si ceux-ci sont absents, le contrôleur emploie l'écart entre création et dernière modification de la visite ; les durées nulles ou supérieures à quatre heures sont exclues. Cette valeur de repli ne mesure donc pas toujours la durée clinique effective. La ventilation par mode de paiement compare, quant à elle, un champ de mutuelle à des libellés de moyens de paiement : elle ne constitue pas un indicateur fiable.
+
+\subsection{Indicateurs généraux et pilotage du cabinet}
+Le service statistique affiche les volumes de patients et de rendez-vous, les crédits enregistrés, les tendances de fréquentation et de recettes ainsi que la répartition démographique des patients ayant une date de naissance renseignée. La figure~\ref{fig:ch4-statistiques} montre la séparation entre agrégation générale et pilotage. La construction des séries, leurs horizons temporels, le cache et la distinction entre chiffres mesurés et valeurs d'illustration sont détaillés au chapitre~\ref{ch:donnees-pilotage}.
+\schemaChapitreQuatre{02_statistiques}{Sources, agrégations et restitution des statistiques du cabinet.}{fig:ch4-statistiques}
+
+Le volet de pilotage compare le nombre de rendez-vous des trente derniers jours à celui des trente jours précédents. Son taux de présence divise les visites terminées par la somme des visites terminées et annulées ; il reste indéfini si aucune visite n'est clôturée. Le montant encaissé sur la période reprend les \texttt{payement} des visites terminées. La part de patients revenus compare les patients ayant au moins deux visites terminées à ceux qui en ont au moins une. Les répartitions de charge par jour de semaine et par heure utilisent les quatre-vingt-dix derniers jours, l'heure n'étant disponible que si le créneau a été saisi.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Origine et portée des principaux indicateurs du pilotage.}\label{tab:ch4-indicateurs}
+\begin{tabularx}{\textwidth}{p{3.0cm} X X}
+\toprule
+\textbf{Indicateur} & \textbf{Calcul dans le backend} & \textbf{Portée}\\
+\midrule
+Présence & Visites terminées divisées par terminées plus annulées, sur trente jours & Ne mesure pas les visites encore programmées\\
+Patients revenus & Au moins deux visites terminées parmi les patients ayant au moins une visite terminée & Proportion historique, sans causalité attribuée\\
+Encaissement & Somme de \texttt{payement} sur les visites terminées de la période & Champ de visite, pas journal indépendant des règlements\\
+Crédits & Somme des \texttt{credit} positifs et nombre de patients concernés & Dépend de la mise à jour correcte du reste dû\\
+Charge horaire & Nombre de visites par heure de début sur quatre-vingt-dix jours & Exclut les créneaux dont l'heure est absente\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+La page statistique propose en outre une plage d'années disponible, des graphiques filtrés par année ou par mois, et un tableau de visites paginé et triable selon la date, le patient ou les montants. Les graphiques ciblés calculent le nombre de visites terminées et leur recette, mais le crédit est sommé sur les rendez-vous de la période quel que soit leur état. Le total global de patients inclut les dossiers archivés puisque le contrôleur utilise un comptage non filtré ; cet indicateur doit donc être lu comme un volume enregistré, et non comme l'effectif actif du cabinet. Aucun test de charge ou gain de performance n'est déduit de l'existence du cache.
+
+\section{Gestion des patients et dossiers médicaux}
+\subsection{Enregistrement, recherche et archivage}
+Le formulaire de création transmet les informations administratives et médicales à \texttt{PatientController::store}. Le serveur vérifie notamment le nom, la naissance, le sexe, le téléphone et l'identifiant requis selon l'âge. Pour un mineur, il conserve la CIN du responsable et éventuellement le lien de parenté ; pour un adulte, il conserve la CIN propre au patient. Les valeurs sont normalisées avant l'enregistrement et le dossier est créé comme actif. La modification suit le même principe, avec un contrôle d'unicité qui exclut le dossier modifié.
+
+La liste des patients est paginée par groupes de trente. Elle peut être triée par nom, naissance, création ou dernière visite ; les filtres portent sur le sexe, la mutuelle, le groupe sanguin, une tranche d'âge et l'existence d'un crédit. La recherche textuelle interroge le nom, la CIN, la CIN du responsable, le téléphone et l'adresse électronique. Les dossiers archivés sont consultés par un filtre séparé ; l'action d'archivage inverse un indicateur et ne supprime aucune visite. La figure~\ref{fig:ch4-dossier} situe la liste et le dossier dans un même cycle de travail.
+\schemaChapitreQuatre{03_dossier_patient}{Cycle de consultation et de suivi d'un dossier patient.}{fig:ch4-dossier}
+
+\subsection{Dossier médical longitudinal}
+La fiche patient associe aux données administratives les allergies, les maladies chroniques, les notes, le groupe sanguin et, lorsque cela s'applique, la date des dernières règles. À l'ouverture du dossier, Laravel renvoie les rendez-vous du patient, ordonnés pour l'affichage, ainsi que la dernière et la prochaine visite obtenues par les relations du modèle. L'utilisateur peut ainsi relier la situation actuelle aux consultations précédentes. D'autres appels donnent accès à l'historique des descriptions cliniques ou aux derniers médicaments prescrits ; cette dernière opération sélectionne la visite la plus récente possédant des médicaments.
+
+Chaque visite conserve également son prix, la prise en charge signalée, le montant payé et le crédit éventuel. La fiche permet de préparer une facture imprimable, un rendez-vous de contrôle, un certificat, l'impression des derniers médicaments et une demande de résumé médical. Les certificats et les métadonnées des documents joints sont récupérés par des routes dédiées. Cette composition de plusieurs relations et appels explique pourquoi le dossier est longitudinal : il ne s'agit pas d'un formulaire unique, mais d'une vue sur des événements médicaux et administratifs enregistrés au fil des visites.
+
+\subsection{Lecture de la CIN et préremplissage}
+Depuis le formulaire patient, une image de la carte est envoyée en multipart à une route du serveur Next.js. Cette route transmet le fichier au service d'extraction Django et renvoie sa réponse JSON au navigateur. Le service valide le format et la taille, exécute le moteur OCR configuré, extrait les champs et prépare une image recadrée de la photographie. Une validation par champ accompagne la réponse. Si le moteur principal est inaccessible, le répartiteur peut recourir au moteur OCR secondaire ; un échec d'extraction reste signalé. Une autre route Laravel d'extraction existe dans l'API, mais elle n'est pas celle appelée par ce formulaire.
+
+Le client renseigne les champs reconnus dans le formulaire sans écraser une valeur existante lorsque l'extraction ne fournit pas le champ correspondant. Il invite l'utilisateur à vérifier les informations avant l'enregistrement : l'OCR réduit la saisie, mais ne transforme pas une reconnaissance incertaine en identité validée. Le service d'extraction accepte les images JPEG et PNG dans la limite de 10~Mo sur ce parcours. La figure~\ref{fig:ch4-ocr} distingue le relais Next.js, le traitement spécialisé et la correction humaine.
+\schemaChapitreQuatre{12_ocr_cin}{Transmission d'une image CIN, extraction structurée et vérification humaine.}{fig:ch4-ocr}
+
+\section{Rendez-vous, calendrier et file d'attente}
+\subsection{Planification et report}
+La planification commence par le choix d'un patient, d'une date et du type \emph{Consultation} ou \emph{Contrôle}. Le backend possède deux contrats de création : l'un reçoit une date et un type directement, l'autre emploie les champs du formulaire détaillé. Ils utilisent les paramètres de l'utilisateur pour attribuer un prix de consultation ou de contrôle par défaut et créent un rendez-vous à l'état \emph{Programmé}. Les deux chemins ne vérifient toutefois pas de manière identique le jour fermé ni le créneau horaire ; le résultat à retenir est l'existence de ces contrôles, avec une cohérence à renforcer entre les contrats. Une réservation dans le passé est explicitement refusée par le contrat simplifié.
+
+Le calendrier demande le nombre de rendez-vous par jour pour le mois affiché. Le composant de report propose demain, sept jours, un mois, trois mois ou un choix manuel ; il utilise l'occupation mensuelle pour guider la nouvelle date et transmet ensuite une mise à jour du rendez-vous. Le contrôle de fermeture du cabinet est exécuté lors de la mise à jour d'une date. Un contrôle peut également être planifié depuis le dossier patient : sans date fournie, le backend vise trois mois plus tard, décale le dimanche et passe les jours fermés rencontrés. Les raccourcis du formulaire et cette programmation automatique ne suivent pas exactement la même logique. La figure~\ref{fig:ch4-planification} présente les opérations de création et de report sans les confondre.
+\schemaChapitreQuatre{13_planification}{Création d'une visite, consultation de l'occupation et report de date.}{fig:ch4-planification}
+
+\subsection{États, numéros de passage et réorganisation}
+Le tableau quotidien représente six états, dont une zone d'annulation. Un glisser-déposer vers une autre colonne demande un changement d'état ; un dépôt sur une carte de la même colonne demande une réorganisation. Lorsqu'un rendez-vous entre dans la file, \texttt{updateStatus} attribue un \texttt{queue\_number} à partir du maximum déjà utilisé pour sa journée. Le numéro est conservé dans les étapes de préparation, consultation et clôture, puis retiré si le rendez-vous retourne à l'état programmé ou est annulé. La route de réordonnancement renumérote, dans une transaction, les identifiants reçus par le client.
+
+La figure~\ref{fig:ch4-etats} montre les états que l'application utilise pour suivre le passage du patient. Elle décrit le parcours usuel et quelques sorties vers \emph{Annulé} ; elle ne représente pas une machine à états imposée à toutes les routes. Le client limite la capacité de la préparation à deux patients et celle de la consultation à un patient. La route de déplacement de l'accueil refuse elle aussi une entrée en consultation si une autre consultation est déjà active pour le jour courant. Les actions propres à l'espace médecin enregistrent directement certains changements sans appliquer uniformément cette garde. Cette différence empêche de déduire une règle universelle de l'apparence du tableau.
+\schemaChapitreQuatre{04_etats_rendez_vous}{États du rendez-vous dans le parcours usuel ; les transitions ne sont pas centralisées.}{fig:ch4-etats}
+
+Le client met la carte à jour immédiatement, puis synchronise avec le serveur ; en cas d'échec il recharge les rendez-vous. Une confirmation supplémentaire intervient dans l'interface avant de terminer une visite sans description, diagnostic ni médicament. Le serveur n'applique pas partout cette condition. L'annulation laisse la visite dans le système avec son état ; une remise dans le flux est possible par un nouveau changement d'état. La figure~\ref{fig:ch4-file} distingue les trois opérations souvent confondues : déplacer une carte, attribuer un ticket et réordonner les tickets.
+\schemaChapitreQuatre{14_file_attente}{Différence entre changement d'état, attribution et réordonnancement des numéros.}{fig:ch4-file}
+
+\section{Consultation médicale}
+\subsection{Ouverture du dossier de consultation}
+L'ouverture d'une consultation interroge \texttt{showEditData} pour charger le rendez-vous, le patient, la description clinique, les médicaments et les analyses déjà associés. Elle fournit également les produits actifs du catalogue et les examens disponibles pour compléter le plan de traitement. Un appel distinct récupère la visite antérieure du même patient avec sa date, ses observations, ses médicaments et ses examens. Le professionnel peut en reprendre une ligne de médicament ou une demande d'analyse, ce qui accélère la saisie tout en laissant la nouvelle consultation indépendante de l'ancienne.
+
+\subsection{Observations, constantes et traitement}
+Le formulaire regroupe la description du cas, le diagnostic, les notes, le poids, la taille en centimètres, la température, le pouls, la tension artérielle et la saturation en oxygène. Des mesures personnalisées proviennent des paramètres du cabinet ; la date des dernières règles est conservée dans le dossier patient lorsqu'elle est transmise. L'historique des descriptions cliniques sert aussi à proposer des formulations déjà enregistrées. Ces informations peuvent être saisies depuis la consultation ou, pour une partie des constantes, depuis l'action rapide de la colonne \emph{En préparation}.
+
+L'enregistrement de \texttt{PUT /appointments/\{id\}/details} valide les bornes numériques, les identifiants de médicaments et d'analyses, et les numéros d'ordonnance ou de demande. Le contrôleur ouvre une transaction, met à jour le diagnostic et la description clinique, puis reconstruit les lignes de prescription et d'analyse. Les modifications sont validées ensemble ou annulées en cas d'erreur. La figure~\ref{fig:ch4-consultation} sépare l'entrée clinique de ces écritures associées.
+\schemaChapitreQuatre{05_consultation}{Chargement des antécédents, saisie clinique et transaction d'enregistrement.}{fig:ch4-consultation}
+
+La finalisation est une action distincte de l'enregistrement des détails : elle modifie l'état du rendez-vous et renseigne, selon la route utilisée, la fin de consultation. Les champs cliniques vides sont filtrés avant certaines mises à jour. Effacer visuellement une valeur ne garantit donc pas son effacement en base ; une correction de dossier exige une vérification du résultat relu.
+
+\section{Ordonnances, analyses et documents médicaux}
+\subsection{Ordonnances et demandes d'analyses}
+Le plan de traitement d'une visite est organisé en ordonnances numérotées. Le client permet d'ajouter plusieurs lignes, de rechercher un médicament dans le catalogue et, si nécessaire, de saisir un nom libre. Lors de l'enregistrement, Laravel réutilise un produit homonyme ou crée une entrée locale, puis associe chaque médicament à la visite et à son numéro d'ordonnance. Les lignes sont reconstruites dans la transaction afin que le même produit puisse figurer dans deux ordonnances distinctes sans duplication à l'intérieur d'une même ordonnance.
+
+La posologie est saisie par prise du matin, du midi ou du soir, avec une quantité, un moment par rapport au repas et une durée. Le client sérialise la fréquence dans un champ compact, par exemple \texttt{Matin:1,Soir:1;après repas}, et sait relire ce format ainsi que d'anciens formats. L'aperçu d'impression transforme ces données en consignes lisibles. Cette restitution est importante : le format stocké ne doit pas être présenté tel quel comme instruction au patient. Le panneau de visite précédente n'applique toutefois pas toujours la même mise en forme.
+
+Les demandes d'analyses suivent un mécanisme parallèle. Le praticien choisit des examens dans le catalogue, peut les regrouper en plusieurs demandes numérotées et les associe à la même consultation. L'enregistrement remplace les associations antérieures par les lignes transmises, puis l'aperçu prépare un document imprimable. La figure~\ref{fig:ch4-prescription} distingue les deux collections liées au rendez-vous et leur sortie documentaire.
+\schemaChapitreQuatre{06_prescription}{Persistance de plusieurs ordonnances et demandes d'analyses pour une visite.}{fig:ch4-prescription}
+
+Le catalogue d'analyses est organisé par type et département. La recherche interroge ces deux champs ; les favoris remontent dans les sélections. Les opérations d'ajout, de modification, d'archivage, de restauration et de suppression sont exposées par l'API. Le module aide à composer une demande d'examen ; il ne reçoit pas de résultats biologiques structurés d'un laboratoire. La relation inverse déclarée dans le modèle d'analyse n'utilise pas le même nom de table pivot que celle de la visite : la navigation inverse doit être vérifiée avant de l'employer comme preuve de résultat.
+
+\subsection{Certificats, lettres et pièces jointes}
+Un certificat médical est créé pour un patient avec une date de début, une date de fin et un contenu validés par Laravel. Le client peut préparer ce contenu à partir d'un modèle configurable : il remplace les variables du patient, du médecin, des dates, de la durée et de la ville, puis laisse le texte modifiable avant l'enregistrement. Les certificats d'un patient peuvent être listés, consultés, imprimés ou supprimés. L'impression est effectuée par le navigateur à partir de l'aperçu ; aucune signature électronique n'est établie par ce parcours.
+
+Les lettres libres constituent un module différent : l'éditeur riche enregistre un contenu HTML et un titre, dérivé du texte si l'utilisateur n'en fournit pas. Le document peut être relu, modifié et supprimé, mais le contrôleur ne le rattache pas à un patient. Le dossier patient possède enfin ses propres pièces jointes. Leur dépôt accepte PDF, JPEG, PNG ou WebP jusqu'à 10~Mo ; le serveur compare également le contenu réel au type attendu. Le fichier est conservé sur le disque de l'application et une ligne de métadonnées est associée au patient. Le téléchargement et la suppression recherchent le document sous l'identifiant de ce patient, afin de préserver cette association fonctionnelle.
+
+\subsection{Personnalisation et impression}
+Les paramètres du cabinet conservent des fonds et des dispositions distincts pour ordonnance, facture, certificat et demande d'analyses. Les éditeurs du client permettent de choisir le format du papier et de positionner les éléments du document ; le résultat est enregistré dans les paramètres de l'utilisateur. Lors d'un aperçu, le client charge les données de la visite et ces réglages, prépare la page dans le navigateur, puis déclenche l'impression. La figure~\ref{fig:ch4-impression} explique pourquoi un même document médical peut être imprimé avec plusieurs présentations sans modifier la prescription enregistrée.
+\schemaChapitreQuatre{17_impression}{Association des données de la visite aux réglages enregistrés avant impression.}{fig:ch4-impression}
+
+\section{Médicaments, référentiel et stock}
+\subsection{Catalogue local et référentiel national}
+Le catalogue du cabinet fournit la recherche par nom, dosage, composition ou forme, ainsi que la création et la modification d'une fiche. Une spécialité peut conserver son dosage, sa composition ou DCI, sa classe thérapeutique, son code ATC, son laboratoire, sa forme et ses prix disponibles. Les favoris apparaissent en tête des listes ; l'archivage retire une fiche des sélections actives sans effacer son enregistrement, et la restauration inverse cette action. Les résultats de recherche sont limités pour éviter de charger tout le catalogue à chaque saisie.
+
+Le référentiel national est séparé du catalogue local. Lorsqu'il est disponible, le contrôleur présente les remboursements CNSS et CNOPS, le reste à charge et les équivalents, avec des prix et écarts comparatifs. Il peut importer des produits du référentiel dans le catalogue du cabinet et actualiser ceux déjà liés. La figure~\ref{fig:ch4-referentiel} situe ces fonctions. Les sources, le rapprochement des produits, les calculs de remboursement et les trois niveaux d'équivalence sont détaillés au chapitre~\ref{ch:donnees-pilotage}.
+\schemaChapitreQuatre{15_referentiel}{Rapprochement d'un médicament avec le référentiel de remboursement et d'équivalents.}{fig:ch4-referentiel}
+
+Si le schéma du référentiel n'est pas disponible, l'API indique cette indisponibilité tandis que le catalogue local reste accessible. Les montants dépendent des données importées et de leur date : ils ne démontrent ni un remboursement accordé à un patient donné ni l'actualité des barèmes. De même, un équivalent affiché par similarité de DCI ne vaut pas automatiquement autorisation de substitution clinique.
+
+\subsection{Articles de stock et alertes}
+Le stock suit les consommables avec leur nom, quantité, seuil, unité, fournisseur, prix d'achat et date de péremption. Le serveur valide les quantités non négatives à la création et à la modification. Les boutons d'ajustement envoient un delta positif ou négatif ; la valeur enregistrée est ramenée à zéro si le retrait demandé dépasse la quantité disponible. Le modèle ajoute deux indicateurs calculés : \emph{stock bas} lorsque la quantité atteint ou passe sous le seuil, et \emph{expiration proche} lorsqu'une date de péremption se situe dans les trente jours à venir. Le client distingue aussi les articles déjà périmés.
+
+La liste peut être recherchée, paginée, archivée et réactivée. Ces opérations sont indépendantes des prescriptions : aucune ligne d'ordonnance ne retire automatiquement un article du stock. L'ajustement ne crée pas non plus un journal dédié des mouvements. La figure~\ref{fig:ch4-stock} décrit ainsi un suivi de quantité et d'alertes, et non une traçabilité complète des consommations.
+\schemaChapitreQuatre{07_medicaments_stock}{Saisie, ajustement et signaux de gestion d'un article de stock.}{fig:ch4-stock}
+
+\section{Messagerie interne et notifications}
+\subsection{Échanges entre membres du cabinet}
+La messagerie présente les autres utilisateurs comme interlocuteurs, puis rassemble les échanges par conversation. Le client transmet un texte au destinataire choisi ; Laravel vérifie que celui-ci existe, refuse l'envoi à soi-même et limite le corps du message à deux mille caractères. La consultation d'une conversation récupère les messages des deux sens et marque comme lus ceux reçus par l'utilisateur courant. La figure~\ref{fig:ch4-messagerie} suit cette séquence depuis l'envoi jusqu'au marquage.
+\schemaChapitreQuatre{08_messagerie}{Enregistrement, lecture et suppression d'un message interne.}{fig:ch4-messagerie}
+
+Une suppression \emph{pour soi} ajoute un masquage propre à l'utilisateur, alors que la suppression \emph{pour tous} n'est permise qu'à l'expéditeur. Le compteur global des non-lus ne reprend pas exactement le filtre de masquage des conversations : un écart d'affichage est possible après une suppression locale. La messagerie ne comporte ni pièces jointes ni chiffrement de bout en bout ; elle sert à la coordination interne, pas à la remise d'un document médical signé.
+
+\subsection{Notifications fonctionnelles}
+Les notifications sont un mécanisme distinct des conversations. Des événements de connexion, de création de rendez-vous, de crédit et de sauvegarde peuvent produire une entrée contenant un type, un niveau, un titre et éventuellement un lien vers l'objet concerné. Le contrôleur d'activité renvoie les trente notifications les plus récentes et le nombre de non-lues. Il permet de marquer une entrée ou l'ensemble comme lus. Ces routes sont réservées à l'administrateur et les notifications sont communes au cabinet ; elles ne représentent pas des messages privés adressés à un destinataire unique. La figure~\ref{fig:ch4-notifications} rend visible cette séparation.
+\schemaChapitreQuatre{18_notifications}{Production et consultation des notifications fonctionnelles du cabinet.}{fig:ch4-notifications}
+
+\section{Génération intelligente des résumés médicaux}\label{sec:resume}
+\subsection{Préparation de l'historique clinique}
+Depuis le dossier patient, une demande de résumé est adressée à Laravel avec l'identifiant du patient et, éventuellement, une langue ou une demande de régénération. Le formulaire de requête vérifie l'existence du patient et borne ces options. Le service de préparation charge le patient avec ses visites, constantes, comptes rendus, médicaments, analyses, certificats et métadonnées documentaires. Il écarte les rendez-vous annulés ; il n'exige pas que chaque visite restante soit à l'état \emph{Terminé}. Si aucun rendez-vous exploitable n'est trouvé, la génération est refusée pour dossier insuffisant.
+
+Le prétraitement remet les consultations dans l'ordre chronologique, rassemble diagnostic, constantes, notes cliniques, actes, prescriptions, analyses et comptes rendus, et calcule notamment l'indice de masse corporelle lorsque poids et taille sont disponibles. Les noms des actes sont conservés pour leur sens clinique, mais leurs prix n'entrent pas dans la charge destinée à la synthèse. Les doublons exacts de médicaments sont réduits au sein d'une même consultation, sans fusionner artificiellement les traitements de visites différentes.
+
+L'étape suivante construit explicitement les champs autorisés. Les identifiants administratifs ne sont pas transmis comme tels ; une référence pseudonyme représente le dossier et certains motifs d'identification dans les textes libres sont masqués. La date des dernières règles est exprimée par une durée relative. Cette réduction est une mesure de minimisation, pas une garantie absolue sur un texte libre saisi par un humain. La figure~\ref{fig:ch4-resume} met en évidence que la lecture de PostgreSQL et la préparation de la charge sont effectuées par Laravel avant l'appel à Django ; le service de résumé Django ne se connecte pas directement à la base du cabinet.
+\schemaChapitreQuatre{09_resume_ia}{Préparation du dossier dans Laravel et appel conditionnel au service de résumé.}{fig:ch4-resume}
+
+\subsection{Génération, contrôle et conservation}
+Laravel calcule une empreinte stable de la charge préparée. En l'absence de régénération forcée, un résumé déjà achevé pour ce patient et cette même empreinte est renvoyé sans nouvel appel au service Django. Sur un nouveau contenu, une tentative est enregistrée à l'état \emph{pending}, puis le client HTTP transmet la charge au service spécialisé. Django vérifie d'abord les données reçues, valide leur structure, construit le prompt et appelle le fournisseur de modèle configuré. La sortie est soumise à une validation structurée ; une réponse incorrecte peut conduire à une nouvelle tentative contrôlée ou à une erreur.
+
+À son retour, Laravel enregistre soit un résumé \emph{completed} avec ses métadonnées, soit une tentative \emph{failed} accompagnée d'un code d'erreur. Le contenu du résumé est conservé dans un attribut chiffré. La consultation ultérieure du dernier résultat utilise une route de lecture qui ne rappelle pas Django ; l'historique peut aussi être supprimé. La figure~\ref{fig:ch4-resume-cache} distingue les chemins \emph{réutilisé}, \emph{généré} et \emph{échoué}. Le résumé reste une aide à la lecture : sa présentation inclut un avertissement imposant la vérification par un professionnel avant toute décision clinique.
+\schemaChapitreQuatre{16_resume_conservation}{Réutilisation par empreinte, états de tentative et lecture du résumé conservé.}{fig:ch4-resume-cache}
+
+La gestion des indisponibilités convertit les erreurs du service distant ou d'une réponse invalide en message utilisable par le client ; elle ne constitue pas une preuve de qualité médicale. Des tests automatisés couvrent notamment la préparation des données, la réutilisation, la régénération et plusieurs erreurs de communication. Aucun résultat d'évaluation clinique du texte produit n'est disponible dans le dépôt examiné.
+
+\section{Automatisation des rappels WhatsApp}
+\subsection{Sélection et planification}
+L'heure de rappel est conservée dans les paramètres du cabinet, avec une valeur par défaut lorsque le réglage n'est pas disponible. Le service de rappels possède son propre planificateur : il vérifie périodiquement l'heure locale et lance le lot lorsque l'heure configurée est atteinte. Il lit directement dans PostgreSQL les rendez-vous du lendemain, à l'exclusion des rendez-vous annulés et des patients archivés. Ce flux est distinct de celui du résumé IA : il n'emprunte pas Laravel pour lire les visites.
+
+\subsection{Envoi, journal et reprises}
+Pour chaque visite sélectionnée, le service consulte son journal SQLite. La présence d'un enregistrement pour cet identifiant empêche un nouvel envoi. Sinon, il normalise le téléphone ; un numéro inutilisable produit un échec local. L'appel WhatsApp utilise un modèle de message préalablement approuvé, alimenté par le prénom et la date du rendez-vous. Le service traite différemment l'acceptation HTTP, les erreurs permanentes et les erreurs temporaires : seules ces dernières restent sans enregistrement afin de permettre un nouvel essai au prochain passage du planificateur. La figure~\ref{fig:ch4-rappels} retrace ces décisions.
+\schemaChapitreQuatre{10_rappels}{Sélection des visites, contrôle du journal et issues d'un rappel WhatsApp.}{fig:ch4-rappels}
+
+Le mode de simulation parcourt la sélection sans appeler Meta ni écrire de résultat de remise. Le compteur de simulation décrit ce qui \emph{serait} envoyé et ne prouve pas un envoi réel. De même, l'état local \emph{sent} signifie que l'API a accepté la requête, sans attester la livraison ou la lecture du message par le patient. Une validation de bout en bout dépend du compte et du service externes.
+
+\section{Administration et configuration du cabinet}
+\subsection{Comptes et permissions}
+La gestion des utilisateurs, réservée à l'administrateur, liste les comptes du personnel, crée un compte avec l'un des rôles prévus, modifie son identité ou son rôle, puis peut le supprimer. Une opération distincte enregistre la liste de permissions utilisée par les gardes de navigation et plusieurs groupes de routes. Le contrôleur empêche la suppression de son propre compte administrateur et le retrait du dernier administrateur. Une modification des permissions produit également une notification fonctionnelle. La figure~\ref{fig:ch4-admin} situe cette administration à côté des paramètres, du journal et des sauvegardes.
+\schemaChapitreQuatre{11_administration}{Domaines de paramétrage accessibles depuis l'administration.}{fig:ch4-admin}
+
+\subsection{Paramètres généraux et documents}
+Chaque utilisateur consulte ou modifie ses paramètres de cabinet : coordonnées, horaires, jours ouvrés, affichage, durée des rendez-vous, tarifs des actes, mesures cliniques personnalisées et options de consultation. L'heure des rappels WhatsApp y est enregistrée ; le service de rappels lit ensuite le réglage applicable au cabinet. Les valeurs par défaut et leur persistance sont détaillées au chapitre~\ref{ch:donnees-pilotage}.
+
+Les modèles et dispositions d'impression sont conservés séparément pour les ordonnances, factures, certificats et demandes d'analyses. Le téléversement d'un fond documentaire est validé en type et en taille avant conservation, puis son emplacement est enregistré dans les paramètres. Les éditeurs du client ajustent le papier et la position des éléments ; l'aperçu s'appuie sur ces mêmes données. Ces préférences agissent sur la présentation des documents sans remplacer les données médicales ou financières enregistrées dans la visite.
+
+\subsection{Jours de fermeture et journal d'activité}
+Le calendrier d'administration permet de marquer une date fermée avec un motif et de la rouvrir. La liste des fermetures calcule, pour chaque jour, le nombre de rendez-vous non annulés et non terminés encore programmés. L'administration peut ainsi préparer leur report. La création d'une fermeture ne déplace ni ne supprime ces visites ; le cabinet doit convenir d'une autre date avec les personnes concernées. Les parcours de prise de rendez-vous comportent un contrôle de fermeture, mais leur cohérence doit être consolidée, comme indiqué dans le dossier de vérification.
+
+Le journal d'activité enregistre des événements de connexion et les créations, modifications ou suppressions émises par les observers des patients, rendez-vous, médicaments, analyses et utilisateurs. L'administrateur peut filtrer les entrées par texte, action, utilisateur et période. Il s'agit d'une trace fonctionnelle partielle : les lectures ne sont pas enregistrées et les écritures directes qui ne passent pas par les modèles observés ne produisent pas automatiquement une entrée. Le chapitre~\ref{ch:secu} traite de la portée de cette trace pour la sécurité.
+
+\subsection{Exports et sauvegardes}\label{sec:sauvegardes}
+Un export local peut générer une base SQLite ou une archive CSV à partir des tables de l'application. La sauvegarde distante suit un autre parcours : le service rassemble les dossiers patients et plusieurs relations, sérialise le résultat, chiffre l'archive avec un mot de passe fourni pour l'opération, puis la transmet à Drive. Les opérations de création, consultation de l'historique, liste et suppression des sauvegardes sont réservées à l'administrateur. Un journal et une notification indiquent le résultat de la sauvegarde.
+
+La restauration télécharge l'archive, la déchiffre et remplace les lignes cliniques concernées dans une transaction. Les catalogues globaux ne font pas partie de ce même jeu de données. Les métadonnées de pièces jointes sont présentes, mais les fichiers eux-mêmes ne sont pas intégrés à l'archive. Des relations de prescriptions numérotées ne sont pas reconstituées intégralement par le code actuel. La figure~\ref{fig:ch4-sauvegarde} illustre les deux chemins de sortie et la reprise, tout en distinguant la production d'une archive d'une restauration complète démontrée. Aucun essai de restauration sur un environnement vierge n'a été effectué pour cette mission.
+\schemaChapitreQuatre{19_sauvegarde}{Export local, archive distante et chemin de restauration à valider.}{fig:ch4-sauvegarde}
+
+\section{Fonctions complémentaires et résultats}
+\subsection{Suivi financier et facture imprimable}
+Chaque rendez-vous conserve un type, un montant dans \texttt{payement}, un crédit éventuel et, lorsqu'ils sont renseignés, les actes médicaux associés. Le prix initial vient des paramètres de consultation ou de contrôle ; il peut ensuite être modifié avec la liste des actes. L'option de consultation gratuite sauvegarde le montant précédent avant de le mettre à zéro et le rétablit lorsque l'option est désactivée. Le crédit est enregistré séparément ; une valeur positive peut déclencher une notification. Le dossier patient présente ces informations dans l'historique des visites, ce qui permet de repérer les montants restant dus. Les opérations de modification financière concernées demandent un rôle administrateur ou médecin côté serveur.
+
+La facture est préparée dans le client à partir de la visite, des actes et des paramètres d'impression. L'aperçu retient les actes tarifés, calcule le total présenté et le formule en chiffres et en lettres avant l'impression navigateur. Le dépôt ne montre ni table de factures avec numéro légal, ni registre autonome des règlements, ni passerelle de paiement. Les montants affichés constituent un suivi opérationnel des visites ; ils ne suffisent pas à établir une comptabilité certifiée.
+
+\subsection{Actualités médicales}
+Le module d'actualités rassemble côté serveur des sources institutionnelles, spécialisées et de presse définies dans le contrôleur. Chaque source est interrogée indépendamment et renvoie des articles normalisés avec leur origine et leur date ; une erreur de source est signalée dans l'état de collecte sans empêcher les autres résultats. Le lot est trié, limité et conservé en cache pendant trente minutes. Une option de rafraîchissement invalide ce cache. Le client propose une recherche et des filtres par origine ou catégorie sur les éléments reçus. Le nombre d'articles disponibles dépend donc de la réponse des sites tiers au moment de la collecte ; aucun chiffre issu d'une ancienne démonstration n'est repris comme résultat permanent.
+
+\subsection{Bibliothèque de cas cliniques}
+La bibliothèque de référence est séparée des dossiers de patients du cabinet. Des commandes d'import existent pour les corpus E3C et PMC-Patients ; les cas enregistrés conservent leur source, leur langue, leur licence, leur texte et les entités extraites lorsqu'elles sont disponibles. La route de recherche utilise l'index plein texte PostgreSQL, classe les correspondances et les pagine ; des filtres par langue et par corpus affinent le résultat. La fiche d'un cas permet de consulter son contenu, son origine et sa licence. La présence des commandes et de l'interface démontre la fonctionnalité logicielle, mais le nombre de cas effectivement chargés dépend de la base de l'installation. Ces références ne constituent ni une recommandation clinique automatisée ni une source de données du dossier patient.
+
+\subsection{État des validations}\label{sec:inventaire-tests}
+Une suite Laravel ciblée sur le résumé médical a réussi 71 tests et 205 assertions avec SQLite en mémoire. Elle couvre la préparation, la réutilisation par empreinte et les réponses Django simulées. Les suites Python du résumé et de l'OCR sont présentes mais non exécutées, faute de dépendances locales. Les autres modules sont décrits d'après le code, sans scénario complet rejoué.
+
+\begin{table}[H]
+\centering\small
+\caption{Portée des résultats vérifiés pour cette refonte.}\label{tab:ch4-validation}
+\begin{tabularx}{\textwidth}{p{3.4cm} X}
+\toprule
+\textbf{Ensemble} & \textbf{Élément observé et portée}\\
+\midrule
+Modules métier courants & Routes et composants examinés ; parcours complets à confirmer\\
+Résumé médical Laravel & 71 tests et 205 assertions réussis en environnement isolé\\
+Services Python & Suites présentes ; non exécutées localement\\
+Rappels WhatsApp & Sélection et journal examinés ; livraison non vérifiée\\
+Sauvegarde et restauration & Flux examinés ; reprise complète non testée\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Les trois corrections d'affichage du chapitre historique (constantes, heure d'arrivée et unité de taille) ne sont pas attribuées à cet audit. Les limites sont détaillées dans la matrice et la vérification. Aucune mesure de charge, de qualité clinique ou de couverture globale n'a été réalisée.
+
+\section{Conclusion}
+MediAssist relie accueil, dossier patient, agenda, consultation, prescriptions et suivi administratif. L'OCR, le résumé médical et les rappels sont représentés par des schémas de flux. Les tests exécutés valident un sous-ensemble du résumé ; les autres parcours, la qualité médicale et la restauration requièrent des essais dédiés.

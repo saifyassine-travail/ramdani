@@ -1,0 +1,8 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter*{Conclusion générale}
+\addcontentsline{toc}{chapter}{Conclusion générale}
+
+MediAssist centralise le parcours patient d'un cabinet médical, de l'enregistrement du patient au suivi financier, en passant par la file d'attente, la consultation, les prescriptions et les documents. Il y ajoute un référentiel national des médicaments avec remboursement AMO, un résumé du dossier par un modèle de langage exécuté localement et des rappels WhatsApp, dont le fonctionnement de bout en bout a été confirmé. Son architecture combine Next.js, Laravel, PostgreSQL, Redis et deux services Django. Le parcours complet de l'application sur un jeu de données fictif, illustré au chapitre~\ref{ch:demo}, montre un outil fonctionnel et cohérent du point de vue de l'utilisateur.
+
+Le rapport expose aussi les écarts entre ce fonctionnement et les exigences d'une exploitation réelle : contrôle d'accès absent sur la plupart des routes métier, sessions non durcies, restauration incomplète, absence de tests automatisés. Ces limites orientent les travaux à mener avant toute utilisation avec des données de patients réels, en priorité la protection de l'API et un test complet de sauvegarde et de restauration. \aconfirmer{ajouter l'apport personnel, les difficultés rencontrées et les enseignements tirés du projet}
+

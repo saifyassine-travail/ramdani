@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1840" viewBox="0 0 1600 1840" role="img" aria-labelledby="title desc"><title id="title">MediAssist — diagramme de cas d'utilisation</title><desc id="desc">Acteurs du cabinet, cas d'utilisation et systèmes auxiliaires. Répartition fonctionnelle indicative, permissions configurables.</desc><defs><marker id="extend" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M1 1 L10 6 L1 11" fill="none" stroke="#64748b" stroke-width="1.5"/></marker></defs><style>text{font-family:Segoe UI,Arial,sans-serif;fill:#172033}.case{font-size:18px;text-anchor:middle}.actor{font-size:18px;font-weight:600;text-anchor:middle}.link{fill:none;stroke-width:1.6;stroke-opacity:.65}</style><rect width="1600" height="1840" fill="#f8fafc"/><text x="65" y="64" font-size="34" font-weight="700">MediAssist</text><text x="65" y="98" font-size="21" fill="#64748b">Diagramme de cas d’utilisation • Vue fonctionnelle du projet</text><rect x="390" y="125" width="900" height="1565" rx="20" fill="white" stroke="#cbd5e1" stroke-width="2"/><text x="1255" y="153" text-anchor="end" font-size="17" font-weight="700">SYSTÈME MEDIASSIST</text>
+<path class="link" stroke="#7c3aed" d="M190 300 C340 300,400 351,520 351"/>
+<path class="link" stroke="#7c3aed" d="M190 300 C340 300,400 429,520 429"/>
+<path class="link" stroke="#7c3aed" d="M190 300 C340 300,400 507,520 507"/>
+<path class="link" stroke="#7c3aed" d="M190 300 C340 300,400 1071,520 1071"/>
+<path class="link" stroke="#7c3aed" d="M190 300 C340 300,400 1149,520 1149"/>
+<path class="link" stroke="#7c3aed" d="M190 300 C340 300,400 1461,520 1461"/>
+<path class="link" stroke="#7c3aed" d="M190 300 C340 300,400 1305,520 1305"/>
+<path class="link" stroke="#7c3aed" d="M190 300 C340 300,400 1383,520 1383"/>
+<path class="link" stroke="#0284c7" d="M190 920 C340 920,400 867,520 867"/>
+<path class="link" stroke="#0284c7" d="M190 920 C340 920,400 1227,520 1227"/>
+<path class="link" stroke="#d97706" d="M190 1530 C340 1530,400 195,520 195"/>
+<path class="link" stroke="#d97706" d="M190 1530 C340 1530,400 273,520 273"/>
+<path class="link" stroke="#d97706" d="M190 1530 C340 1530,400 633,520 633"/>
+<path class="link" stroke="#d97706" d="M190 1530 C340 1530,400 711,520 711"/>
+<path class="link" stroke="#d97706" d="M190 1530 C340 1530,400 789,520 789"/>
+<path class="link" stroke="#d97706" d="M190 1530 C340 1530,400 945,520 945"/>
+<path class="link" stroke="#0f766e" d="M1330 1300 C1320 1300,1270 1461,1160 1461"/>
+<path class="link" stroke="#475569" d="M1330 1420 C1320 1420,1270 1539,1160 1539"/>
+<path class="link" stroke="#475569" d="M1330 1540 C1320 1540,1270 1539,1160 1539"/>
+<path class="link" stroke="#475569" d="M1330 1660 C1320 1660,1270 1539,1160 1539"/>
+<text x="435" y="147" font-size="16" font-weight="700" fill="#7c3aed">ACCÈS ET ADMINISTRATION</text>
+<ellipse cx="840" cy="195" rx="320" ry="29" fill="#f8fafc" stroke="#7c3aed" stroke-width="1.6"/><text class="case" x="840" y="201">Se connecter / gérer son profil</text>
+<ellipse cx="840" cy="273" rx="320" ry="29" fill="#f8fafc" stroke="#7c3aed" stroke-width="1.6"/><text class="case" x="840" y="279">Échanger des messages internes</text>
+<ellipse cx="840" cy="351" rx="320" ry="29" fill="#f8fafc" stroke="#7c3aed" stroke-width="1.6"/><text class="case" x="840" y="357">Gérer comptes et permissions</text>
+<ellipse cx="840" cy="429" rx="320" ry="29" fill="#f8fafc" stroke="#7c3aed" stroke-width="1.6"/><text class="case" x="840" y="435">Configurer le cabinet et les fermetures</text>
+<ellipse cx="840" cy="507" rx="320" ry="29" fill="#f8fafc" stroke="#7c3aed" stroke-width="1.6"/><text class="case" x="840" y="513">Sauvegarder / restaurer</text>
+<text x="435" y="585" font-size="16" font-weight="700" fill="#0284c7">DOSSIER ET PRISE EN CHARGE</text>
+<ellipse cx="840" cy="633" rx="320" ry="29" fill="#f8fafc" stroke="#0284c7" stroke-width="1.6"/><text class="case" x="840" y="639">Gérer patients et dossiers</text>
+<ellipse cx="840" cy="711" rx="320" ry="29" fill="#f8fafc" stroke="#0284c7" stroke-width="1.6"/><text class="case" x="840" y="717">Préremplir depuis une CIN</text>
+<ellipse cx="840" cy="789" rx="320" ry="29" fill="#f8fafc" stroke="#0284c7" stroke-width="1.6"/><text class="case" x="840" y="795">Planifier / reporter les rendez-vous</text>
+<ellipse cx="840" cy="867" rx="320" ry="29" fill="#f8fafc" stroke="#0284c7" stroke-width="1.6"/><text class="case" x="840" y="873">Gérer la file et les constantes</text>
+<ellipse cx="840" cy="945" rx="320" ry="29" fill="#f8fafc" stroke="#0284c7" stroke-width="1.6"/><text class="case" x="840" y="951">Saisir paiement et crédit</text>
+<text x="435" y="1023" font-size="16" font-weight="700" fill="#0f766e">CONSULTATION ET PILOTAGE</text>
+<ellipse cx="840" cy="1071" rx="320" ry="29" fill="#f8fafc" stroke="#0f766e" stroke-width="1.6"/><text class="case" x="840" y="1077">Renseigner la consultation</text>
+<ellipse cx="840" cy="1149" rx="320" ry="29" fill="#f8fafc" stroke="#0f766e" stroke-width="1.6"/><text class="case" x="840" y="1155">Prescrire / imprimer les documents</text>
+<ellipse cx="840" cy="1227" rx="320" ry="29" fill="#f8fafc" stroke="#0f766e" stroke-width="1.6"/><text class="case" x="840" y="1233">Gérer médicaments, analyses et stock</text>
+<ellipse cx="840" cy="1305" rx="320" ry="29" fill="#f8fafc" stroke="#0f766e" stroke-width="1.6"/><text class="case" x="840" y="1311">Consulter les statistiques</text>
+<ellipse cx="840" cy="1383" rx="320" ry="29" fill="#f8fafc" stroke="#0f766e" stroke-width="1.6"/><text class="case" x="840" y="1389">Consulter cas de recherche et actualités</text>
+<ellipse cx="840" cy="1461" rx="320" ry="29" fill="#f8fafc" stroke="#0f766e" stroke-width="1.6"/><text class="case" x="840" y="1467">Générer un résumé du dossier</text>
+<ellipse cx="840" cy="1539" rx="320" ry="29" fill="#f8fafc" stroke="#0f766e" stroke-width="1.6"/><text class="case" x="840" y="1545">Envoyer les rappels du lendemain</text>
+<path d="M1160 711 H1210 V633 H1160" fill="none" stroke="#64748b" stroke-dasharray="6 5" marker-end="url(#extend)"/><text x="1225" y="672" font-size="14" transform="rotate(90 1225 672)">«extend»</text>
+<g stroke="#7c3aed" stroke-width="2.5" fill="none"><circle cx="165" cy="255" r="13" fill="#f8fafc"/><path d="M165 268 V303 M141 283 H189 M165 303 L143 329 M165 303 L187 329"/></g><text class="actor" x="165" y="355">Médecin / administrateur</text>
+<g stroke="#0284c7" stroke-width="2.5" fill="none"><circle cx="165" cy="875" r="13" fill="#f8fafc"/><path d="M165 888 V923 M141 903 H189 M165 923 L143 949 M165 923 L187 949"/></g><text class="actor" x="165" y="975">Infirmier / infirmière</text>
+<g stroke="#d97706" stroke-width="2.5" fill="none"><circle cx="165" cy="1485" r="13" fill="#f8fafc"/><path d="M165 1498 V1533 M141 1513 H189 M165 1533 L143 1559 M165 1533 L187 1559"/></g><text class="actor" x="165" y="1585">Réceptionniste</text>
+<rect x="1340" y="1268" width="220" height="64" rx="10" fill="white" stroke="#0f766e" stroke-width="2.5"/><text class="actor" x="1450" y="1306">Ollama local</text>
+<rect x="1340" y="1388" width="220" height="64" rx="10" fill="white" stroke="#475569" stroke-width="2.5"/><text class="actor" x="1450" y="1426">Déclencheur horaire</text>
+<rect x="1340" y="1508" width="220" height="64" rx="10" fill="white" stroke="#475569" stroke-width="2.5"/><text class="actor" x="1450" y="1546">Meta WhatsApp</text>
+<rect x="1340" y="1628" width="220" height="64" rx="10" fill="white" stroke="#475569" stroke-width="2.5"/><text class="actor" x="1450" y="1666">Patient destinataire</text>
+<rect x="65" y="1730" width="1470" height="80" rx="12" fill="#e2e8f0"/><text x="85" y="1757" font-size="16">Triangle vide : héritage vers l’acteur parent • «extend» : préremplissage CIN facultatif</text><text x="85" y="1785" font-size="16">Le médecin hérite de l’infirmier ; l’infirmier hérite du réceptionniste. Le médecin est aussi administrateur.</text></svg>

@@ -1,0 +1,26 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Technologies utilisées}\label{ch:techno}
+
+Les versions proviennent des fichiers de dépendances (\code{composer.json}, \code{package.json}, \code{requirements.txt}, Dockerfiles) ; ce sont des contraintes déclarées, pas nécessairement les versions installées.
+
+\begin{longtable}{p{2.6cm} p{6.3cm} p{5cm}}
+\toprule
+\textbf{Couche} & \textbf{Technologies} & \textbf{Rôle}\\
+\midrule
+\endhead
+Backend & PHP \(\geq\) 8.2 (image \code{php:8.4-fpm}), Laravel 12 & API, validation, ORM\\
+Authentification & Laravel Sanctum 4.2 & Jetons d'API\\
+Frontend & Next.js 15.5.4, React, TypeScript 5 & Pages et logique d'interface\\
+Interface & Tailwind CSS 3.4, Radix UI, Lucide, Recharts, Tiptap 2.27 & Styles, composants, graphiques, éditeur de lettres\\
+Base principale & PostgreSQL 16 & Relations, \code{ILIKE}, plein texte, schéma \code{med\_ref}\\
+Cache & Redis (\code{redis:alpine}) & Cache applicatif\\
+Résumé & Python 3.12, Django 5, psycopg2, Ollama (\code{qwen2.5:7b}) & Lecture du dossier, pseudonymisation, génération\\
+Rappels & Python 3.12, Django 5, APScheduler 3, requests, psycopg2, SQLite & Planification, lecture PostgreSQL, envoi, journal\\
+Intégrations & Socialite 5, Google API Client 2.19, Meta WhatsApp Cloud API & Drive et rappels\\
+Infrastructure & Docker Compose, Nginx, Gunicorn & Assemblage, entrée HTTP\\
+\bottomrule
+\caption{Technologies par couche}
+\end{longtable}
+
+Quelques précisions : Octane est installé, alors que le Dockerfile courant lance PHP-FPM ; Dompdf est une dépendance, mais les aperçus d'ordonnances, certificats et factures déclenchent l'impression du navigateur. Une dépendance déclarée n'est pas une réalisation utilisée.
+

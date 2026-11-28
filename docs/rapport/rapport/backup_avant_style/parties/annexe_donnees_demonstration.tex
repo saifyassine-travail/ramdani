@@ -1,0 +1,10 @@
+\chapter{Données de démonstration et captures}
+Les captures du chapitre~\ref{ch:demo} sont reproductibles à partir du dépôt :
+\begin{itemize}[noitemsep]
+  \item données : seeders \code{TodayBoardSeeder} puis \code{ReportDemoSeeder} (patients marqués \code{[SIMULATION]} dans leurs notes) ; corpus E3C importé par \code{php artisan research:import-e3c} ;
+  \item captures : scripts \code{scripts/screenshots/shoot.js} (pages, onglets et défilement) et \code{extras.js} (dialogues, menus contextuels, aperçus), qui pilotent Chrome avec \code{puppeteer-core} après une connexion manuelle ;
+  \item jeu complet : 91 images dans \code{docs/screenshots/}, dont une sélection est reprise dans ce rapport.
+\end{itemize}
+
+Toutes les données visibles sont fictives, à l'exception du nom et de l'adresse e-mail du compte administrateur. Les captures de l'onglet \emph{Documents} montrant les coordonnées réelles du cabinet n'ont pas été reprises.
+

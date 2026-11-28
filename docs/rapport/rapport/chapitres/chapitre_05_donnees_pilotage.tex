@@ -1,0 +1,385 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Chapitre 5 — Ingénierie des données, pilotage et personnalisation de MediAssist
+% Les schémas sont générés par chap3/render-schemas.cjs ; chaque fait
+% provient du code du dépôt (contrôleurs, migrations, scripts de scrape).
+% La sécurité fait l'objet d'un chapitre dédié plus loin dans le rapport.
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Ingénierie des données, pilotage et personnalisation de MediAssist}\label{ch:donnees-pilotage}
+
+Le chapitre précédent a décrit comment MediAssist organise le dossier du
+patient et le travail de l'équipe. Ce chapitre s'arrête sur trois domaines qui
+adaptent l'application à la pratique réelle d'un cabinet : le \emph{référentiel
+des médicaments}, avec le travail de collecte et de calcul qui se tient derrière
+chaque fiche ; le \emph{pilotage par les statistiques}, qui donne à l'équipe une
+lecture mesurée de son activité ; et les \emph{paramètres et préférences}, qui
+règlent les horaires, les tarifs, l'apparence des documents et le niveau de
+détail affiché. La sécurité des données, qui traverse ces trois domaines,
+fait l'objet d'un chapitre dédié plus loin dans le rapport. Chaque affirmation
+qui suit est tirée du code du dépôt ; les schémas cherchent à rendre lisible,
+d'un coup d'œil, un mécanisme qui demanderait autrement un long paragraphe.
+
+\section{Le référentiel des médicaments : le travail derrière la base}\label{sec:medicaments-travail}
+
+La prescription s'appuie sur une base de médicaments commercialisés au Maroc,
+enrichie de leur prise en charge par l'assurance maladie obligatoire (AMO) et de
+leurs équivalents. Cette base n'est pas un simple fichier importé : elle est le
+produit d'un travail de collecte sur des sources officielles, de normalisation
+et de rapprochement, dont cette section détaille les étapes et les choix. C'est
+ce travail, invisible dans l'interface, qui permet d'afficher au bon moment un
+reste à charge ou un générique moins cher.
+
+\subsection{Trois sources, un même pivot}
+
+Le remboursement ne peut pas être inventé : il doit venir des organismes qui le
+définissent. La base combine donc trois sources, reliées par le code-barres
+EAN-13 (figure~\ref{fig:med-sources}). La CNSS publie, par produit, le taux
+réellement appliqué et la base de remboursement (PPV, BR) ; la CNOPS publie le
+groupe de substitution officiel et sa base (PBR), avec la distinction
+princeps/générique ; \code{medicament.ma} fournit le catalogue commercial — forme
+galénique, composition, code ATC, laboratoire et prix. Les deux listes
+officielles se recoupent sur 7\,661 codes-barres communs, et leur base de
+remboursement y est identique dans 5\,164 cas sur 5\,189 comparables, ce
+qui conforte la cohérence du jeu de données.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth,keepaspectratio]{figures/chapitre_05/med-sources.png}
+\caption{Les trois sources et leur recoupement sur l'EAN-13}\label{fig:med-sources}
+\end{figure}
+
+Le remboursement provient volontairement des deux organismes gestionnaires de
+l'AMO, et non d'un intermédiaire. Lorsque la CNSS publie un taux propre à un
+produit, c'est ce taux qui prime sur le taux général.
+
+\subsection{La chaîne de construction}
+
+La base se construit par une suite d'étapes automatisées, représentée par la
+figure~\ref{fig:med-pipeline}. Un premier script énumère le catalogue vivant,
+lettre par lettre, plutôt que de suivre le plan du site — dont près de la moitié
+des liens sont morts. Un second visite chaque fiche. Deux scripts interrogent en
+parallèle les listes officielles CNSS et CNOPS. Un dernier programme normalise
+et joint l'ensemble sur l'EAN-13, puis produit la base au format SQLite et SQL
+accompagnée d'un rapport de qualité. Un script de chargement installe enfin le
+résultat dans le PostgreSQL de l'application, dans un schéma dédié
+(\code{med\_ref}), sans jamais toucher les tables applicatives.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth,keepaspectratio]{figures/chapitre_05/med-pipeline.png}
+\caption{La chaîne de collecte, de normalisation et de chargement}\label{fig:med-pipeline}
+\end{figure}
+
+\subsection{Rattacher la bonne ligne : le garde-fou du score}
+
+La difficulté centrale n'est pas de trouver un médicament, mais de lui rattacher
+\emph{la bonne} ligne de remboursement. Une même marque est listée en plusieurs
+présentations — boîte de 10 ou de 30, flacon de 10 ou de 20~ml — chacune avec sa
+propre base. Rattacher la mauvaise ligne produirait un remboursement faux, voire
+un reste à charge négatif. Le nom commercial sert donc d'ancre, mais un candidat
+n'est retenu à pleine confiance que si le dosage et le conditionnement concordent
+aussi (figure~\ref{fig:med-rapprochement}). Un écart de volume est activement
+pénalisé, et surtout, les vues qui affichent de l'argent n'exposent que les
+rapprochements de score supérieur ou égal à 90 : une correspondance de nom seule
+ne pilote jamais un montant.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth,keepaspectratio]{figures/chapitre_05/med-rapprochement.png}
+\caption{Le rapprochement et son garde-fou avant tout affichage de montant}\label{fig:med-rapprochement}
+\end{figure}
+
+\subsection{Le calcul de la prise en charge}
+
+Une fois la bonne ligne rattachée, le calcul est simple et transparent : le
+montant remboursé est la base de remboursement multipliée par le taux applicable,
+et le reste à charge est le prix public diminué de ce montant, sans descendre
+sous zéro. Le cas d'une affection de longue durée applique le taux ALD sur la
+même base. Un détail compte pour l'honnêteté de l'affichage : un taux de
+100~\% ne garantit pas toujours un reste nul, car si la base est inférieure au
+prix public, l'écart demeure à la charge du patient. Le chapitre précédent
+illustrait ce calcul sur l'exemple \emph{ABIP~15~MG} ; la base en expose la
+règle pour l'ensemble des produits rattachés.
+
+\subsection{Trois niveaux d'équivalence}
+
+Comparer deux médicaments n'a pas un sens unique. La base distingue trois
+niveaux (figure~\ref{fig:med-equivalence}), du plus strict au plus large : le
+groupe de substitution officiel de la CNOPS, qui est la référence opposable ;
+les produits de même DCI, même dosage et même forme, réellement substituables ;
+et les produits de même principe actif, qui ne sont qu'une alternative possible.
+La fiche aide à comparer et chiffre l'économie, mais ne décide pas : le choix
+d'un remplacement revient au médecin, et une prescription ne déclenche aucune
+sortie automatique du stock du cabinet.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth,keepaspectratio]{figures/chapitre_05/med-equivalence.png}
+\caption{Trois niveaux d'équivalence, sans substitution automatique}\label{fig:med-equivalence}
+\end{figure}
+
+\subsection{Ce que contient la base}
+
+La figure~\ref{fig:med-chiffres} donne l'ordre de grandeur du résultat chargé
+dans \code{med\_ref} : environ 5\,030 présentations de médicaments,
+17\,894 lignes de remboursement, 1\,471 substances actives, et une
+couverture de 5\,261 produits côté CNSS comme 5\,196 côté CNOPS. Près de
+73~\% des fiches du catalogue sont rattachées à au moins une liste officielle ;
+le reste correspond largement à des produits non remboursables — compléments,
+dispositifs — ou absents des listes.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth,keepaspectratio]{figures/chapitre_05/med-chiffres.png}
+\caption{Contenu de la base nationale chargée dans l'application}\label{fig:med-chiffres}
+\end{figure}
+
+Des vues prêtes à l'emploi répondent directement aux questions du praticien.
+Le tableau~\ref{tab:med-vues} en rassemble les principales.
+
+\begin{table}[H]\centering
+\caption{Quelques vues de la base médicaments et leur réponse}\label{tab:med-vues}
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+\textbf{Vue} & \textbf{Question à laquelle elle répond}\\
+\midrule
+\code{v\_remboursement\_officiel} & base, taux, montant remboursé et reste à charge par code-barres, y compris en ALD\\
+\code{v\_comparatif\_regimes} & CNSS et CNOPS côte à côte pour un même EAN\\
+\code{v\_equivalents\_officiels} & groupe de substitution officiel CNOPS (référence opposable)\\
+\code{v\_equivalents\_generique} & même DCI, dosage et forme, avec l'économie en \% à l'unité\\
+\code{v\_alternative\_moins\_chere} & le substituable le moins cher pour chaque médicament\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Lecture par l'application}
+
+Côté application, l'ensemble est consommé à travers le schéma \code{med\_ref} de
+la même base PostgreSQL, sans seconde connexion (figure~\ref{fig:med-integration}).
+Un contrôleur dédié concentre les requêtes et expose quelques points d'accès :
+recherche, couverture, remboursement et équivalents. Un produit du catalogue du
+cabinet est relié à la fiche nationale par un identifiant de référence ; à
+défaut, une correspondance par nom et dosage est tentée sans être enregistrée
+automatiquement. Deux choix de conception méritent d'être soulignés : la
+couverture est récupérée \emph{par page} et non ligne par ligne, pour éviter des
+dizaines de requêtes à chaque affichage ; et si le schéma national n'a pas été
+chargé, le contrôleur le détecte et répond « indisponible » plutôt que
+d'échouer — un cabinet qui n'a pas installé la base continue d'utiliser son
+propre catalogue.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth,keepaspectratio]{figures/chapitre_05/med-integration.png}
+\caption{Lecture de la base nationale par l'application}\label{fig:med-integration}
+\end{figure}
+
+\section{Statistiques et pilotage du cabinet}\label{sec:statistiques}
+
+Un cabinet a besoin de se lire lui-même : combien de patients, quelle charge,
+quelles recettes, quels patients à relancer. MediAssist répond par un tableau de
+bord de statistiques. Le fil conducteur de cette section est une exigence
+d'honnêteté : chaque chiffre affiché est mesuré sur les données réelles, ou n'est
+pas affiché.
+
+\subsection{Du rendez-vous enregistré au tableau de bord}
+
+La figure~\ref{fig:stats-flux} montre le trajet d'un chiffre. Les rendez-vous et
+les patients sont agrégés par des requêtes SQL écrites pour rester portables
+entre PostgreSQL et MySQL ; le résultat, coûteux à calculer, est conservé dans
+un cache pendant trente minutes avant d'alimenter le tableau de bord. Une règle
+structure tous ces calculs : les sommes de recette ne comptent que les
+consultations au statut « Terminé », car un rendez-vous non clôturé n'a encore
+produit aucune recette.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth,keepaspectratio]{figures/chapitre_05/stats-flux.png}
+\caption{Du rendez-vous enregistré au tableau de bord, via un cache}\label{fig:stats-flux}
+\end{figure}
+
+\subsection{Indicateurs clés et tendances}
+
+Le tableau de bord commence par quelques indicateurs clés : nombre total de
+patients, total des rendez-vous, rendez-vous du jour et du mois, et montant des
+impayés en attente. Il présente ensuite des tendances sur trois horizons — par
+jour sur un mois, par mois sur un an, par an sur cinq ans — accompagnées de la
+recette correspondante. Les intervalles sans rendez-vous sont remplis à zéro
+pour que les courbes ne laissent pas de trou trompeur. À côté du volume, un bloc
+de pilotage calcule, sur une fenêtre de trente jours comparée à la précédente, le
+taux de présence (honorés contre annulés), l'encaissé, la part de patients revus
+au moins deux fois (fidélisation) et la liste des patients vus une fois mais sans
+visite depuis six mois, candidats à une relance.
+
+\subsection{Charge par jour et par heure}
+
+Pour organiser l'agenda, deux lectures mesurées sur les quatre-vingt-dix derniers
+jours aident à placer les créneaux. La figure~\ref{fig:stats-charge-semaine}
+répartit la charge par jour de semaine ; la figure~\ref{fig:stats-charge-heure}
+la répartit par heure de la journée. Le jour le plus chargé et l'heure de pointe
+sont mis en avant pour anticiper l'affluence en salle d'attente. Les valeurs des
+figures sont données à titre d'illustration ; dans l'application, elles sont
+recalculées sur les rendez-vous réels.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth,keepaspectratio]{figures/chapitre_05/stats-charge-semaine.png}
+\caption{Charge par jour de semaine (lecture mesurée, valeurs d'illustration)}\label{fig:stats-charge-semaine}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth,keepaspectratio]{figures/chapitre_05/stats-charge-heure.png}
+\caption{Charge par heure de la journée (valeurs d'illustration)}\label{fig:stats-charge-heure}
+\end{figure}
+
+\subsection{Démographie des patients}
+
+La figure~\ref{fig:stats-demographie} répartit les patients par tranche d'âge,
+calculée en base à partir de la date de naissance plutôt qu'en chargeant tous les
+dossiers en mémoire. Cette lecture aide à situer la patientèle et, pour une
+spécialité donnée, à vérifier la cohérence de son recrutement.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.82\textwidth,keepaspectratio]{figures/chapitre_05/stats-demographie.png}
+\caption{Répartition des patients par tranche d'âge (valeurs d'illustration)}\label{fig:stats-demographie}
+\end{figure}
+
+\subsection{Mesuré, ou pas affiché}
+
+Ce tableau de bord a connu une correction de fond qui illustre la ligne de
+conduite du projet. Une version antérieure affichait des « prévisions » assorties
+de taux de confiance — 85~\%, 92~\%, 95~\% — qui étaient en réalité des constantes
+écrites en dur, annotées « données fictives » dans le code. Afficher un chiffre
+inventé comme s'il résultait d'un algorithme n'a pas sa place dans un outil
+médical : ces indicateurs ont été supprimés et remplacés par des indicateurs
+mesurés (figure~\ref{fig:stats-honnetete}). Désormais, chaque action proposée —
+relancer un crédit en attente, rappeler un patient perdu de vue, renforcer un
+créneau chargé — repose sur un nombre réellement calculé.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth,keepaspectratio]{figures/chapitre_05/stats-honnetete.png}
+\caption{Des prévisions fictives remplacées par des indicateurs mesurés}\label{fig:stats-honnetete}
+\end{figure}
+
+\section{Paramètres et préférences}\label{sec:parametres}
+
+Deux cabinets ne travaillent pas de la même façon. MediAssist adapte donc son
+comportement à une pratique précise au moyen d'un ensemble de paramètres, décrits
+dans cette section. Ces réglages ne sont pas cosmétiques : ils fixent les
+horaires, les tarifs, l'apparence des documents imprimés et le niveau de détail
+affiché sur les médicaments.
+
+\subsection{Les familles de réglages}
+
+La figure~\ref{fig:params-carte} regroupe les réglages en familles : horaires et
+jours d'ouverture, actes médicaux et tarifs, documents imprimés, préférences
+d'affichage des médicaments, notifications et rappels, enfin sécurité et session.
+Tant qu'un membre n'a rien enregistré, des valeurs par défaut raisonnables
+s'appliquent, ce qui rend l'application utilisable dès le premier démarrage.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth,keepaspectratio]{figures/chapitre_05/params-carte.png}
+\caption{Les familles de réglages du cabinet}\label{fig:params-carte}
+\end{figure}
+
+Le tableau~\ref{tab:params-defaut} donne quelques-unes de ces valeurs par défaut,
+telles qu'elles figurent dans le code.
+
+\begin{table}[H]\centering
+\caption{Quelques réglages et leur valeur par défaut}\label{tab:params-defaut}
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+\textbf{Réglage} & \textbf{Valeur par défaut}\\
+\midrule
+Durée d'un rendez-vous & 30 minutes\\
+Horaires d'ouverture & 08:00 – 18:00\\
+Jours ouvrés & lundi à vendredi\\
+Langue / format de date / format d'heure & français / JJ/MM/AAAA / 24~h\\
+Heure d'envoi des rappels WhatsApp & 11~h\\
+Prix de consultation / de contrôle par défaut & 250 DH / 0 DH\\
+Délai de contrôle par défaut & 90 jours\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{La liste blanche qui protège la table}
+
+L'enregistrement des paramètres repose sur un mécanisme qui tient à la fois de la
+robustesse et de la sécurité (figure~\ref{fig:params-whitelist}). Le formulaire
+envoyé peut contenir de nombreux champs ; seuls ceux qui figurent dans une liste
+blanche de colonnes connues sont écrits dans la table \code{user\_settings}. Un
+champ inconnu est simplement ignoré, sans provoquer d'erreur. Ce choix évite
+qu'une donnée inattendue n'atteigne la base, mais il a une contrepartie à
+connaître : une nouvelle colonne absente de la liste ne sera jamais enregistrée
+tant qu'on ne l'y ajoute pas explicitement.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth,keepaspectratio]{figures/chapitre_05/params-whitelist.png}
+\caption{La liste blanche des colonnes autorisées à l'enregistrement}\label{fig:params-whitelist}
+\end{figure}
+
+\subsection{Des documents imprimés personnalisables}
+
+Le cabinet imprime plusieurs documents : ordonnance, facture, demande d'analyse
+et certificat. Chacun est personnalisable de deux manières
+(figure~\ref{fig:params-documents}) : une image de fond, téléversée et servie par
+l'application, et une disposition enregistrée sous forme structurée qui place les
+champs sur la page. Ces réglages sont propres à chaque membre, de sorte qu'un
+même cabinet peut imprimer selon l'en-tête du praticien concerné.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth,keepaspectratio]{figures/chapitre_05/params-documents.png}
+\caption{Quatre documents imprimés, chacun avec fond et disposition}\label{fig:params-documents}
+\end{figure}
+
+\subsection{Préférences d'affichage des médicaments}
+
+Deux préférences règlent la manière dont les médicaments apparaissent. La
+première, \code{separate\_dosage}, sépare la marque et le dosage en deux colonnes
+distinctes — « AMOXIL » et « 1~G » plutôt que « AMOXIL 1~G » — ce qui facilite la
+lecture et la recherche. La seconde, \code{show\_reimbursement}, affiche ou masque
+les informations de remboursement issues de la base nationale. Ces deux réglages
+figurent explicitement dans la liste blanche décrite plus haut ; c'est ce qui
+permet de les enregistrer, là où un champ oublié serait silencieusement écarté.
+
+\subsection{Actes médicaux et tarifs}
+
+Enfin, la grille des actes médicaux et de leurs tarifs est entièrement
+paramétrable. Le tableau~\ref{tab:params-actes} en montre un extrait des valeurs
+par défaut, ici orientées vers une pratique de gynécologie. Chaque cabinet peut
+ajouter, retirer ou retarifer ces actes, qui alimentent ensuite la facturation et
+les montants suivis par les statistiques.
+
+\begin{table}[H]\centering
+\caption{Extrait de la grille d'actes par défaut}\label{tab:params-actes}
+\begin{tabularx}{\textwidth}{@{}Xr@{}}
+\toprule
+\textbf{Acte} & \textbf{Tarif (DH)}\\
+\midrule
+Consultation & 250\\
+Contrôle & 0\\
+Échographie pelvienne & 400\\
+Hystéroscopie & 1\,500\\
+Stérilet au cuivre & 800\\
+Biopsie du sein & 700\\
+Aspiration & 2\,000\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Conclusion}
+
+Ce chapitre a relié trois domaines qui adaptent MediAssist à la pratique réelle
+d'un cabinet. Le référentiel des médicaments, d'abord, a révélé le travail qui
+se tient derrière une simple fiche : la collecte sur les sources officielles
+CNSS et CNOPS et sur le catalogue commercial, la normalisation, et surtout le
+rapprochement prudent qui n'affiche un montant que lorsque le dosage et le
+conditionnement concordent. De ce travail découlent le calcul transparent de
+la prise en charge et les trois niveaux d'équivalence, qui éclairent la décision
+sans jamais la prendre à la place du médecin.
+
+Le pilotage, ensuite, a montré une exigence constante : un chiffre est mesuré
+sur les données réelles, ou il n'est pas affiché. Le remplacement des anciennes
+prévisions fictives par des indicateurs calculés — taux de présence, encaissé,
+fidélisation, patients à relancer, charge par jour et par heure — en est le
+symbole. Un cache applicatif garde cette lecture rapide à l'affichage, sans
+sacrifier la fraîcheur des données au quotidien.
+
+Les paramètres, enfin, adaptent l'application à une pratique précise : horaires
+et jours d'ouverture, tarifs des actes, apparence des documents imprimés,
+préférences d'affichage des médicaments, le tout protégé par une liste blanche
+qui filtre les champs au moment de l'enregistrement. Ensemble, ces trois domaines
+dessinent un produit qui ne se contente pas de fonctionner : il s'ajuste à
+l'organisation du cabinet et s'appuie sur des données dont la provenance est
+traçable. La protection de ces données, qui traverse chacun de ces domaines,
+est examinée en détail dans le chapitre consacré à la sécurité.

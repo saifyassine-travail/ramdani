@@ -1,0 +1,28 @@
+\documentclass[tikz,border=5pt]{standalone}
+\usepackage{fontspec}
+\setmainfont{Latin Modern Roman}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric}
+\definecolor{medblue}{HTML}{244462}
+\definecolor{medgray}{HTML}{F1F3F5}
+\definecolor{medgreen}{HTML}{E8F2E9}
+\definecolor{medred}{HTML}{F8EBEA}
+\begin{document}
+\begin{tikzpicture}[font=\small,
+ medstep/.style={draw=medblue,fill=medgray,rounded corners=2pt,align=center,text width=2.35cm,minimum height=1.1cm,inner sep=3pt},
+ result/.style={medstep,fill=medgreen},
+ error/.style={medstep,fill=medred},
+ line/.style={-{Stealth[length=2mm]},line width=.7pt,draw=medblue}]
+\node[medstep] (form) at (0,0) {Identifiants\\saisis};
+\node[medstep] (check) at (3.25,0) {Contrôle Laravel\\du mot de passe};
+\node[medstep] (factor) at (6.5,0) {Second facteur\\activé ?};
+\node[medstep] (totp) at (9.75,1.05) {Défi TOTP ou\\code de récupération};
+\node[result] (token) at (13,0) {Jeton Sanctum\\délivré};
+\node[error] (reject) at (9.75,-1.35) {Refus si identifiants\\invalides};
+\draw[line] (form) -- (check);
+\draw[line] (check) -- (factor);
+\draw[line] (factor.north east) -- node[above,sloped,font=\scriptsize]{oui} (totp.west);
+\draw[line] (totp.east) -- (token.north west);
+\draw[line] (factor.east) -- node[below,font=\scriptsize]{non} (token.west);
+\draw[line] (check.south) |- (reject.west);
+\end{tikzpicture}
+\end{document}

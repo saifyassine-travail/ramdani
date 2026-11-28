@@ -1,0 +1,28 @@
+\documentclass[tikz,border=7pt]{standalone}
+\usepackage{fontspec}
+\setmainfont{Latin Modern Roman}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{medblue}{HTML}{244462}
+\definecolor{medgray}{HTML}{F1F3F5}
+\definecolor{medgreen}{HTML}{E8F2E9}
+\definecolor{medred}{HTML}{F8EBEA}
+\begin{document}
+\begin{tikzpicture}[font=\small,
+ medstep/.style={draw=medblue,fill=medgray,rounded corners=2pt,align=center,text width=2.55cm,minimum height=1.08cm,inner sep=3pt},
+ result/.style={medstep,fill=medgreen},
+ alert/.style={medstep,fill=medred},
+ line/.style={-{Stealth[length=2mm]},line width=.75pt,draw=medblue},
+ note/.style={font=\scriptsize,fill=white,inner sep=1pt}]
+\node[medstep] (form) at (0,1.2) {Choix du patient,\\de la date et du type};
+\node[medstep] (create) at (3.3,1.2) {Contrat de création ;\\prix par défaut};
+\node[result] (planned) at (6.6,1.2) {Visite enregistrée\\« Programmé »};
+\node[medstep] (counts) at (0,-1.2) {Calendrier : nombres\\de visites par jour};
+\node[medstep] (shortcut) at (3.3,-1.2) {Nouvelle date : raccourci\\ou choix manuel};
+\node[result] (update) at (6.6,-1.2) {Mise à jour ; contrôle\\de la fermeture};
+\draw[line] (form)--(create);
+\draw[line] (create)--(planned);
+\draw[line] (counts)--(shortcut);
+\draw[line] (shortcut)--(update);
+\draw[line] (planned.south) -- (update.north);
+\end{tikzpicture}
+\end{document}

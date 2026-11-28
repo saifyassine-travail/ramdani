@@ -1,0 +1,28 @@
+\documentclass[tikz,border=7pt]{standalone}
+\usepackage{fontspec}
+\setmainfont{Latin Modern Roman}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{medblue}{HTML}{244462}
+\definecolor{medgray}{HTML}{F1F3F5}
+\definecolor{medgreen}{HTML}{E8F2E9}
+\definecolor{medred}{HTML}{F8EBEA}
+\begin{document}
+\begin{tikzpicture}[font=\small,
+ medstep/.style={draw=medblue,fill=medgray,rounded corners=2pt,align=center,text width=2.55cm,minimum height=1.08cm,inner sep=3pt},
+ result/.style={medstep,fill=medgreen},
+ alert/.style={medstep,fill=medred},
+ line/.style={-{Stealth[length=2mm]},line width=.75pt,draw=medblue},
+ note/.style={font=\scriptsize,fill=white,inner sep=1pt}]
+\node[medstep] (db) at (0,0) {Données conservées\\par l\'application};
+\node[result] (local) at (3.25,1.25) {Export local :\\SQLite ou CSV};
+\node[medstep] (json) at (3.25,-1.25) {Dossiers et relations\\sérialisés en JSON};
+\node[medstep] (cipher) at (6.5,-1.25) {Archive chiffrée\\avec mot de passe};
+\node[result] (drive) at (9.75,-1.25) {Transfert et journal\\de sauvegarde};
+\node[alert] (restore) at (9.75,1.25) {Reprise : téléchargement,\\déchiffrement, insertion};
+\draw[line] (db.north east)--(local.west);
+\draw[line] (db.south east)--(json.west);
+\draw[line] (json)--(cipher);
+\draw[line] (cipher)--(drive);
+\draw[line] (drive.north)--(restore.south);
+\end{tikzpicture}
+\end{document}

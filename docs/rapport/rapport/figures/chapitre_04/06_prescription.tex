@@ -1,0 +1,27 @@
+\documentclass[tikz,border=7pt]{standalone}
+\usepackage{fontspec}
+\setmainfont{Latin Modern Roman}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{medblue}{HTML}{244462}
+\definecolor{medgray}{HTML}{F1F3F5}
+\definecolor{medgreen}{HTML}{E8F2E9}
+\definecolor{medred}{HTML}{F8EBEA}
+\begin{document}
+\begin{tikzpicture}[font=\small,
+ medstep/.style={draw=medblue,fill=medgray,rounded corners=2pt,align=center,text width=2.55cm,minimum height=1.08cm,inner sep=3pt},
+ result/.style={medstep,fill=medgreen},
+ alert/.style={medstep,fill=medred},
+ line/.style={-{Stealth[length=2mm]},line width=.75pt,draw=medblue},
+ note/.style={font=\scriptsize,fill=white,inner sep=1pt}]
+\node[medstep] (visit) at (0,0) {Consultation\\ouverte};
+\node[medstep] (med) at (3.2,1.25) {Ordonnances : lignes,\\prises et durées};
+\node[medstep] (ana) at (3.2,-1.25) {Demandes : examens\\du catalogue};
+\node[medstep] (save) at (6.4,0) {Associations numérotées\\en transaction};
+\node[result] (print) at (9.6,0) {Aperçus des documents\\à imprimer};
+\draw[line] (visit.north east) -- (med.west);
+\draw[line] (visit.south east) -- (ana.west);
+\draw[line] (med.east) -- (save.north west);
+\draw[line] (ana.east) -- (save.south west);
+\draw[line] (save) -- (print);
+\end{tikzpicture}
+\end{document}

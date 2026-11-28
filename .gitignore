@@ -87,3 +87,20 @@ summary-lab/outputs/
 
 # Regenerable Overleaf bundle (duplicates docs/rapport/*.tex + captures/)
 docs/rapport/*_overleaf.zip
+
+# Rendus temporaires et profils navigateur des scripts de capture du rapport
+/.tmp-*/
+docs/rapport/.chrome*/
+docs/diagrammes$f.png
+
+# Artefacts de compilation LaTeX
+*.aux
+*.fdb_latexmk
+*.fls
+*.lof
+*.lot
+*.out
+*.toc
+*.synctex.gz
+missfont.log
+docs/rapport/**/*.log

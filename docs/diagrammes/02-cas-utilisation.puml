@@ -1,0 +1,62 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+title MediAssist — cas d'utilisation (répartition fonctionnelle indicative)
+actor "Médecin / administrateur" as D
+actor "Infirmier / infirmière" as N
+actor "Réceptionniste" as R
+D --|> N
+N --|> R
+rectangle "Patient destinataire" as P
+rectangle "Meta WhatsApp" as M
+rectangle "Ollama local" as L
+rectangle "Déclencheur horaire" as T
+rectangle MediAssist {
+  usecase "Se connecter / gérer son profil" as AUTH
+  usecase "Gérer comptes et permissions" as USERS
+  usecase "Gérer patients et dossiers" as PAT
+  usecase "Préremplir depuis une CIN" as OCR
+  usecase "Planifier / reporter les rendez-vous" as RDV
+  usecase "Gérer la file et les constantes" as QUEUE
+  usecase "Renseigner la consultation" as CONSULT
+  usecase "Prescrire / imprimer les documents" as DOC
+  usecase "Saisir paiement et crédit" as PAY
+  usecase "Gérer médicaments, analyses et stock" as CAT
+  usecase "Générer un résumé du dossier" as SUMMARY
+  usecase "Échanger des messages internes" as CHAT
+  usecase "Consulter les statistiques" as STATS
+  usecase "Configurer le cabinet et les fermetures" as SETTINGS
+  usecase "Sauvegarder / restaurer" as BACKUP
+  usecase "Consulter cas de recherche et actualités" as RESEARCH
+  usecase "Envoyer les rappels du lendemain" as REMIND
+}
+D -- USERS
+D -- SETTINGS
+D -- BACKUP
+D -- CONSULT
+D -- DOC
+D -- SUMMARY
+D -- STATS
+D -- RESEARCH
+N -- QUEUE
+N -- CAT
+R -- AUTH
+R -- CHAT
+R -- PAT
+R -- OCR
+R -- RDV
+R -- PAY
+OCR ..> PAT : <<extend>>
+L -- SUMMARY
+T -- REMIND
+M -- REMIND
+P -- REMIND
+note bottom of PAT
+  Extension : préremplissage facultatif lors de la saisie.
+  Le médecin exerce également le rôle d'administrateur.
+  Le médecin hérite des cas d'utilisation de l'infirmier.
+  L'infirmier hérite du réceptionniste.
+  Les permissions sont configurables ; ces liens
+  ne prouvent pas un contrôle d'accès serveur.
+end note
+@enduml

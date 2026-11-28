@@ -1,0 +1,8 @@
+\chapter*{Résumé}
+\addcontentsline{toc}{chapter}{Résumé}
+Ce rapport présente MediAssist, une application web de gestion de cabinet médical. Elle réunit la gestion administrative du patient, la programmation et le déroulement des consultations (file d'attente en temps réel), la production d'ordonnances, de demandes d'analyses, de certificats, de factures et de lettres, le suivi des montants et du stock, un référentiel national des médicaments avec remboursement CNSS/CNOPS, ainsi que des tableaux de bord. Deux services complémentaires l'enrichissent : un résumé du dossier patient généré par un modèle de langage exécuté localement (Ollama), destiné à être relu par le médecin, et des rappels de rendez-vous par WhatsApp (Meta Cloud API).
+
+L'architecture repose sur un frontend Next.js, une API Laravel, une base PostgreSQL, un cache Redis et deux services Python (Django). Le rapport décrit l'analyse des besoins, l'architecture, les modules, la base de données, l'API, la sécurité, puis présente l'application à l'aide de captures d'écran réalisées sur un jeu de données fictif. Il distingue ce qui est lu dans le code de ce qui a été observé à l'exécution, et expose les limites constatées, en premier lieu l'absence de contrôle d'accès côté serveur sur la plupart des routes métier.
+
+\textbf{Mots-clés :} gestion de cabinet médical, Laravel, Next.js, PostgreSQL, Django, LLM local, Ollama, WhatsApp Cloud API, AMO.
+

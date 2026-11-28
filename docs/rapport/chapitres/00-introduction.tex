@@ -1,0 +1,70 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Introduction générale — situe le contexte, le problème et le plan du rapport.
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\cleardoublepage
+\phantomsection
+\addcontentsline{toc}{chapter}{Introduction générale}
+\chapter*{Introduction générale}
+
+Un cabinet médical de ville, aussi modeste soit-il, est une petite
+organisation qui coordonne chaque jour un enchaînement d'actes : l'accueil
+du patient, la planification et l'ordonnancement des visites, la consultation
+elle-même, la rédaction des ordonnances et des certificats, l'encaissement,
+le suivi des consommables et la lecture régulière de l'activité. Toutes ces
+opérations tournent autour d'une même donnée centrale, le \emph{dossier du
+patient}, qu'elles enrichissent ou consomment tour à tour. Pourtant, dans la
+pratique, ces opérations s'appuient souvent sur des outils dispersés — un
+agenda papier, un traitement de texte pour les ordonnances, un tableur pour
+la caisse, des piles de dossiers — qui ne se parlent pas, obligeant l'équipe
+à ressaisir, à vérifier à nouveau et à retrouver, à chaque étape, des
+informations qui existent déjà ailleurs.
+
+Cette dispersion engendre quatre difficultés concrètes : un accès au dossier
+lent et incertain, une production documentaire fastidieuse, un suivi
+financier et logistique approximatif, et une absence de lecture consolidée
+de l'activité du cabinet. Dans un contexte marocain où la prise en charge des
+médicaments par l'assurance maladie obligatoire (AMO) suit des règles précises
+définies par la CNSS et la CNOPS, l'écart entre ce qu'un patient paie
+réellement et ce qui lui est effectivement remboursé reste, pour le praticien,
+difficile à chiffrer au moment même de la prescription. Ce projet de fin
+d'année a été conçu pour répondre à ces difficultés en concevant et en
+développant une application web unique, cohérente et imprimable, nommée
+\textbf{MediAssist}, qui épouse le flux de travail réel d'un cabinet médical.
+
+L'application réunit, dans un même outil, l'ensemble du parcours du patient
+et les activités de gestion qui l'entourent. Elle organise les comptes de
+l'équipe autour de quatre rôles — administrateur, médecin, infirmier et
+réceptionniste — avec des espaces de travail adaptés. Elle produit les
+documents imprimables à partir des données de la consultation. Elle calcule,
+à partir d'une base nationale construite par collecte sur les sources
+officielles, la prise en charge AMO et les équivalents substituables de chaque
+médicament prescrit. Elle met à disposition deux services d'assistance
+intelligente : un résumé du dossier produit par un modèle de langage exécuté
+localement, et des rappels de rendez-vous transmis par l'API officielle de
+WhatsApp. Elle offre enfin un tableau de bord statistique qui donne à l'équipe
+une lecture mesurée de son activité.
+
+Le présent rapport rend compte de ce travail en trois temps.
+Le \textbf{chapitre~\ref{ch:presentation}} expose la raison d'être du projet~:
+l'objectif poursuivi, la problématique du cabinet dispersé, la solution
+proposée, les rôles et permissions, les fonctionnalités principales et le
+planning de réalisation.
+Le \textbf{chapitre~\ref{ch:conception}} présente la conception du logiciel~:
+les cas d'utilisation, le modèle de données métier, le référentiel
+médicamenteux et les diagrammes de séquence des principaux parcours, chacun
+accompagné d'une lecture explicative.
+Le \textbf{chapitre~\ref{ch:donnees-pilotage}} détaille le travail qui se
+tient derrière les données du système~: la construction du référentiel
+médicamenteux à partir des sources officielles CNSS, CNOPS et du catalogue
+commercial, le calcul transparent de la prise en charge, le pilotage
+statistique de l'activité et les paramètres qui adaptent l'application à la
+pratique réelle d'un cabinet.
+
+Deux lignes directrices traversent l'ensemble du document. La première est
+une exigence de \emph{traçabilité} : chaque affirmation est tirée du code du
+dépôt — routes, modèles, migrations, contrôleurs — et aucune ne repose sur
+une déclaration d'intention. La seconde est une exigence d'\emph{honnêteté}
+sur l'état réel du logiciel : ce qui est implémenté est distingué de ce qui
+n'est encore que proposé, et les protections ou calculs partiels sont nommés
+comme tels. Ces deux lignes guident autant la conception du produit que la
+rédaction du présent rapport.

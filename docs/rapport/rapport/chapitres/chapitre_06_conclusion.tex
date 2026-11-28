@@ -1,0 +1,73 @@
+\chapter{Conclusion générale et perspectives}
+
+\section{Introduction}
+
+\section{Synthèse du projet MediAssist}
+
+\section{Réalisations et résultats obtenus}
+
+\section{Apports techniques et professionnels}
+
+\section{Difficultés rencontrées et solutions}
+
+\section{Compétences acquises}
+
+\section{Limites du projet}
+\subsection{Registre des limites}\label{sec:registre}
+% SOURCE-BEGIN 11.6 chapitres/11_tests_et_deploiement.tex
+\begin{longtable}{p{3cm} p{6.2cm} p{4.4cm}}
+\caption{Registre synthétique des limites}\\
+\toprule
+\textbf{Priorité} & \textbf{Limite constatée} & \textbf{Action}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Priorité} & \textbf{Limite constatée} & \textbf{Action}\\
+\midrule
+\endhead
+Critique (accès) & Routes métier publiques ; permissions appliquées par l'interface seulement ; impact des fermetures public & Middleware \code{auth:sanctum} et permissions sur toutes les routes métier\\
+Critique (session) & Jetons sans expiration, stockés en \code{localStorage} ; pas de limitation des tentatives & Expiration, limitation de débit, double authentification\\
+Critique (reprise) & Restauration partielle ; pièces jointes non sauvegardées & Sauvegarde complète, test de restauration\\
+Importante (métier) & Consultation unique non garantie partout ; réordonnancement sans contrôle du jour & Machine à états centrale et tests\\
+Importante (données) & Relation inverse des analyses ; \code{hasOne} sans contrainte ; documents sans FK & Contraintes et correction du modèle\\
+Importante (finances) & Ventilation par mode de paiement incohérente ; actions financières sans contrôle de rôle & Modèle de paiement explicite\\
+Importante (résumé) & Textes libres non filtrés ; aucune mise en cache ni évaluation & Filtrage, cache, évaluation encadrée\\
+Importante (rappels) & Pas de suivi de livraison & Webhook de statut Meta\\
+Importante (déploiement) & HTTP, ports publiés, bases non harmonisées & Recette de l'installation cible\\
+Interface & Indicateurs du profil en dur ; posologie brute dans le rendez-vous précédent & Corrections ciblées\\
+Couverture & Aucun test automatisé ; build ignorant typage et lint & Suite PHPUnit, tests d'API\\
+\bottomrule
+\end{longtable}
+
+% SOURCE-END 11.6
+\subsection{Limites}
+% SOURCE-BEGIN 13.2 chapitres/13_choix_limites_perspectives.tex
+Les limites principales sont résumées dans le registre de la section~\ref{sec:registre} : absence de contrôle d'accès côté serveur sur les routes métier, sessions sans expiration ni second facteur, restauration non fiable, invariants métier appliqués différemment selon l'endpoint, absence de tests automatisés, et déploiement non durci (HTTP, ports publiés, bases non harmonisées).
+
+% SOURCE-END 13.2
+
+\section{Perspectives d’amélioration}
+\subsection{Perspectives}
+% SOURCE-BEGIN 13.3 chapitres/13_choix_limites_perspectives.tex
+\begin{itemize}[noitemsep]
+  \item protéger toutes les routes métier par \code{auth:sanctum} et appliquer les permissions côté serveur ;
+  \item ajouter l'expiration des jetons, la limitation de débit et la double authentification ;
+  \item centraliser les règles de transition de statut et de fermeture ;
+  \item fiabiliser la sauvegarde et la restauration complète (numéros d'ordonnance, pièces jointes) ;
+  \item corriger les relations (analyses, \code{hasOne}) et écrire une suite de tests PHPUnit couvrant les modules courants ;
+  \item pour le résumé : filtrage des textes libres, mise en cache, modèle spécialisé issu de \code{summary-lab}, évaluation clinique encadrée ;
+  \item pour les rappels : suivi de livraison par webhook, fuseaux horaires, tests automatisés ;
+  \item durcir le déploiement (TLS, ports fermés, base unique).
+\end{itemize}
+Ces points sont des travaux futurs, non des réalisations.
+
+% SOURCE-END 13.3
+
+\section{Conclusion finale}
+% SOURCE-BEGIN conclusion parties/conclusion_generale.tex
+MediAssist centralise le parcours patient d'un cabinet médical, de l'enregistrement du patient au suivi financier, en passant par la file d'attente, la consultation, les prescriptions et les documents. Il y ajoute un référentiel national des médicaments avec remboursement AMO, un résumé du dossier par un modèle de langage exécuté localement et des rappels WhatsApp, dont le fonctionnement de bout en bout a été confirmé. Son architecture combine Next.js, Laravel, PostgreSQL, Redis et deux services Django. Le parcours complet de l'application sur un jeu de données fictif, illustré au chapitre~\ref{ch:demo}, montre un outil fonctionnel et cohérent du point de vue de l'utilisateur.
+
+Le rapport expose aussi les écarts entre ce fonctionnement et les exigences d'une exploitation réelle : contrôle d'accès absent sur la plupart des routes métier, sessions non durcies, restauration incomplète, absence de tests automatisés. Ces limites orientent les travaux à mener avant toute utilisation avec des données de patients réels, en priorité la protection de l'API et un test complet de sauvegarde et de restauration. \aconfirmer{ajouter l'apport personnel, les difficultés rencontrées et les enseignements tirés du projet}
+
+% SOURCE-END conclusion
+

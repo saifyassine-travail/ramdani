@@ -1,0 +1,10 @@
+\begin{tikzpicture}
+  \node[securitybox] (field) at (0,0) {Attribut\\clinique};
+  \node[securitybox] (model) at (3,0) {Modèle\\Eloquent};
+  \node[securitybox] (cast) at (6,0) {Cast\\chiffré};
+  \node[securitybox] (db) at (9,0) {Colonne SQL\\chiffrée};
+  \draw[securityarrow] (field.east)--(model.west);
+  \draw[securityarrow] (model.east)--(cast.west);
+  \draw[securityarrow] (cast.east)--(db.west);
+  \node[font=\scriptsize,text=medgrey] at (4.5,-1.35) {Déchiffrement transparent lors de la lecture par Eloquent.};
+\end{tikzpicture}

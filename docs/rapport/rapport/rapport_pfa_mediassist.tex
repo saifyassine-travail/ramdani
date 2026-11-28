@@ -1,0 +1,1148 @@
+\documentclass[12pt,a4paper]{report}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage[table]{xcolor}
+\usepackage{booktabs,longtable,array,tabularx}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{positioning,shapes.geometric,arrows.meta,fit,calc}
+\usepackage[hidelinks]{hyperref}
+\usepackage{setspace}
+\usepackage{caption}
+\usepackage{float}
+\usepackage[htt]{hyphenat}
+\setlength{\emergencystretch}{3em}
+
+\graphicspath{{captures/}}
+
+\onehalfspacing
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.6em}
+
+\definecolor{ensetblue}{HTML}{1F3A6E}
+\definecolor{lightgrey}{HTML}{F2F2F2}
+\definecolor{todo}{HTML}{B00020}
+
+\titleformat{\chapter}[display]{\normalfont\huge\bfseries\color{ensetblue}}{\chaptertitlename\ \thechapter}{12pt}{\Huge}
+\titleformat{\section}{\normalfont\Large\bfseries\color{ensetblue}}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\normalfont\large\bfseries}{\thesubsection}{0.8em}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small Rapport PFA --- MediAssist}
+\fancyhead[R]{\small\leftmark}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\lstset{basicstyle=\ttfamily\small,backgroundcolor=\color{lightgrey},frame=single,breaklines=true,columns=fullflexible,keepspaces=true}
+
+% Utilitaires
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\aconfirmer}[1]{\textcolor{todo}{\textbf{[À compléter : #1]}}}
+\newcommand{\statut}[1]{\textit{Statut : #1.}}
+
+% Capture d'écran pleine largeur : fichier, légende, étiquette
+\newcommand{\capture}[3]{%
+  \begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{#1}
+  \caption{#2}
+  \label{#3}
+  \end{figure}}
+
+\tikzset{
+  box/.style={draw=ensetblue,fill=ensetblue!8,rounded corners=2pt,align=center,font=\scriptsize,minimum height=0.8cm,inner sep=4pt},
+  db/.style={cylinder,shape border rotate=90,draw=ensetblue,fill=ensetblue!15,aspect=0.25,align=center,font=\scriptsize,minimum height=1cm,minimum width=1.8cm},
+  ext/.style={draw=gray,fill=gray!10,rounded corners=2pt,align=center,font=\scriptsize,minimum height=0.8cm,inner sep=4pt},
+  flow/.style={-{Stealth[length=2mm]},thick},
+  ent/.style={draw=ensetblue,fill=white,align=center,font=\scriptsize,minimum height=0.7cm,inner sep=3pt,rounded corners=1pt}
+}
+
+% Diagrammes de séquence simplifiés
+\newcommand{\lifeline}[3]{% x, name, height
+  \node[box] at (#1,0) {#2};
+  \draw[dashed,gray] (#1,-0.4)--(#1,-#3);
+}
+\newcommand{\msg}[4]{% x1 x2 y text
+  \draw[flow] (#1,-#3)--(#2,-#3) node[midway,above,font=\tiny,align=center]{#4};
+}
+\newcommand{\retmsg}[4]{%
+  \draw[flow,dashed] (#1,-#3)--(#2,-#3) node[midway,above,font=\tiny,align=center]{#4};
+}
+
+\begin{document}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% PAGE DE GARDE
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{titlepage}
+\centering
+{\large \textbf{École Normale Supérieure de l'Enseignement Technique de Mohammedia (ENSET)}}\\[0.3cm]
+{\normalsize Cycle d'ingénieur --- Filière II-CCN\\
+Département Mathématique et Informatique\\
+Année universitaire 2026/2027}\\[2cm]
+
+{\Large \textbf{RAPPORT DE PROJET DE FIN D'ANNÉE (PFA)}}\\[1.2cm]
+
+\rule{\linewidth}{1.2pt}\\[0.5cm]
+{\Huge \bfseries \color{ensetblue} MediAssist}\\[0.4cm]
+{\Large Conception et réalisation d'une application web de gestion de cabinet médical, avec résumé intelligent du dossier patient et rappels WhatsApp}\\[0.3cm]
+\rule{\linewidth}{1.2pt}\\[2cm]
+
+\begin{tabular}{rl}
+\textbf{Réalisé par :} & Saif Yassine TOUIL\\[0.3cm]
+\textbf{Encadré par :} & \aconfirmer{encadrant(s) pédagogique(s) et d'accueil}\\[0.3cm]
+\textbf{Organisme d'accueil :} & \aconfirmer{nom de l'organisme}\\[0.3cm]
+\textbf{Période :} & \aconfirmer{dates du stage}\\
+\end{tabular}
+
+\vfill
+{\large Version du code documentée : commit \code{33df082} (branche \code{main}) --- 27 octobre 2026}
+\end{titlepage}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter*{Remerciements}
+\addcontentsline{toc}{chapter}{Remerciements}
+\aconfirmer{rédiger les remerciements (encadrants, organisme d'accueil, enseignants, famille)}
+
+\chapter*{Résumé}
+\addcontentsline{toc}{chapter}{Résumé}
+Ce rapport présente MediAssist, une application web de gestion de cabinet médical. Elle réunit la gestion administrative du patient, la programmation et le déroulement des consultations (file d'attente en temps réel), la production d'ordonnances, de demandes d'analyses, de certificats, de factures et de lettres, le suivi des montants et du stock, un référentiel national des médicaments avec remboursement CNSS/CNOPS, ainsi que des tableaux de bord. Deux services complémentaires l'enrichissent : un résumé du dossier patient généré par un modèle de langage exécuté localement (Ollama), destiné à être relu par le médecin, et des rappels de rendez-vous par WhatsApp (Meta Cloud API).
+
+L'architecture repose sur un frontend Next.js, une API Laravel, une base PostgreSQL, un cache Redis et deux services Python (Django). Le rapport décrit l'analyse des besoins, l'architecture, les modules, la base de données, l'API, la sécurité, puis présente l'application à l'aide de captures d'écran réalisées sur un jeu de données fictif. Il distingue ce qui est lu dans le code de ce qui a été observé à l'exécution, et expose les limites constatées, en premier lieu l'absence de contrôle d'accès côté serveur sur la plupart des routes métier.
+
+\textbf{Mots-clés :} gestion de cabinet médical, Laravel, Next.js, PostgreSQL, Django, LLM local, Ollama, WhatsApp Cloud API, AMO.
+
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+This report presents MediAssist, a web application for medical practice management. It covers patient records, appointment scheduling and a live waiting-room board, consultations, prescriptions and printable documents, financial and stock tracking, a national medicine reference with CNSS/CNOPS reimbursement data, and dashboards. Two Python services complement the core: a patient record summary produced by a locally hosted language model (Ollama), meant to be reviewed by the physician, and WhatsApp appointment reminders through Meta's Cloud API. The stack is Next.js, Laravel, PostgreSQL, Redis and Django. The report illustrates every module with screenshots taken on fictitious data, distinguishes behaviour read in the code from behaviour observed at run time, and lists the known limitations, chief among them the lack of server-side access control on most business routes.
+
+\textbf{Keywords:} medical practice management, Laravel, Next.js, PostgreSQL, Django, local LLM, Ollama, WhatsApp Cloud API.
+
+\tableofcontents
+\listoffigures
+\listoftables
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter*{Introduction générale}
+\addcontentsline{toc}{chapter}{Introduction générale}
+
+La gestion d'un cabinet médical implique de coordonner plusieurs activités : accueillir les patients, planifier les visites, conduire la consultation, rédiger les ordonnances et les certificats, suivre les paiements et les consommables. Lorsque ces activités reposent sur des outils dispersés, l'accès au dossier, la production documentaire et la traçabilité en souffrent.
+
+MediAssist répond à ce besoin par une application web unique qui suit le parcours : \emph{patient $\rightarrow$ rendez-vous $\rightarrow$ accueil et préparation $\rightarrow$ consultation $\rightarrow$ prescriptions et documents $\rightarrow$ suivi}. Elle intègre en plus un résumé du dossier par intelligence artificielle et des rappels de rendez-vous par WhatsApp.
+
+Ce rapport est organisé comme suit. Le chapitre~\ref{ch:cadre} pose le cadre du projet et le chapitre~\ref{ch:besoins} analyse les besoins. Le chapitre~\ref{ch:archi} décrit l'architecture et le chapitre~\ref{ch:techno} les technologies. Le chapitre~\ref{ch:modules} détaille les modules fonctionnels, le chapitre~\ref{ch:bd} la base de données et le chapitre~\ref{ch:api} l'API. Le chapitre~\ref{ch:secu} traite de la sécurité et le chapitre~\ref{ch:ui} de l'organisation de l'interface. Le chapitre~\ref{ch:demo} présente l'application en fonctionnement, capture par capture. Le chapitre~\ref{ch:tests} couvre les tests et le déploiement, le chapitre~\ref{ch:seq} les diagrammes de séquence et le chapitre~\ref{ch:perspectives} les choix, limites et perspectives.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Cadre général du projet}\label{ch:cadre}
+
+\section{Contexte et problématique}
+MediAssist est une application web de gestion de cabinet médical. Son code réunit la gestion administrative du patient, la programmation et le déroulement des consultations, la production de documents et le suivi de l'activité.
+
+La problématique retenue est la suivante : \emph{comment centraliser le parcours patient et la coordination du personnel d'un cabinet, tout en facilitant l'accès au dossier médical, la production documentaire et la traçabilité des opérations ?} Cette formulation est déduite des capacités observées dans le logiciel ; aucun cahier des charges contractuel ni historique complet des besoins n'a été fourni. \aconfirmer{confronter cette problématique au sujet officiel et aux attentes de l'encadrant}
+
+\section{Organisme d'accueil}
+\aconfirmer{présentation de l'organisme d'accueil, de la spécialité du cabinet et de l'organisation du personnel}
+
+\section{Objectifs et solution proposée}
+Les objectifs observables sont les suivants :
+\begin{itemize}[noitemsep]
+  \item centraliser les dossiers patients ;
+  \item organiser les rendez-vous et la file d'attente ;
+  \item assister la saisie clinique ;
+  \item produire les prescriptions et les documents ;
+  \item suivre les montants et les stocks ;
+  \item fournir des tableaux de bord, un résumé IA du dossier et des rappels WhatsApp.
+\end{itemize}
+
+La solution s'appuie sur un frontend Next.js et une API Laravel, avec PostgreSQL pour les données métier et deux services Python spécialisés pour le résumé et les rappels.
+
+\section{Utilisateurs et limites de périmètre}
+L'application accepte quatre rôles : \code{admin}, \code{doctor}, \code{nurse} et \code{receptionist} (règle de validation de \code{SettingsController}). Le rôle \code{admin} est vérifié côté serveur pour la gestion des comptes, le journal d'activité, les notifications et la modification des jours de fermeture. Les autres utilisateurs reçoivent une liste de \emph{permissions} (une par page) qui n'est exploitée que par l'interface pour afficher ou masquer les entrées du menu : elle n'est pas contrôlée par l'API (chapitre~\ref{ch:secu}). Le patient n'est pas un acteur authentifié : aucun espace patient autonome n'existe.
+
+Les patients et les rendez-vous sont partagés à l'échelle de l'application, sans identifiant de cabinet ni de propriétaire dans leurs modèles. \textbf{L'isolation entre plusieurs cabinets n'est donc pas implémentée.}
+
+\section{Périmètre du rapport}
+Le rapport couvre les modules décrits au chapitre~\ref{ch:modules}. Les modules \emph{Radiologie IA}, \emph{Application mobile} et \emph{OCR de la carte d'identité} sont encore en développement : ils ne font pas partie du travail présenté et ne sont ni décrits comme réalisations ni représentés dans les diagrammes. Le service d'extraction OCR figure toutefois dans le fichier Docker Compose, et le formulaire de création de patient affiche un bouton « Scanner la CIN » qui en dépend (figure~\ref{fig:nouveau-patient}).
+
+\section{Méthode et niveau de preuve}
+Les descriptions reposent sur les routes, contrôleurs, modèles, migrations, services, composants et configurations du dépôt, à la version indiquée en page de garde. Quatre niveaux de preuve sont distingués :
+\begin{itemize}[noitemsep]
+  \item un comportement \emph{lu dans le code} ;
+  \item un comportement \emph{observé à l'exécution} : la pile Docker a été lancée localement le 27 octobre 2026 sur un jeu de données fictif, et chaque page a été parcourue et capturée (chapitre~\ref{ch:demo}) ;
+  \item un comportement \emph{testé} par une suite automatisée (aucun à ce jour, voir section~\ref{sec:inventaire-tests}) ;
+  \item un comportement \emph{confirmé par l'étudiant} (résumé intelligent et rappels WhatsApp, confirmés de bout en bout dans un autre environnement).
+\end{itemize}
+Les fichiers de configuration donnent des possibilités et des valeurs par défaut, non la configuration effective d'une installation de production.
+
+Chaque module reçoit l'un des statuts suivants (combinables) :
+\begin{table}[H]
+\centering
+\begin{tabularx}{\textwidth}{l X}
+\toprule
+\textbf{Statut} & \textbf{Signification}\\
+\midrule
+Réalisation retenue & Fonction implémentée et intégrée au parcours web ; limites et preuves précisées.\\
+Fonction partielle & Code présent, mais défaut ou couverture incomplète.\\
+Validation manquante & Configuration réelle, activation externe, résultat ou règle métier non confirmé.\\
+\bottomrule
+\end{tabularx}
+\caption{Statuts documentaires}
+\end{table}
+
+Le projet a été développé avec l'assistance de Claude Code. Ce fait ne permet pas d'attribuer automatiquement une fonctionnalité à une personne. \aconfirmer{décrire précisément les tâches, dates et contributions personnelles}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Analyse des besoins}\label{ch:besoins}
+
+Les besoins ci-dessous sont reconstitués depuis le code et le périmètre validé ; ils ne sont pas le cahier des charges d'origine.
+
+\section{Besoins fonctionnels}
+\begin{longtable}{p{1.3cm} p{5.5cm} p{7.5cm}}
+\toprule
+\textbf{Id} & \textbf{Besoin} & \textbf{Réponse observée}\\
+\midrule
+\endhead
+BF-01 & Identifier le personnel et gérer ses comptes & Comptes, jetons Sanctum, rôles, permissions d'affichage du menu\\
+BF-02 & Constituer et retrouver un dossier patient & Identité, coordonnées, antécédents, filtres, recherche, archivage\\
+BF-03 & Programmer visites et contrôles & Calendrier, rendez-vous, contrôles, jours de fermeture\\
+BF-04 & Coordonner le passage au cabinet & Tableau de la journée, statuts, tickets, espace médecin\\
+BF-05 & Conserver les éléments d'une consultation & Description, constantes, diagnostic, notes, actes, historique\\
+BF-06 & Prescrire et produire les documents & Ordonnances multiples, demandes d'analyses, certificats, lettres, factures imprimables\\
+BF-07 & Administrer les ressources, suivre l'activité & Catalogues, stock, montants, crédits, statistiques\\
+BF-08 & Faciliter coordination et traçabilité & Messagerie, notifications internes, journal d'activité\\
+BF-09 & Faciliter suivi et lecture du dossier & Rappels WhatsApp et résumé IA\\
+BF-10 & Personnaliser le cabinet, accéder aux références & Paramètres, modèles documentaires, référentiel médicaments, actualités, cas cliniques\\
+\bottomrule
+\caption{Besoins fonctionnels}
+\end{longtable}
+
+Des exports et des sauvegardes existent, mais la restauration présente des limites (sections~\ref{sec:sauvegardes} et~\ref{sec:registre}) : leur présence ne suffit pas à satisfaire un besoin de reprise complète après incident.
+
+\section{Besoins non fonctionnels}
+\begin{longtable}{p{3cm} p{5.5cm} p{5.5cm}}
+\toprule
+\textbf{Besoin} & \textbf{Mécanisme observé} & \textbf{Limite}\\
+\midrule
+\endhead
+Confidentialité, contrôle d'accès & Sanctum sur une partie des routes, contrôle du rôle \code{admin} dans quelques contrôleurs, chiffrement de l'archive de sauvegarde & Routes métier sans authentification ; aucun champ chiffré en base\\
+Cohérence des données & Validations, clés étrangères, contraintes \code{CHECK} sur statut et type, transactions ponctuelles & Règles de statut dispersées ; contraintes absentes sur certaines relations\\
+Réactivité, coordination & Cache, pagination, interrogation périodique, événements entre onglets & Aucun objectif chiffré ni test de charge\\
+Résilience des intégrations & Délais d'appel, reprise des erreurs temporaires WhatsApp & Disponibilité réelle non mesurée ; pas de nouvelle tentative pour le résumé\\
+Traçabilité & Journal d'activité (observers), journal SQLite des rappels & Couverture non exhaustive\\
+Maintenabilité, installation & Découpage applicatif, Dockerfiles, seeders de démonstration & Logique métier dans les contrôleurs ; pas de tests automatisés\\
+\bottomrule
+\caption{Besoins non fonctionnels}
+\end{longtable}
+
+\section{Acteurs et cas d'utilisation}
+\begin{longtable}{p{3cm} p{5.5cm} p{5.5cm}}
+\toprule
+\textbf{Acteur} & \textbf{Cas d'utilisation} & \textbf{Conditions réelles}\\
+\midrule
+\endhead
+Administrateur & Gérer comptes et permissions, consulter journal et notifications, fermer des journées & Rôle \code{admin} vérifié dans le contrôleur\\
+Médecin & Consulter le dossier, renseigner la consultation, prescrire, demander un résumé & Aucune vérification de rôle côté serveur sur ces routes\\
+Accueil / infirmier & Enregistrer les patients, programmer les visites, suivre le passage & Pages visibles selon les permissions d'affichage\\
+Planificateur de rappels & Rechercher les visites du lendemain, déclencher les envois & Configuration du service et du compte Meta\\
+Services externes & Générer un résumé (Ollama local), acheminer un rappel, stocker une archive & Service configuré et joignable\\
+\bottomrule
+\caption{Acteurs et cas d'utilisation}
+\end{longtable}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=0.5cm,x=1cm,y=1cm]
+% acteurs
+\node[box] (adm) at (0,4.2) {Administrateur};
+\node[box] (per) at (0,1.2) {Personnel\\du cabinet};
+\node[box] (med) at (0,-2.2) {Médecin};
+\node[box] (pla) at (0,-5.0) {Planificateur\\de rappels};
+% cas
+\tikzset{uc/.style={ent,minimum width=6.4cm}}
+\node[uc] (a1) at (6,5.4) {Gérer comptes et permissions};
+\node[uc] (a2) at (6,4.6) {Consulter journal et notifications};
+\node[uc] (a3) at (6,3.8) {Gérer les jours de fermeture};
+\node[uc] (a4) at (6,3.0) {Sauvegarder et exporter les données};
+\node[uc] (p1) at (6,2.0) {Gérer les patients};
+\node[uc] (p2) at (6,1.2) {Programmer et suivre les rendez-vous};
+\node[uc] (p3) at (6,0.4) {Échanger des messages};
+\node[uc] (p4) at (6,-0.4) {Gérer catalogues et stock};
+\node[uc] (m1) at (6,-1.4) {Consulter et renseigner la visite};
+\node[uc] (m2) at (6,-2.2) {Prescrire et imprimer les documents};
+\node[uc] (m3) at (6,-3.0) {Demander et relire un résumé};
+\node[uc] (m4) at (6,-3.8) {Consulter les statistiques};
+\node[uc] (r1) at (6,-5.0) {Rappeler les rendez-vous du lendemain};
+\node[ext] (llm) at (11.6,-3.0) {Ollama\\(local)};
+\node[ext] (wa) at (11.6,-5.0) {Meta\\WhatsApp};
+\foreach \n in {a1,a2,a3,a4}{\draw[-{Stealth[length=1.5mm]}] (adm.east)--(\n.west);}
+\foreach \n in {p1,p2,p3,p4}{\draw[-{Stealth[length=1.5mm]}] (per.east)--(\n.west);}
+\foreach \n in {m1,m2,m3,m4}{\draw[-{Stealth[length=1.5mm]}] (med.east)--(\n.west);}
+\draw[-{Stealth[length=1.5mm]}] (pla.east)--(r1.west);
+\draw[flow] (m3.east)--(llm.west);
+\draw[flow] (r1.east)--(wa.west);
+\end{tikzpicture}
+\caption{Cas d'utilisation et acteurs du périmètre retenu}
+\end{figure}
+
+Ce diagramme est une vue fonctionnelle : en dehors des cas de l'administrateur, la séparation entre acteurs n'est appliquée que par l'interface, pas par l'API. La restauration n'y figure pas comme cas finalisé.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Architecture technique}\label{ch:archi}
+
+\section{Vue globale}
+Le noyau est une API Laravel centrale à laquelle sont adjoints deux services Python. Le service de résumé n'a pas de base propre : il lit directement les visites terminées dans PostgreSQL, en lecture seule, puis interroge un modèle de langage servi localement par Ollama. Le service de rappels lit lui aussi directement PostgreSQL et conserve un journal SQLite distinct. L'architecture n'est donc \emph{pas} constituée exclusivement de services autonomes échangeant par API : le partage de la base est un couplage.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+\node[ext] (user) at (0,0) {Personnel\\du cabinet};
+\node[box] (front) at (2.5,0) {Frontend\\Next.js};
+\node[box] (nginx) at (5.3,0) {Nginx\\(proxy HTTP)};
+\node[box] (api) at (8,0) {API\\Laravel};
+\node[db] (pg) at (12.2,3.2) {PostgreSQL\\métier + med\_ref};
+\node[db] (redis) at (12.2,1.4) {Redis\\cache};
+\node[box] (store) at (12.2,-0.3) {Stockage local\\des documents};
+\node[box] (drive) at (12.2,-1.7) {Google OAuth /\\Drive (partiel)};
+\node[box] (news) at (12.2,-3.1) {Sources fixes\\d'actualités};
+\node[box] (sum) at (8,-2.6) {Django :\\résumé du dossier};
+\node[ext] (llm) at (8,-4.6) {Ollama local\\(qwen2.5:7b)};
+\node[box] (rem) at (8,3.6) {Django + APScheduler\\rappels};
+\node[db] (sqlite) at (3.6,3.6) {SQLite\\sent\_reminders};
+\node[ext] (meta) at (3.6,1.8) {Meta WhatsApp\\Cloud API};
+\draw[flow] (user)--(front);
+\draw[flow] (front)--(nginx);
+\draw[flow] (nginx)--(api);
+\node[font=\tiny] at ($(front)!0.5!(nginx)+(0,0.55)$) {HTTP + Bearer};
+\node[font=\tiny] at ($(nginx)!0.5!(api)+(0,0.55)$) {FastCGI};
+\draw[flow] (api.east)--(pg.west);
+\draw[flow] (api.east)--(redis.west);
+\draw[flow] (api.east)--(store.west);
+\draw[flow] (api.east)--(drive.west);
+\draw[flow] (api.east)--(news.west);
+\draw[flow] (api)--(sum);
+\node[font=\tiny,anchor=west] at ($(api)!0.5!(sum)+(0.25,0)$) {HTTP interne};
+\draw[flow] (sum)--(llm);
+\draw[flow,dashed] (sum.east) -- (10.3,-2.6) |- ($(pg.west)+(0,-0.3)$);
+\node[font=\tiny,anchor=south] at (9.75,-2.6) {lecture seule};
+\draw[flow] (rem.east) -| (pg.north);
+\node[font=\tiny,above] at (10.9,3.6) {lecture directe};
+\draw[flow] (rem)--(sqlite);
+\draw[flow] (rem.south west)--(meta.east);
+\end{tikzpicture}
+\caption{Architecture globale}
+\end{figure}
+
+Ce schéma décrit les composants et flux du périmètre. Il ne prouve ni l'exposition en HTTPS, ni l'exécution courante des planificateurs. Le modèle de langage tourne sur la machine hôte : le contenu clinique pseudonymisé ne quitte pas le poste.
+
+\section{Frontend Next.js}
+\code{Frontend/app/} utilise l'App Router : chaque page correspond à un répertoire, et les segments \code{[id]} représentent les vues de détail. Le layout racine installe l'authentification et l'enveloppe de navigation. Le chargement des données est surtout réalisé côté client par des hooks React et des clients HTTP.
+
+\code{AuthProvider} gère l'utilisateur connecté ; \code{LayoutWrapper} installe les fournisseurs de synchronisation et de messagerie ; \code{MedicalSidebar} masque les entrées de menu non autorisées. Les clients de \code{Frontend/lib/} attachent le jeton aux requêtes ; le cache HTTP en mémoire est vidé aux changements de session.
+
+Des réécritures Next.js existent vers Laravel, mais les clients utilisent aussi directement \code{NEXT\_PUBLIC\_API\_URL} : il serait inexact d'affirmer que toutes les requêtes passent par le proxy Next.js. Cette URL est intégrée au moment du build : toute modification du code ou de l'URL exige de reconstruire l'image du frontend.
+
+\section{Backend Laravel}
+\begin{table}[H]
+\centering
+\begin{tabularx}{\textwidth}{l X}
+\toprule
+\textbf{Répertoire} & \textbf{Responsabilité observée}\\
+\midrule
+\code{app/Http/Controllers/} & Transport HTTP et l'essentiel de la logique métier (22 contrôleurs)\\
+\code{app/Http/Middleware/} & Un seul middleware applicatif : \code{HandleCors}\\
+\code{app/Models/} & Tables, champs assignables, casts, relations Eloquent\\
+\code{app/Services/} & Journal d'activité, sauvegarde et export, chiffrement de l'archive, Google Drive\\
+\code{app/Observers/} & Journalisation des créations, modifications et suppressions\\
+\code{app/Console/Commands/} & Imports de corpus de cas cliniques, sauvegarde\\
+\code{database/migrations/} & Évolution du schéma (74 fichiers)\\
+\code{database/seeders/} & Données de démonstration (dont le jeu utilisé pour les captures)\\
+\bottomrule
+\end{tabularx}
+\caption{Organisation du backend Laravel}
+\end{table}
+
+L'entrée effective se configure dans \code{bootstrap/app.php}. Un ancien \code{Http/Kernel.php} subsiste mais ne fait pas référence pour l'initialisation actuelle.
+
+\section{Données et communication}
+Les échanges utilisent HTTP et JSON, avec \code{Authorization: Bearer} lorsque le jeton est disponible. Les pièces jointes passent en multipart. Les réponses ne suivent pas d'enveloppe uniforme : les consommateurs doivent connaître le contrat de chaque endpoint.
+
+Les rendez-vous sont actualisés par interrogation périodique (toutes les 5 secondes dans le hook principal lorsque l'onglet est visible). La messagerie interroge les conversations toutes les 10 secondes et les messages de la conversation ouverte toutes les 1,5 seconde. La synchronisation entre onglets repose sur les événements de stockage du navigateur ; aucun serveur WebSocket n'est utilisé.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Technologies utilisées}\label{ch:techno}
+
+Les versions proviennent des fichiers de dépendances (\code{composer.json}, \code{package.json}, \code{requirements.txt}, Dockerfiles) ; ce sont des contraintes déclarées, pas nécessairement les versions installées.
+
+\begin{longtable}{p{2.6cm} p{6.3cm} p{5cm}}
+\toprule
+\textbf{Couche} & \textbf{Technologies} & \textbf{Rôle}\\
+\midrule
+\endhead
+Backend & PHP \(\geq\) 8.2 (image \code{php:8.4-fpm}), Laravel 12 & API, validation, ORM\\
+Authentification & Laravel Sanctum 4.2 & Jetons d'API\\
+Frontend & Next.js 15.5.4, React, TypeScript 5 & Pages et logique d'interface\\
+Interface & Tailwind CSS 3.4, Radix UI, Lucide, Recharts, Tiptap 2.27 & Styles, composants, graphiques, éditeur de lettres\\
+Base principale & PostgreSQL 16 & Relations, \code{ILIKE}, plein texte, schéma \code{med\_ref}\\
+Cache & Redis (\code{redis:alpine}) & Cache applicatif\\
+Résumé & Python 3.12, Django 5, psycopg2, Ollama (\code{qwen2.5:7b}) & Lecture du dossier, pseudonymisation, génération\\
+Rappels & Python 3.12, Django 5, APScheduler 3, requests, psycopg2, SQLite & Planification, lecture PostgreSQL, envoi, journal\\
+Intégrations & Socialite 5, Google API Client 2.19, Meta WhatsApp Cloud API & Drive et rappels\\
+Infrastructure & Docker Compose, Nginx, Gunicorn & Assemblage, entrée HTTP\\
+\bottomrule
+\caption{Technologies par couche}
+\end{longtable}
+
+Quelques précisions : Octane est installé, alors que le Dockerfile courant lance PHP-FPM ; Dompdf est une dépendance, mais les aperçus d'ordonnances, certificats et factures déclenchent l'impression du navigateur. Une dépendance déclarée n'est pas une réalisation utilisée.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Modules fonctionnels}\label{ch:modules}
+
+Les API citées sont préfixées par \code{/api}. Le détail des protections figure au chapitre~\ref{ch:api} et les écrans correspondants au chapitre~\ref{ch:demo}. Cette description présente les réalisations du logiciel et n'attribue pas leur développement personnel à l'étudiant.
+
+\section{Comptes, profil et installation}\label{sec:comptes}
+\statut{réalisation retenue}
+
+Au premier lancement, la page \code{/setup} crée le compte administrateur (\code{POST /setup/create-admin}, autorisé uniquement tant qu'aucun utilisateur n'existe) ; le rôle \code{admin} fait partie des champs assignables du modèle \code{User}, et le compte utilisé pour les captures a été créé de cette façon. La connexion valide l'adresse e-mail et le mot de passe, puis émet un jeton Sanctum ; la déconnexion révoque le jeton courant.
+
+\textbf{Limites.} Aucune double authentification n'est implémentée. Les jetons n'expirent pas (\code{expiration} vaut \code{null} dans \code{config/sanctum.php}). La page \emph{Mon profil} affiche quatre indicateurs (patients traités, rendez-vous du mois, années d'expérience, taux de satisfaction) dont les valeurs sont écrites en dur dans le composant et ne proviennent pas des données.
+
+\section{Administration des utilisateurs, rôles et permissions}
+\statut{réalisation retenue ; contrôle d'accès limité à l'interface}
+
+L'administrateur liste, crée, modifie et supprime les utilisateurs et leur affecte une liste de permissions (une par page). Ces opérations vérifient le rôle \code{admin} dans \code{SettingsController}. Les permissions conditionnent l'affichage des entrées du menu, mais aucune route de l'API ne les contrôle : un utilisateur sans permission peut appeler directement l'API.
+
+\section{Patients et dossier longitudinal}
+\statut{réalisation retenue}
+
+Création, modification, recherche, pagination, filtres (sexe, mutuelle, groupe sanguin, tranche d'âge, solde restant), archivage et historique. Le dossier conserve identité, coordonnées, mutuelle, allergies, pathologies chroniques, notes, groupe sanguin et date des dernières règles (DDR). Pour un mineur, la logique privilégie la CIN du responsable et sa relation au patient. L'archivage ne supprime pas le dossier. Le dossier présente l'historique des visites avec montants, mutuelle et reste à payer, ainsi que des actions rapides (contrôle, certificat, impression des médicaments, résumé IA).
+
+\section{Rendez-vous, contrôles et file d'attente}
+\statut{réalisation retenue avec règles de cohérence partielles}
+
+Le tableau de bord présente la journée en quatre colonnes (\emph{Programmé}, \emph{Salle d'attente}, \emph{En préparation} au-dessus de \emph{En consultation}, \emph{Terminé}) et une zone \emph{Annulé}. Le passage d'un état à l'autre se fait par glisser-déposer ; à la sortie de \emph{Programmé}, le patient reçoit un numéro de passage (\code{queue\_number}), que l'on peut réordonner en déposant une carte sur une autre. Un clic droit ouvre une action selon la colonne : report à une autre date, saisie rapide des constantes, ou récapitulatif d'une visite terminée. La création distingue consultation et contrôle et applique les prix par défaut ; un rendez-vous ne peut pas être créé un jour de fermeture, contrôle effectué côté serveur.
+
+\textbf{Limites.} Deux contrats de création coexistent (\code{/appointments} et \code{/appointments/v1}). La règle « un seul patient en consultation » est vérifiée par \code{AppointmentController::updateStatus}, mais pas par les actions de l'espace médecin, qui passent directement un rendez-vous à \emph{En consultation}. La réorganisation ne vérifie pas que les rendez-vous appartiennent au même jour. Il n'existe pas de machine à états centrale.
+
+\section{Consultation et données cliniques}
+\statut{réalisation retenue}
+
+Saisie de la description clinique, du poids, du pouls, de la température, de la tension, de la taille (en centimètres), de la saturation, de mesures personnalisées (par exemple pH), des notes et du diagnostic ; la DDR est mise à jour dans le dossier. Le panneau \emph{Rendez-vous précédent} rappelle la visite antérieure et permet de reprendre ses médicaments. La sauvegarde (\code{PUT /appointments/\{id\}/details}) utilise une transaction. Les champs cliniques vides sont filtrés avant mise à jour : vider un champ ne garantit pas l'effacement de l'ancienne valeur.
+
+\section{Ordonnances et demandes d'analyses}
+\statut{réalisation retenue ; relation inverse des analyses incohérente}
+
+Une visite peut contenir plusieurs ordonnances et demandes d'analyses numérotées (clés composites PostgreSQL). Pour chaque médicament, la posologie est saisie par prise (\emph{Matin}, \emph{Midi}, \emph{Soir}), avec moment par rapport au repas et durée ; elle est stockée sous la forme \code{Matin:1,Soir:1;après repas}. Les aperçus déclenchent l'impression du navigateur, éventuellement vers un PDF ; aucune signature électronique n'est démontrée.
+
+\textbf{Limites.} \code{Analysis::appointments()} référence la table \code{appointment\_analysis}, alors que la migration et \code{Appointment::analyses()} utilisent \code{appointment\_analyse}. Le panneau \emph{Rendez-vous précédent} affiche la posologie dans son format de stockage brut au lieu de la mettre en forme.
+
+\section{Médicaments et référentiel national}
+\statut{réalisation retenue}
+
+Le catalogue du cabinet (5\,030 spécialités dans l'installation de démonstration) permet recherche, création, modification, archivage et favoris. Chaque fiche affiche forme, dosage, composition, classe thérapeutique, code ATC, laboratoire, prix public et hospitalier. Le référentiel national (schéma \code{med\_ref}, chargé depuis medicament.ma et les listes officielles CNSS/CNOPS) ajoute la prise en charge AMO : base de remboursement, taux, montant remboursé, reste à charge, cas ALD, ainsi que les équivalents (groupe officiel de substitution, même DCI). Les montants proviennent des données importées et ne prouvent ni la prise en charge effective ni l'actualité des barèmes. Sans le schéma, le contrôleur répond « non disponible » sans empêcher le catalogue local.
+
+\section{Catalogue des analyses}
+\statut{réalisation retenue}
+
+Type d'analyse, département, recherche, favoris (mis en tête de la liste de demande), archivage, restauration, suppression. Ce n'est ni un système de résultats biologiques structurés ni une connexion à un laboratoire.
+
+\section{Stock}
+\statut{réalisation retenue}
+
+Quantité, seuil d'alerte, unité, fournisseur, prix d'achat, date de péremption ; recherche, archivage, réactivation et ajustement par delta (ramené à zéro si négatif). Indicateurs « Stock bas » et « Expire bientôt ». Il n'y a ni décrémentation automatique depuis une prescription, ni historique des mouvements.
+
+\section{Pièces jointes, certificats et lettres}
+\statut{réalisation retenue}
+
+Pièces jointes stockées sur disque local (10~Mo maximum, sans restriction de format dans la validation). Certificats (période, contenu généré depuis un modèle paramétrable, patient). Lettres libres avec éditeur riche Tiptap, non liées à un patient. Les fichiers ne sont pas inclus dans la sauvegarde Drive, et \code{patient\_documents} n'a pas de clé étrangère vers le patient.
+
+\section{Suivi financier et factures imprimables}
+\statut{réalisation retenue pour le suivi ; règles financières à confirmer}
+
+Les rendez-vous conservent le montant total, le montant payé (\code{payement}), le reste à payer (\code{credit}), les actes médicaux facturés, une gratuité éventuelle et le montant antérieur. Les factures sont des documents imprimables listant les actes et le total en lettres. Il n'existe ni table de factures, ni journal de règlements, ni passerelle de paiement, ni numérotation légale : l'expression correcte est « suivi financier et factures imprimables ».
+
+\textbf{Limite.} Les actions de modification de prix, de crédit et de gratuité ne vérifient aucun rôle côté serveur.
+
+\section{Tableaux de bord et statistiques}
+\statut{réalisation retenue avec limites de cohérence}
+
+L'accueil présente la file par état ; l'espace médecin affiche le patient en consultation avec ses constantes, la salle d'attente, les patients en préparation, la recette du jour et le temps moyen de consultation. Les statistiques proposent indicateurs, graphiques annuels et mensuels, démographie, « pilotage du cabinet » sur trente jours (taux de présence, encaissé, patients revenus, charge par jour et par heure, crédits en attente) et un détail filtrable, avec un cache de trente minutes.
+
+\textbf{Limite.} La ventilation de la recette par mode de paiement de l'espace médecin (\code{MedecinController}) compare le champ booléen \code{mutuelle} à des libellés textuels (« Espèces », « Carte »\dots) : elle ne peut pas être exacte.
+
+\section{Messagerie interne}
+\statut{réalisation retenue}
+
+Interlocuteurs, conversations, messages, marquage lu, compteur de non-lus. Suppression pour tous réservée à l'expéditeur ; suppression pour soi par masquage individuel. Pas de pièce jointe ni de chiffrement de bout en bout.
+
+\section{Notifications internes et journal d'activité}
+\statut{réalisation retenue ; audit partiel}
+
+Notifications sur connexions, rendez-vous, crédits et sauvegardes, communes au cabinet et réservées à l'administrateur. Les observers enregistrent créations, modifications et suppressions sur patients, rendez-vous, médicaments, analyses et utilisateurs ; le journal est filtrable par texte, type et période. Les écritures SQL directes contournent les observers, et les lectures ne sont pas journalisées.
+
+\section{Rappels WhatsApp}
+\statut{réalisation retenue ; validation de bout en bout confirmée par l'étudiant}
+
+APScheduler compare périodiquement l'heure locale du cabinet à l'heure configurée (\emph{Paramètres}, 11~h par défaut) puis lance un lot. Le service sélectionne les rendez-vous du lendemain non annulés de patients non archivés, normalise le téléphone au format international et envoie prénom et date via un modèle de message approuvé par Meta (Graph API). Un journal SQLite empêche les réenvois d'un même rendez-vous. Les erreurs temporaires ne sont pas journalisées et sont retentées au cycle suivant ; les erreurs permanentes et les numéros inutilisables sont enregistrés comme \code{failed}.
+
+\textbf{Limites.} Le statut \code{sent} traduit le succès de l'appel HTTP, non la livraison ou la lecture. Les vues internes \code{health} et \code{send-now} n'ont pas d'authentification applicative : leur protection dépend du réseau (pas de port publié). L'heure d'envoi est lue dans la première ligne de \code{user\_settings}.
+
+\section{Résumé du dossier patient par IA}\label{sec:resume}
+\statut{réalisation retenue ; validation de bout en bout confirmée par l'étudiant}
+
+Le bouton \emph{Résumé IA} du dossier appelle \code{POST /api/patients/\{id\}/summary}. Laravel relaie la requête au service Django (délai de 130 secondes) et renvoie sa réponse telle quelle. Le service lit dans PostgreSQL, en lecture seule, les visites \emph{terminées} du patient avec constantes, diagnostics, médicaments, analyses et descriptions. Le module de pseudonymisation retire nom, CIN, téléphone, e-mail, adresse et date de naissance exacte ; il conserve le sexe, une tranche d'âge et le contenu clinique, les dates étant exprimées en décalage relatif. Le texte obtenu est envoyé au modèle \code{qwen2.5:7b} servi par Ollama sur la machine hôte, avec une consigne demandant un résumé en français de six à dix lignes : tendance générale, éléments cliniques notables, traitements en cours, points de vigilance. Le service répond \code{404} si le patient n'a aucune visite terminée et \code{503} si Ollama est indisponible.
+
+\textbf{Limites.} Le résumé n'est ni conservé ni mis en cache : chaque demande relance la génération. La pseudonymisation ne traite pas les identifiants éventuellement saisis dans les textes libres. Aucune validation structurée de la sortie, aucun score clinique ni taux d'erreur n'est mesuré : le texte doit être relu par le médecin. Le modèle par défaut est un modèle généraliste ; le répertoire \code{summary-lab} prépare un modèle spécialisé (\code{mediassist-summary}) qui n'est pas encore produit. Le service n'était pas lancé dans l'environnement des captures : le résumé n'est donc pas illustré au chapitre~\ref{ch:demo}. \aconfirmer{capture d'un résumé généré et date de la validation}
+
+\section{Paramètres et jours de fermeture}
+\statut{réalisation retenue ; route d'impact des fermetures publique}
+
+Informations du cabinet, horaires, prix par défaut, actes médicaux et leurs tarifs, mesures personnalisées, modèles de certificats, fonds et disposition d'impression de l'ordonnance, de la facture, du certificat et de la demande d'analyses, heure des rappels WhatsApp, préférences d'affichage. Les jours de fermeture se marquent sur un calendrier (date, motif) ; fermer un jour ne supprime pas les visites existantes, mais signale le nombre de patients à rappeler. La route d'impact correspondante est publique et renvoie nom et téléphone de ces patients (chapitre~\ref{ch:secu}).
+
+\section{Exports, sauvegardes et liaison Drive}\label{sec:sauvegardes}
+\statut{exports implémentés ; sauvegarde et restauration partielles}
+
+L'export local produit une base SQLite ou un ZIP de CSV. La sauvegarde Drive sérialise patients et relations en JSON, chiffre l'archive (clé dérivée par PBKDF2-SHA256, AES-256-CBC) et la téléverse.
+
+\textbf{Limites.} La restauration vide puis réinsère les tables cliniques à l'échelle de l'application et omet les numéros d'ordonnance et de demande d'analyses (\code{ordonnance\_no}, \code{analyse\_no}). Les fichiers joints ne sont pas sauvegardés. L'archive n'a pas de code d'authentification (MAC). La liaison OAuth transmet l'identifiant utilisateur dans un paramètre \code{state} encodé en base64, non signé. Une restauration fiable doit être validée avant de présenter cette capacité comme finalisée.
+
+\section{Actualités médicales et cas cliniques de référence}
+\statut{réalisation retenue}
+
+Neuf sources marocaines fixes (ANAM, CNSS, ministère de la Santé, OMS Maroc, Medicament.ma, Médias24, Hespress, Morocco World News, Journal Santé), agrégées côté serveur avec un cache de trente minutes ; une source injoignable est signalée sans bloquer les autres. Lors des captures, 86 articles provenaient de huit sources, l'ANAM étant injoignable.
+
+La bibliothèque de cas cliniques s'appuie sur des corpus publics dé-identifiés (E3C, PMC-Patients) avec recherche plein texte PostgreSQL, filtres par source et par langue, entités cliniques repérées et licence affichée. Dans l'installation de démonstration, seul le corpus E3C est importé (2\,622 extraits en cinq langues, dont 568 en français, licence CC-BY-NC~4.0). Ces cas ne sont pas les dossiers du cabinet, et le module ne constitue pas un moteur de diagnostic.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Base de données}\label{ch:bd}
+
+PostgreSQL est nécessaire au fonctionnement complet (recherche plein texte, clés composites, schéma \code{med\_ref}). Le service de résumé n'a pas de base applicative ; le journal des rappels est un SQLite séparé.
+
+\section{Modèle clinique}
+\begin{longtable}{p{3cm} p{5.8cm} p{5cm}}
+\toprule
+\textbf{Table} & \textbf{Données principales} & \textbf{Contraintes observées}\\
+\midrule
+\endhead
+\code{patients} & \code{ID\_patient}, identité, coordonnées, antécédents, allergies, notes, DDR, groupe sanguin, responsable du mineur & \code{CHECK} sur le sexe\\
+\code{appointments} & \code{ID\_RV}, date, type, statut, ticket, montants, crédit, gratuité, diagnostic, notes, actes, horaires & FK vers patients ; \code{CHECK} sur statut et type\\
+\code{case\_descriptions} & Description, constantes, mesures personnalisées & FK \code{ID\_RV} ; pas d'unicité SQL malgré \code{hasOne}\\
+\code{compte\_rendus} & Type, description & FK \code{ID\_RV}\\
+\code{medicaments} & Nom, marque, dosage, composition, prix, laboratoire, \code{ref\_id} & \code{ref\_id} vers \code{med\_ref}, sans FK\\
+\code{analyses} & Type, département, archivage, favori & Relation inverse incohérente\\
+\code{appointment\_medicament} & \code{ID\_RV}, \code{ID\_Medicament}, \code{ordonnance\_no}, dosage, fréquence, durée & PK composite à trois champs\\
+\code{appointment\_analyse} & \code{ID\_RV}, \code{ID\_Analyse}, \code{analyse\_no} & PK composite à trois champs\\
+\code{certificats\_medicaux} & Période, contenu & FK patient\\
+\code{patient\_documents} & Nom, type, chemin, taille & Aucune FK vers le patient\\
+\bottomrule
+\caption{Tables du modèle clinique}
+\end{longtable}
+
+\section{Administration et fonctions transversales}
+\begin{longtable}{p{3.2cm} p{10.5cm}}
+\toprule
+\textbf{Table} & \textbf{Rôle et particularités}\\
+\midrule
+\endhead
+\code{users} & Profil, rôle, permissions JSON, mot de passe haché, liaison Google\\
+\code{user\_settings} & Unicité \code{user\_id} ; horaires, préférences, tarifs, actes, modèles et dispositions d'impression\\
+\code{personal\_access\_tokens} & Jetons Sanctum (empreinte, sans expiration configurée)\\
+\code{messages}, \code{message\_deletions} & Expéditeur/destinataire, lecture, suppression logique et masquage individuel\\
+\code{activity\_logs} & Acteur, action, sujet, IP\\
+\code{app\_notifications} & Notifications communes au cabinet\\
+\code{backup\_logs} & Utilisateur, fichier Drive, taille, état, erreur\\
+\code{stock\_items} & Quantité, seuil, fournisseur, péremption ; pas de FK vers médicaments\\
+\code{closed\_days} & Date unique, motif, créateur\\
+\code{custom\_documents} & Titre, contenu HTML ; association au patient supprimée\\
+\code{research\_cases} & Source, langue, texte, entités JSONB, licence ; unicité source/identifiant, index plein texte\\
+\bottomrule
+\caption{Tables d'administration et transversales}
+\end{longtable}
+
+\section{Référentiel pharmaceutique et journal des rappels}
+Le schéma \code{med\_ref} contient notamment \code{medicament}, \code{laboratory}, \code{therapeutic\_class}, \code{substance}, \code{medicament\_substance}, \code{regime} et \code{remboursement}, plus des vues pour les fiches, les remboursements et les équivalents. Son script de chargement réinitialise le schéma cible : ce n'est pas une migration incrémentale.
+
+La table SQLite \code{sent\_reminders} (identifiant de rendez-vous unique, patient, date, téléphone normalisé, état, erreur, horodatage) référence logiquement PostgreSQL, sans clé étrangère entre les deux bases.
+
+\section{Migrations}
+Le dépôt compte 74 migrations. Les évolutions majeures portent sur : le socle clinique, les paramètres et permissions, l'identité du mineur et les documents patients, les prescriptions multiples, la gratuité, la file d'attente, le référentiel médicaments, les jours de fermeture, les cas cliniques et les lettres libres. Les migrations ont été appliquées sans erreur sur la base PostgreSQL 16 de l'environnement des captures.
+
+\section{Diagramme entité-relation}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=0.9,transform shape]
+\node[ent] (users) at (6,6) {\textbf{users}};
+\node[ent] (patients) at (0,6) {\textbf{patients}};
+\node[ent] (appt) at (0,3.2) {\textbf{appointments}};
+\node[ent] (cd) at (-4,1) {case\_descriptions};
+\node[ent] (cr) at (-1.6,1) {compte\_rendus};
+\node[ent] (am) at (1.6,1) {appointment\_\\medicament};
+\node[ent] (aa) at (4.6,1) {appointment\_\\analyse};
+\node[ent] (med) at (1.6,-1) {medicaments};
+\node[ent] (ana) at (4.6,-1) {analyses};
+\node[ent] (ref) at (1.6,-2.8) {med\_ref.medicament};
+\node[ent] (cert) at (-4,4.6) {certificats\_medicaux};
+\node[ent] (doc) at (-4,6.6) {patient\_documents};
+\node[ent] (set) at (9,6) {user\_settings};
+\node[ent] (msg) at (9,3.6) {messages};
+\node[ent] (md) at (9,1.6) {message\_deletions};
+\node[ent] (bl) at (6,3.6) {backup\_logs};
+\node[ent] (cl) at (6,1.6) {closed\_days};
+\node[ent] (rem) at (-4,-1.4) {sent\_reminders\\(SQLite)};
+\draw (patients)--(appt) node[midway,right,font=\tiny]{1--0..*};
+\draw (appt)--(cd);
+\draw (appt)--(cr);
+\draw (appt)--(am);
+\draw (appt)--(aa);
+\draw (am)--(med);
+\draw (aa)--(ana);
+\draw[dashed] (med)--(ref) node[midway,right,font=\tiny]{ref\_id};
+\draw (patients)--(cert);
+\draw[dashed] (patients)--(doc) node[midway,above,font=\tiny]{logique, sans FK};
+\draw (users)--(set);
+\draw (users)--(msg);
+\draw (msg)--(md);
+\draw (users)--(bl);
+\draw (users)--(cl);
+\draw[dashed] (appt) to[bend right=25] (rem);
+\end{tikzpicture}
+\caption{Diagramme entité-relation simplifié (liens pointillés : références logiques sans clé étrangère)}
+\end{figure}
+
+Les tables indépendantes (\code{stock\_items}, \code{custom\_documents}, \code{research\_cases}, \code{app\_notifications}, \code{activity\_logs}) sont laissées sans association inventée. Une double relation entre utilisateurs et messages distingue expéditeur et destinataire.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Architecture des API}\label{ch:api}
+
+\section{Organisation et traitement}
+\code{bootstrap/app.php} charge \code{routes/api.php} (préfixe \code{/api}) et \code{routes/web.php} (liaison Google). Le parcours d'une requête est : routage $\rightarrow$ authentification éventuelle $\rightarrow$ validation $\rightarrow$ contrôleur ou service $\rightarrow$ modèle ou appel externe $\rightarrow$ réponse.
+
+Notation : \textbf{P} = route publique (aucune authentification) ; \textbf{A} = \code{auth:sanctum} ; \textbf{A+admin} = authentification et vérification du rôle \code{admin} dans le contrôleur. Aucune route ne porte de middleware de permission ni de limitation de débit.
+
+\section{Identité et comptes}
+\begin{longtable}{p{1.5cm} p{5.3cm} p{6.7cm}}
+\toprule
+\textbf{Méthode} & \textbf{URI} & \textbf{Protection et fonction}\\
+\midrule
+\endhead
+GET & \code{/setup/status} & P ; état de première installation\\
+POST & \code{/setup/create-admin} & P ; refusé dès qu'un utilisateur existe\\
+POST & \code{/login} & P ; émission du jeton\\
+POST & \code{/logout} & A\\
+GET & \code{/user} & A\\
+PUT & \code{/user/profile} & A\\
+GET, POST & \code{/users} & A+admin\\
+PUT, DELETE & \code{/users/\{id\}} & A+admin\\
+PUT & \code{/users/\{id\}/permissions} & A+admin\\
+\bottomrule
+\caption{Routes d'identité et d'administration des comptes}
+\end{longtable}
+
+\section{Routes métier}
+\begin{longtable}{p{4.6cm} p{6.4cm} p{2.5cm}}
+\toprule
+\textbf{Routes} & \textbf{Fonction} & \textbf{Protection}\\
+\midrule
+\endhead
+\code{/appointments/*} & Liste, création (trois contrats), statut, réordonnancement, détails, prix, crédit, gratuité, mutuelle & P\\
+\code{/patients/*} & Dossiers, recherche, archivage, historique, documents joints, résumé IA & P\\
+\code{/case-descriptions/suggestions} & Autocomplétion des descriptions & P\\
+\code{/medecin/*} & Espace médecin et statistiques & P\\
+\code{/medicaments/*}, \code{/medicaments/reference/*} & Catalogue, référentiel, remboursement, équivalents, import & P\\
+\code{/analyses/*}, \code{/stock/*} & Catalogues & P\\
+\code{/certificates/*}, \code{/custom-documents/*} & Certificats et lettres & P\\
+\code{/research-cases/*}, \code{/news} & Cas cliniques, actualités & P\\
+\code{/closed-days} (GET), \code{/closed-days/impact/\{date\}} & Lecture des fermetures et patients concernés & P\\
+\code{/closed-days} (POST, DELETE) & Fermer, rouvrir une journée & A+admin\\
+\code{/messages/*} & Messagerie & A\\
+\code{/settings} & Lecture et mise à jour des paramètres, téléversement des fonds & A\\
+\code{/settings/*-background/\{fichier\}} & Fonds d'impression (balises \code{<img>}) & P\\
+\code{/activity-logs}, \code{/notifications/*} & Journal et notifications & A+admin\\
+\code{/backup/*} & Sauvegarde, export, restauration & A\\
+\bottomrule
+\caption{Routes métier et protection effective}
+\end{longtable}
+
+La route \code{/patients/search} est déclarée deux fois (vers \code{AppointmentController::search} et \code{PatientController::search}) : ce doublon est à traiter en maintenance.
+
+\section{Services Python}
+\begin{itemize}[noitemsep]
+  \item \textbf{Résumé} : \code{POST /api/patients/<id>/summary} et \code{GET} de santé, sur le port interne 8300, sans clé de service ; appelé par Laravel via \code{SUMMARY\_SERVICE\_URL}.
+  \item \textbf{Rappels} : vues \code{health} et \code{send-now} (avec option de simulation), sans port publié ; commande \code{send\_reminders --dry-run}.
+\end{itemize}
+
+\section{Contrats et gestion des erreurs}
+Les listes patients utilisent la pagination Laravel ; plusieurs catalogues utilisent une autre enveloppe. Les codes usuels sont 401, 403, 404 et 422, sans garantie uniforme : plusieurs blocs \code{catch} transforment les erreurs en 500. Pour le résumé, Laravel renvoie le code du service : 404 (aucune visite terminée), 503 (Ollama indisponible) ; aucune nouvelle tentative n'est effectuée.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Sécurité applicative}\label{ch:secu}
+
+Les constats de ce chapitre proviennent de la lecture du code et de la configuration, non d'essais d'exploitation. Aucun audit complet, certification ni conformité réglementaire n'est établi. Ils doivent être traités avant toute mise en exploitation avec des données réelles.
+
+\section{Authentification}
+Les mots de passe utilisent le hachage Laravel (bcrypt). Sanctum émet des jetons d'API sans date d'expiration. Le jeton est conservé dans le \code{localStorage} du navigateur : une exécution JavaScript malveillante sur l'origine pourrait le lire. Il n'existe ni double authentification, ni limitation du nombre de tentatives de connexion.
+
+\section{Contrôle d'accès}
+L'authentification n'est exigée que pour la messagerie, les paramètres, les comptes, le journal, les notifications, les sauvegardes et la modification des fermetures (tableau du chapitre~\ref{ch:api}). \textbf{Les routes des patients, des rendez-vous, des consultations, des prescriptions, des documents joints, des certificats, des statistiques et des catalogues sont publiques} : un client qui connaît l'URL de l'API peut lire et modifier des données cliniques sans jeton. Les permissions affectées aux utilisateurs ne servent qu'à masquer des entrées de menu dans l'interface. Le rôle \code{admin} est le seul contrôle serveur, et il ne porte que sur l'administration.
+
+\section{Validation des entrées}
+Les contrôleurs utilisent les règles de validation Laravel ; les recherches SQL emploient en général des paramètres liés et l'ORM. Les pièces jointes sont limitées à 10~Mo mais leur type n'est pas restreint. Aucune limitation de débit n'est configurée sur les routes.
+
+\section{Chiffrement et pseudonymisation}
+\begin{table}[H]
+\centering
+\begin{tabularx}{\textwidth}{l X}
+\toprule
+\textbf{Données} & \textbf{Mécanisme}\\
+\midrule
+Mot de passe & Hachage Laravel\\
+Données cliniques et identité en base & Aucun chiffrement applicatif\\
+Archive de sauvegarde Drive & AES-256-CBC, sel et IV aléatoires, clé dérivée par PBKDF2-SHA256, sans authentification du chiffré\\
+Données envoyées au modèle de langage & Pseudonymisation : suppression du nom, de la CIN, du téléphone, de l'e-mail, de l'adresse et de la date de naissance exacte ; tranche d'âge ; dates relatives\\
+\bottomrule
+\end{tabularx}
+\caption{Protection des données par type}
+\end{table}
+
+Le modèle de langage est exécuté localement par Ollama : le contenu pseudonymisé ne quitte pas la machine hôte. Les textes libres ne sont pas filtrés : un identifiant saisi dans une description clinique serait transmis au modèle.
+
+\section{Protection HTTP et infrastructure}
+Nginx (\code{nginx:latest}) écoute en HTTP sur le port 80, publié sur le port 8000 de l'hôte ; aucune configuration TLS ni pare-feu applicatif n'est présente. Les ports de Redis (6379) et, dans la configuration locale, de PostgreSQL (5432) sont publiés sur l'hôte. Les services Python (résumé, rappels) ne publient pas de port.
+
+\section{Constats prioritaires}
+\begin{enumerate}[noitemsep]
+  \item Les routes métier (patients, rendez-vous, consultations, documents, statistiques) ne demandent aucune authentification.
+  \item Les permissions ne sont appliquées que par l'interface ; les actions financières ne vérifient aucun rôle.
+  \item La route publique d'impact des fermetures renvoie noms et téléphones de patients.
+  \item Les jetons n'expirent pas et sont stockés dans le \code{localStorage} ; la connexion n'est pas limitée en débit.
+  \item La liaison OAuth Drive repose sur un \code{state} non signé contenant l'identifiant utilisateur.
+  \item HTTP sans TLS, ports Redis et PostgreSQL publiés.
+\end{enumerate}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Interface utilisateur}\label{ch:ui}
+
+\section{Pages principales}
+\begin{longtable}{p{4.6cm} p{9cm}}
+\toprule
+\textbf{Chemin} & \textbf{Usage}\\
+\midrule
+\endhead
+\code{/setup}, \code{/login} & Première installation, connexion\\
+\code{/} & Tableau de la journée, file d'attente, calendrier, actions rapides\\
+\code{/patients}, \code{/patients/[id]} & Recherche, filtres, création, dossier, historique, documents, certificats\\
+\code{/appointments/[id]}, \code{.../ordonnance} & Consultation et prescription\\
+\code{/medecin}, \code{/medecin/statistics} & Déroulement des consultations ; indicateurs et graphiques\\
+\code{/medicaments}, \code{/analyses}, \code{/stock} & Catalogues et ressources\\
+\code{/letters}, \code{/letters/new}, \code{/letters/[id]} & Lettres libres\\
+\code{/news}, \code{/research} & Actualités et cas cliniques\\
+\code{/settings}, \code{/profile} & Paramètres, comptes, documents, journal ; profil\\
+\bottomrule
+\caption{Pages principales de l'application}
+\end{longtable}
+
+La présence d'une page ne signifie pas son exposition dans le menu pour chaque utilisateur : \code{MedicalSidebar} affiche les liens selon le rôle et les permissions.
+
+\section{Composants et état}
+Les composants \code{components/ui/} fournissent boutons, champs, tableaux, dialogues et notifications. Les contextes partagés concernent l'authentification, la messagerie et la synchronisation. Les hooks métier (\code{use-patients}, \code{use-appointments}, \code{use-medicaments}, \code{use-analyses}, \code{use-stock}) encapsulent appels et états de chargement. La synchronisation entre onglets n'est pas une synchronisation réseau entre postes, qui dépend des requêtes périodiques.
+
+\section{Formulaires, impression et appels backend}
+La validation serveur reste la référence. Les montants sont sauvegardés après un délai de saisie ; les actions de file et de messagerie utilisent des mises à jour optimistes. Les aperçus d'ordonnances, de demandes d'analyses, de factures et de certificats composent une page A4 dont chaque élément (nom, date, liste\dots) peut être déplacé, puis appellent \code{print()} : l'utilisateur choisit une imprimante ou une sortie PDF. Ce parcours ne génère ni n'archive de PDF côté serveur.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Présentation de l'application}\label{ch:demo}
+
+Ce chapitre présente l'application en fonctionnement. Les captures ont été réalisées le 27 octobre 2026 sur la pile Docker locale, à la version indiquée en page de garde, avec un navigateur piloté automatiquement (résolution $1600\times900$).
+
+\textbf{Données.} Tous les patients sont fictifs. Ils ont été générés par deux seeders du dépôt : \code{TodayBoardSeeder} remplit la journée en cours (40 rendez-vous répartis dans toutes les colonnes) et \code{ReportDemoSeeder} ajoute six mois d'historique (45 patients avec antécédents, constantes, ordonnances composées de vrais médicaments du référentiel, demandes d'analyses, actes, paiements et crédits), le catalogue d'analyses, le stock, des lettres, des certificats, une conversation interne, des notifications et trois jours de fermeture. Le dossier de démonstration principal est celui de Mme Meryem Fassi (hypertension et diabète de type~2, sept visites).
+
+\section{Connexion}
+\capture{connexion}{Page de connexion}{fig:connexion}
+L'utilisateur saisit son adresse e-mail et son mot de passe ; l'API renvoie un jeton Sanctum conservé par le navigateur. Le menu latéral affiché ensuite dépend du rôle et des permissions de l'utilisateur.
+
+\section{Tableau de bord de la journée}
+\capture{accueil}{Tableau de bord : file d'attente de la journée en cours}{fig:accueil}
+L'écran d'accueil est le poste de travail de l'accueil. Le bandeau de dates permet de naviguer de jour en jour (le nombre de rendez-vous est indiqué sous chaque date). Les colonnes suivent le parcours du patient : \emph{Programmé}, \emph{Salle d'attente} (avec numéro de passage), \emph{En préparation} et \emph{En consultation} (limitées à un patient, avec ses constantes et ses antécédents), puis \emph{Terminé}. Les cartes se déplacent par glisser-déposer ; la zone rouge du bas reçoit les annulations et permet de les rétablir. L'en-tête donne accès à la création de rendez-vous et de patients, au calendrier, à la messagerie et aux notifications.
+
+\capture{nouveau-rv}{Planification d'un rendez-vous}{fig:nouveau-rv}
+La création d'un rendez-vous commence par la recherche du patient, puis la date, l'heure, le type (consultation ou contrôle) et des notes. Un jour de fermeture est refusé par le serveur.
+
+\capture{nouveau-patient}{Création d'un patient}{fig:nouveau-patient}
+Le formulaire de création couvre l'identité, la CIN, les coordonnées, la mutuelle, le groupe sanguin, les allergies et les maladies chroniques. Le bloc « Scanner la CIN » relève du module OCR, hors du périmètre de ce rapport.
+
+\capture{reporter-rv}{Report d'un rendez-vous programmé (clic droit)}{fig:reporter}
+Un clic droit sur une carte de la colonne \emph{Programmé} ouvre le report : raccourcis (demain, dans sept jours, un mois, trois mois) ou choix d'une date sur un calendrier qui signale l'occupation de chaque jour.
+
+\capture{constantes}{Saisie des constantes d'un patient en préparation}{fig:constantes}
+Sur un patient \emph{En préparation}, le clic droit ouvre la saisie rapide : description du cas, taille, poids, température, pouls, tension, SpO\textsubscript{2}, mesures personnalisées, DDR, notes et diagnostic. Ces valeurs apparaissent aussitôt sur la carte et dans l'espace médecin.
+
+\section{Patients et dossier médical}
+\capture{patients}{Liste des patients et filtres}{fig:patients}
+La liste des patients se filtre par sexe, mutuelle, groupe sanguin, tranche d'âge et solde restant, et se trie par nom, âge ou dernière visite. Les patients archivés sont consultables séparément.
+
+\capture{dossier}{Dossier patient : historique des visites et actions rapides}{fig:dossier}
+Le dossier présente l'historique des visites : type, coût, prise en charge par la mutuelle, reste à payer (en rouge lorsqu'il est dû) et accès à la facture. La colonne de droite regroupe les actions rapides (ajout d'un contrôle, certificat, impression des médicaments, résumé IA), les certificats déjà émis et les documents joints.
+
+\capture{dossier-infos}{Dossier patient : informations médicales et dernière consultation}{fig:dossier-infos}
+Plus bas, le dossier rappelle les informations médicales (allergies et maladies chroniques mises en évidence, groupe sanguin), quelques statistiques et la dernière consultation avec le prochain rendez-vous.
+
+\capture{certificat}{Rédaction d'un certificat médical}{fig:certificat}
+Le certificat est prérempli à partir du modèle défini dans les paramètres : nom du médecin, identité et CIN du patient, période d'arrêt calculée à partir des dates, ville et date du jour. Le texte reste modifiable avant enregistrement et impression.
+
+\section{Consultation et prescription}
+\capture{consultation}{Page de consultation : description, constantes et plan de traitement}{fig:consultation}
+La page de consultation réunit trois zones : la description du cas et les constantes à gauche, le plan de traitement au centre (plusieurs ordonnances, posologie par prise \emph{Matin/Midi/Soir} et durée), et le rappel du rendez-vous précédent à droite, dont les médicaments peuvent être repris d'un clic. L'en-tête porte la gratuité, les actes médicaux facturés, le montant payé et l'accès à la facture.
+
+\capture{consultation-analyses}{Demande d'analyses pendant une consultation}{fig:consultation-analyses}
+Les demandes d'analyses se composent en cochant les examens du catalogue ; les favoris (étoile) apparaissent en premier, avec leur département. Plusieurs demandes peuvent être créées pour une même visite.
+
+\capture{impression-ordonnance}{Aperçu avant impression de l'ordonnance}{fig:impression-ordonnance}
+L'aperçu place le nom du patient, la date et la liste des médicaments sur le papier à en-tête du cabinet ; la posologie est rédigée en clair (« 1 cp matin, 1 cp soir, après repas, pendant 3 mois »). Chaque élément peut être déplacé avant l'impression, sans modifier les réglages enregistrés.
+
+\capture{facture}{Aperçu de la facture d'une visite}{fig:facture}
+La facture liste les actes réalisés et leur prix, puis le total en chiffres et en lettres, la ville et la date. Il s'agit d'un document imprimable, sans numérotation légale.
+
+\section{Espace médecin et statistiques}
+\capture{espace-medecin}{Espace médecin}{fig:espace-medecin}
+L'espace médecin affiche les indicateurs de la journée (patients, recette, temps moyen de consultation), le patient en cours avec la durée écoulée, ses constantes et son dossier, ainsi que la salle d'attente et les patients en préparation. Les boutons permettent d'ouvrir le dossier, d'annuler ou de terminer la consultation.
+
+\capture{statistiques}{Statistiques : indicateurs et tendances annuelles}{fig:statistiques}
+Les statistiques présentent le nombre de patients, les rendez-vous du jour et du mois, le total des crédits impayés, puis l'évolution mensuelle des rendez-vous, des montants et des crédits, par année ou par mois.
+
+\capture{pilotage}{Statistiques : pilotage du cabinet sur trente jours}{fig:pilotage}
+Le volet « Pilotage du cabinet » mesure, sur trente jours, le volume de rendez-vous comparé à la période précédente, le taux de présence, le montant encaissé et la part de patients revenus. Il détaille la charge par jour de la semaine et par heure, et signale les points à suivre (crédits en attente, pics d'activité).
+
+\section{Médicaments et référentiel national}
+\capture{medicaments}{Catalogue des médicaments avec remboursement}{fig:medicaments}
+Le catalogue liste les spécialités avec dosage, forme, composition (DCI), prix public et prise en charge CNSS/CNOPS. Les colonnes et la densité d'affichage sont configurables ; les favoris sont proposés en priorité dans la prescription.
+
+\capture{med-glucophage}{Fiche détaillée d'un médicament}{fig:med-glucophage}
+La fiche détaillée regroupe forme, dosage, composition, classe thérapeutique, code ATC, laboratoire et statut commercial. Pour ce produit, absent des listes officielles, l'application indique qu'il reste à la charge du patient et propose des génériques substituables classés par écart de prix.
+
+\capture{med-coversyl}{Prise en charge AMO et équivalent officiel d'un médicament remboursable}{fig:med-coversyl}
+Pour un médicament remboursable, la fiche détaille la prise en charge par régime (CNOPS et CNSS) : prix public, base de remboursement, taux, montant remboursé, reste à charge, et cas d'une affection de longue durée (ALD). Elle propose aussi le groupe officiel de substitution, opposable pour le remplacement par un générique.
+
+\section{Analyses, stock et lettres}
+\capture{analyses}{Catalogue des analyses}{fig:analyses}
+Le catalogue des analyses est organisé par département (hématologie, biochimie, hormonologie, microbiologie, sérologie, radiologie). Les examens favoris sont marqués d'une étoile ; les analyses peuvent être archivées et restaurées.
+
+\capture{stock}{Gestion du stock}{fig:stock}
+Le stock suit les consommables du cabinet : quantité ajustable par les boutons $+$ et $-$, unité, date de péremption, fournisseur et prix d'achat. Un badge signale les articles sous le seuil d'alerte (« Stock bas ») et ceux qui approchent de leur péremption.
+
+\capture{lettres}{Lettres libres}{fig:lettres}
+Le module de lettres conserve des courriers rédigés avec un éditeur riche : lettres d'orientation, comptes rendus, certificats d'aptitude. Ils ne sont pas rattachés à un dossier patient.
+
+\section{Coordination de l'équipe}
+\capture{messagerie}{Messagerie interne}{fig:messagerie}
+La messagerie s'ouvre en panneau latéral depuis n'importe quelle page. Elle permet au médecin et au personnel d'échanger en cours de journée (priorité d'un patient, rupture de stock), avec indicateur de lecture et compteur de messages non lus.
+
+\capture{notifications}{Notifications}{fig:notifications}
+Les notifications signalent à l'administrateur les connexions, les crédits patients, les nouveaux rendez-vous, les annulations et les sauvegardes, avec marquage individuel ou global comme lu.
+
+\section{Actualités et cas cliniques}
+\capture{actualites}{Actualités médicales}{fig:actualites}
+La page d'actualités agrège neuf sources marocaines, officielles et de presse, filtrables par type et par source, avec recherche. Le nombre d'articles par source et les sources injoignables sont indiqués.
+
+\capture{recherche-cas}{Bibliothèque de cas cliniques : détail d'un cas}{fig:recherche-cas}
+La bibliothèque de cas cliniques permet de rechercher, par mots-clés, des cas publiés et dé-identifiés (ici une recherche « diabète » dans le corpus E3C). Le détail affiche le texte, les entités cliniques repérées, la source et la licence d'utilisation.
+
+\section{Paramètres et administration}
+\capture{params-fermetures}{Paramètres : jours de fermeture}{fig:params-fermetures}
+L'onglet \emph{Préférences} commence par les jours de fermeture : un clic sur le calendrier ferme une journée avec son motif, et le nombre de patients déjà programmés à rappeler est signalé. Il contient ensuite les mesures personnalisées, les prix par défaut, les actes médicaux, l'heure des rappels WhatsApp et les options d'affichage.
+
+\capture{params-ordonnance}{Paramètres : configuration de l'ordonnance imprimée}{fig:params-ordonnance}
+L'onglet \emph{Documents} règle l'impression de chaque document (ordonnance, facture, demande d'analyses, certificat) : format du papier, fond scanné du papier à en-tête, et position de chaque élément par glisser-déposer, y compris la page de suite.
+
+\capture{utilisateurs}{Paramètres : gestion des utilisateurs}{fig:utilisateurs}
+L'administrateur crée les comptes du personnel, leur attribue un rôle et coche les pages auxquelles ils ont accès. Comme indiqué au chapitre~\ref{ch:secu}, ces accès ne sont appliqués que par l'interface.
+
+\capture{journal}{Paramètres : journal d'activité}{fig:journal}
+Le journal d'activité retrace les connexions et les créations, modifications et suppressions de patients, rendez-vous, médicaments, analyses et utilisateurs, avec filtres par texte, type d'action et période. Les entrées marquées « Système » proviennent d'opérations sans utilisateur connecté (ici, le chargement des données de démonstration).
+
+\section{Écarts constatés pendant les captures}
+Le parcours complet de l'application a fait apparaître trois défauts d'affichage, corrigés dans le code du frontend avant les captures finales : l'espace médecin n'affichait jamais les constantes du patient en consultation (clé \code{case\_description} renvoyée par Laravel, lue sous le nom \code{caseDescription}) ; l'heure d'arrivée des patients en attente s'affichait toujours « 00:00 » ; la taille était suffixée en mètres alors que tous les formulaires la saisissent en centimètres. Deux écarts restent ouverts : les indicateurs écrits en dur de la page \emph{Mon profil} (section~\ref{sec:comptes}), et l'affichage brut de la posologie dans le panneau \emph{Rendez-vous précédent}.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Tests et déploiement}\label{ch:tests}
+
+\section{Inventaire des tests présents}\label{sec:inventaire-tests}
+\begin{table}[H]
+\centering
+\begin{tabularx}{\textwidth}{l X X}
+\toprule
+\textbf{Partie} & \textbf{Tests repérés} & \textbf{Limites}\\
+\midrule
+Laravel & Deux fichiers d'exemple générés par le framework (\code{tests/Feature/ExampleTest.php}, \code{tests/Unit/ExampleTest.php}) & Aucun test métier\\
+Services Python & Aucun fichier de test & Mode simulation (\code{--dry-run}) pour les rappels\\
+Frontend & Scripts ponctuels \code{test\_api.js}, \code{test\_settings.js} & Pas de suite d'interface ni de bout en bout\\
+\bottomrule
+\end{tabularx}
+\caption{Inventaire des tests}
+\end{table}
+
+\section{Contrôles exécutés}
+\begin{table}[H]
+\centering
+\begin{tabularx}{\textwidth}{l X}
+\toprule
+\textbf{Élément} & \textbf{Résultat}\\
+\midrule
+Lecture des sources & Réalisée sur la version indiquée en page de garde\\
+Exécution locale (27/10/2026) & Pile Docker démarrée (backend, frontend, Nginx, Redis, PostgreSQL 16, rappels) ; migrations appliquées ; données de démonstration chargées\\
+Parcours fonctionnel & Toutes les pages et leurs onglets, dialogues, menus contextuels et aperçus d'impression ouverts par un navigateur piloté (Puppeteer) ; 91 captures, dont celles du chapitre~\ref{ch:demo}\\
+Corrections & Trois défauts d'affichage corrigés (chapitre~\ref{ch:demo}), frontend reconstruit et vérifié\\
+Résumé et WhatsApp & Fonctionnement de bout en bout confirmé par l'étudiant dans un autre environnement ; service de résumé non lancé lors des captures\\
+Tests automatisés, charge & Non disponibles\\
+\bottomrule
+\end{tabularx}
+\caption{Contrôles réalisés}
+\end{table}
+
+Un parcours manuel ou piloté montre que les écrans fonctionnent sur un jeu de données ; il ne remplace pas des tests automatisés des règles métier, des droits d'accès et de la restauration.
+
+\section{Intégration continue}
+Le dépôt ne contient aucun workflow d'intégration continue. La configuration Next.js contient \code{ignoreDuringBuilds: true} (ESLint) et \code{ignoreBuildErrors: true} (TypeScript) : un build réussi ne garantit donc pas l'absence d'erreurs de typage ou de lint.
+
+\section{Installation}
+\begin{table}[H]
+\centering
+\begin{tabularx}{\textwidth}{l X}
+\toprule
+\textbf{Composant} & \textbf{Paramètres pertinents (sans valeurs)}\\
+\midrule
+Laravel & \code{APP\_KEY}, \code{APP\_URL}, \code{DB\_*}, \code{SUMMARY\_SERVICE\_URL}\\
+Frontend & \code{NEXT\_PUBLIC\_API\_URL} (intégrée au build)\\
+Cache & \code{REDIS\_HOST}, \code{REDIS\_PORT}\\
+Résumé & \code{DB\_*}, \code{OLLAMA\_HOST}, \code{SUMMARY\_MODEL}, \code{OLLAMA\_TIMEOUT\_S}\\
+Rappels & \code{DB\_*}, \code{SQLITE\_PATH}, \code{WHATSAPP\_TOKEN}, \code{WHATSAPP\_PHONE\_NUMBER\_ID}, \code{WHATSAPP\_TEMPLATE\_NAME}\\
+Drive (facultatif) & \code{GOOGLE\_CLIENT\_ID}, \code{GOOGLE\_CLIENT\_SECRET}, \code{GOOGLE\_REDIRECT\_URI}\\
+\bottomrule
+\end{tabularx}
+\caption{Variables d'environnement par composant}
+\end{table}
+
+Les secrets sont renseignés localement et ne figurent pas dans ce rapport. Séquence utilisée pour l'environnement des captures, depuis la racine du dépôt :
+
+\begin{lstlisting}
+docker compose up -d db redis backend nginx frontend
+docker exec laravel_app php artisan key:generate --force
+docker exec laravel_app php artisan migrate --force
+# premier compte : assistant /setup dans le navigateur
+docker exec laravel_app php artisan db:seed --class=TodayBoardSeeder --force
+docker exec laravel_app php artisan db:seed --class=ReportDemoSeeder --force
+\end{lstlisting}
+
+La génération de clé doit être omise sur une installation possédant déjà des données. Le frontend étant servi en mode production, toute modification de son code exige \code{docker compose build frontend}.
+
+\section{Docker, Nginx et PostgreSQL}
+\begin{table}[H]
+\centering
+\begin{tabularx}{\textwidth}{l X X}
+\toprule
+\textbf{Service} & \textbf{Exécution} & \textbf{Persistance et réseau}\\
+\midrule
+backend & \code{php:8.4-fpm} & Code monté, volume de dépendances\\
+frontend & \code{node:20-alpine}, \code{next start} & Port 3000\\
+nginx & \code{nginx:latest}, FastCGI vers le backend & Port 8000 vers HTTP 80\\
+redis & \code{redis:alpine} & Port 6379 publié\\
+patient-summary & Python 3.12, Gunicorn & Port 8300 interne ; Ollama sur l'hôte\\
+whatsapp-reminder & Python 3.12, Gunicorn, APScheduler & Volume SQLite dédié, pas de port publié\\
+extraction & Python 3.12 (OCR, hors périmètre) & Port 8100 interne\\
+db (fichier local) & \code{postgres:16} & Volume \code{mediassist\_pgdata}, port 5432 publié\\
+\bottomrule
+\end{tabularx}
+\caption{Services Docker Compose}
+\end{table}
+
+Le fichier principal pointe Laravel, le résumé et les rappels vers un PostgreSQL de l'hôte (\code{host.docker.internal}) ; le fichier \code{docker-compose.override.yml} utilisé localement ajoute un PostgreSQL conteneurisé et n'y redirige que Laravel. Les deux services Python peuvent donc lire une autre base si la configuration n'est pas harmonisée. Aucun service ne lance l'ordonnanceur Laravel, nécessaire à une sauvegarde planifiée. TLS n'est pas configuré.
+
+\section{Registre des limites}\label{sec:registre}
+\begin{longtable}{p{3cm} p{6.2cm} p{4.4cm}}
+\toprule
+\textbf{Priorité} & \textbf{Limite constatée} & \textbf{Action}\\
+\midrule
+\endhead
+Critique (accès) & Routes métier publiques ; permissions appliquées par l'interface seulement ; impact des fermetures public & Middleware \code{auth:sanctum} et permissions sur toutes les routes métier\\
+Critique (session) & Jetons sans expiration, stockés en \code{localStorage} ; pas de limitation des tentatives & Expiration, limitation de débit, double authentification\\
+Critique (reprise) & Restauration partielle ; pièces jointes non sauvegardées & Sauvegarde complète, test de restauration\\
+Importante (métier) & Consultation unique non garantie partout ; réordonnancement sans contrôle du jour & Machine à états centrale et tests\\
+Importante (données) & Relation inverse des analyses ; \code{hasOne} sans contrainte ; documents sans FK & Contraintes et correction du modèle\\
+Importante (finances) & Ventilation par mode de paiement incohérente ; actions financières sans contrôle de rôle & Modèle de paiement explicite\\
+Importante (résumé) & Textes libres non filtrés ; aucune mise en cache ni évaluation & Filtrage, cache, évaluation encadrée\\
+Importante (rappels) & Pas de suivi de livraison & Webhook de statut Meta\\
+Importante (déploiement) & HTTP, ports publiés, bases non harmonisées & Recette de l'installation cible\\
+Interface & Indicateurs du profil en dur ; posologie brute dans le rendez-vous précédent & Corrections ciblées\\
+Couverture & Aucun test automatisé ; build ignorant typage et lint & Suite PHPUnit, tests d'API\\
+\bottomrule
+\caption{Registre synthétique des limites}
+\end{longtable}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Diagrammes de séquence}\label{ch:seq}
+
+\section{Connexion}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=0.95,transform shape]
+\lifeline{0}{Interface\\Next.js}{5.0}
+\lifeline{4.5}{Auth\\Controller}{5.0}
+\lifeline{9}{PostgreSQL}{5.0}
+\msg{0}{4.5}{1}{POST /api/login (e-mail, mot de passe)}
+\msg{4.5}{9}{1.8}{rechercher le compte, vérifier le hachage}
+\retmsg{4.5}{0}{2.6}{401 si identifiants invalides}
+\msg{4.5}{9}{3.4}{créer un jeton Sanctum}
+\retmsg{4.5}{0}{4.2}{utilisateur + jeton (stocké en localStorage)}
+\end{tikzpicture}
+\caption{Séquence de connexion}
+\end{figure}
+
+Les requêtes suivantes portent le jeton dans l'en-tête \code{Authorization}, mais seules les routes protégées le vérifient (chapitre~\ref{ch:api}).
+
+\section{Enregistrement d'une consultation}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=0.95,transform shape]
+\lifeline{0}{Page de\\consultation}{6.6}
+\lifeline{4.5}{Appointment\\Controller}{6.6}
+\lifeline{9}{PostgreSQL}{6.6}
+\msg{0}{4.5}{1}{PUT /api/appointments/\{id\}/details}
+\msg{4.5}{9}{1.8}{début de transaction, lecture du RDV}
+\msg{4.5}{9}{2.6}{diagnostic, DDR éventuelle}
+\msg{4.5}{9}{3.4}{description non vide créée / mise à jour}
+\msg{4.5}{9}{4.2}{médicaments libres retrouvés ou créés}
+\msg{4.5}{9}{5.0}{remplacement des pivots ordonnances et analyses}
+\msg{4.5}{9}{5.8}{validation de la transaction}
+\retmsg{4.5}{0}{6.6}{succès (422 ou 500 avec annulation sinon)}
+\end{tikzpicture}
+\caption{Séquence d'enregistrement d'une consultation}
+\end{figure}
+
+Les pivots sont reconstruits : leur absence dans la requête entraîne leur suppression. L'interface doit transmettre la représentation complète de la consultation.
+
+\section{Génération du résumé du dossier}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=0.9,transform shape]
+\lifeline{0}{Dossier\\patient}{7.4}
+\lifeline{3.6}{Laravel\\SummaryController}{7.4}
+\lifeline{7.2}{Service\\Django}{7.4}
+\lifeline{10.4}{PostgreSQL}{7.4}
+\lifeline{13.4}{Ollama\\(local)}{7.4}
+\msg{0}{3.6}{1}{POST /api/patients/\{id\}/summary}
+\msg{3.6}{7.2}{1.8}{relais HTTP (délai 130 s)}
+\msg{7.2}{10.4}{2.6}{visites terminées (lecture seule)}
+\retmsg{7.2}{3.6}{3.4}{404 si aucune visite terminée}
+\msg{7.2}{7.2}{4.2}{pseudonymiser, composer le dossier}
+\msg{7.2}{13.4}{5.0}{consigne + dossier (qwen2.5:7b)}
+\retmsg{13.4}{7.2}{5.8}{résumé en français}
+\retmsg{7.2}{3.6}{6.6}{résumé (ou 503 si Ollama indisponible)}
+\retmsg{3.6}{0}{7.4}{affichage pour relecture}
+\end{tikzpicture}
+\caption{Séquence de génération du résumé}
+\end{figure}
+
+L'appel est synchrone et le résultat n'est pas conservé. Le texte affiché n'est pas une décision médicale validée.
+
+\section{Rappel WhatsApp}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=0.95,transform shape]
+\lifeline{0}{APScheduler}{7.4}
+\lifeline{3.4}{Service de\\rappels}{7.4}
+\lifeline{7}{PostgreSQL}{7.4}
+\lifeline{10}{SQLite}{7.4}
+\lifeline{13}{Meta\\WhatsApp}{7.4}
+\msg{0}{3.4}{1}{lot déclenché si l'heure configurée est atteinte}
+\msg{3.4}{7}{1.8}{visites du lendemain non annulées}
+\msg{3.4}{10}{2.6}{identifiants déjà journalisés}
+\msg{3.4}{3.4}{3.4}{normaliser le téléphone}
+\msg{3.4}{13}{4.2}{modèle approuvé : prénom et date}
+\retmsg{13}{3.4}{5.0}{réponse 200}
+\msg{3.4}{10}{5.8}{journaliser \texttt{sent}}
+\msg{3.4}{10}{6.6}{numéro inutilisable ou erreur permanente : \texttt{failed}}
+\retmsg{13}{3.4}{7.4}{erreur temporaire : non journalisée, retentée}
+\end{tikzpicture}
+\caption{Séquence d'un rappel WhatsApp}
+\end{figure}
+
+La simulation (\code{--dry-run}) n'appelle pas Meta et n'écrit pas dans le journal. Un retour HTTP positif n'est pas une preuve de livraison.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Choix techniques, limites et perspectives}\label{ch:perspectives}
+
+\section{Choix techniques et justifications}
+Les justifications ci-dessous sont des interprétations techniques compatibles avec le code ; elles ne sont pas présentées comme des décisions historiques sans confirmation. \aconfirmer{indiquer les motivations réelles des choix}
+
+\begin{longtable}{p{4cm} p{9.6cm}}
+\toprule
+\textbf{Choix constaté} & \textbf{Justification technique proposée}\\
+\midrule
+\endhead
+Laravel, Eloquent & Regrouper routage, validation, accès aux données et authentification dans un socle cohérent\\
+Next.js, React, TypeScript & Organiser pages, composants interactifs et contrats de données\\
+PostgreSQL & Représenter les relations, clés composites et recherche plein texte\\
+Sanctum & Authentification par jeton simple pour un client web\\
+Services Python séparés & Isoler les dépendances Python et les appels externes ; le partage de base reste un couplage\\
+LLM local (Ollama) & Garder les données cliniques sur la machine du cabinet, sans coût par requête\\
+WhatsApp Cloud API & Canal officiel, modèles de message approuvés, sans dépendre d'une session WhatsApp Web\\
+Référentiel \code{med\_ref} & Disposer des prix et du remboursement AMO officiels au moment de la prescription\\
+Impression navigateur & Produire des documents à partir des modèles d'interface sans service PDF serveur\\
+\bottomrule
+\caption{Choix techniques}
+\end{longtable}
+
+\section{Limites}
+Les limites principales sont résumées dans le registre de la section~\ref{sec:registre} : absence de contrôle d'accès côté serveur sur les routes métier, sessions sans expiration ni second facteur, restauration non fiable, invariants métier appliqués différemment selon l'endpoint, absence de tests automatisés, et déploiement non durci (HTTP, ports publiés, bases non harmonisées).
+
+\section{Perspectives}
+\begin{itemize}[noitemsep]
+  \item protéger toutes les routes métier par \code{auth:sanctum} et appliquer les permissions côté serveur ;
+  \item ajouter l'expiration des jetons, la limitation de débit et la double authentification ;
+  \item centraliser les règles de transition de statut et de fermeture ;
+  \item fiabiliser la sauvegarde et la restauration complète (numéros d'ordonnance, pièces jointes) ;
+  \item corriger les relations (analyses, \code{hasOne}) et écrire une suite de tests PHPUnit couvrant les modules courants ;
+  \item pour le résumé : filtrage des textes libres, mise en cache, modèle spécialisé issu de \code{summary-lab}, évaluation clinique encadrée ;
+  \item pour les rappels : suivi de livraison par webhook, fuseaux horaires, tests automatisés ;
+  \item durcir le déploiement (TLS, ports fermés, base unique).
+\end{itemize}
+Ces points sont des travaux futurs, non des réalisations.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter*{Conclusion générale}
+\addcontentsline{toc}{chapter}{Conclusion générale}
+
+MediAssist centralise le parcours patient d'un cabinet médical, de l'enregistrement du patient au suivi financier, en passant par la file d'attente, la consultation, les prescriptions et les documents. Il y ajoute un référentiel national des médicaments avec remboursement AMO, un résumé du dossier par un modèle de langage exécuté localement et des rappels WhatsApp, dont le fonctionnement de bout en bout a été confirmé. Son architecture combine Next.js, Laravel, PostgreSQL, Redis et deux services Django. Le parcours complet de l'application sur un jeu de données fictif, illustré au chapitre~\ref{ch:demo}, montre un outil fonctionnel et cohérent du point de vue de l'utilisateur.
+
+Le rapport expose aussi les écarts entre ce fonctionnement et les exigences d'une exploitation réelle : contrôle d'accès absent sur la plupart des routes métier, sessions non durcies, restauration incomplète, absence de tests automatisés. Ces limites orientent les travaux à mener avant toute utilisation avec des données de patients réels, en priorité la protection de l'API et un test complet de sauvegarde et de restauration. \aconfirmer{ajouter l'apport personnel, les difficultés rencontrées et les enseignements tirés du projet}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\appendix
+\chapter{Informations restant à confirmer}
+\begin{itemize}[noitemsep]
+  \item Organisme d'accueil, spécialité du cabinet, intitulé officiel, durée du stage et encadrants.
+  \item Contributions personnelles et validation du périmètre final par l'encadrant.
+  \item Sens exact de \code{payement}, \code{credit}, \code{total\_fee} et règles de prise en charge.
+  \item Date, environnement et capture de la démonstration du résumé IA ; protocole de relecture.
+  \item Preuve de réception du rappel de test et environnement utilisé.
+  \item Date de mise à jour du référentiel \code{med\_ref} et conditions de réutilisation des sources.
+  \item Domaine, HTTPS, restrictions réseau et planificateurs de l'installation cible.
+\end{itemize}
+
+\chapter{Données de démonstration et captures}
+Les captures du chapitre~\ref{ch:demo} sont reproductibles à partir du dépôt :
+\begin{itemize}[noitemsep]
+  \item données : seeders \code{TodayBoardSeeder} puis \code{ReportDemoSeeder} (patients marqués \code{[SIMULATION]} dans leurs notes) ; corpus E3C importé par \code{php artisan research:import-e3c} ;
+  \item captures : scripts \code{scripts/screenshots/shoot.js} (pages, onglets et défilement) et \code{extras.js} (dialogues, menus contextuels, aperçus), qui pilotent Chrome avec \code{puppeteer-core} après une connexion manuelle ;
+  \item jeu complet : 91 images dans \code{docs/screenshots/}, dont une sélection est reprise dans ce rapport.
+\end{itemize}
+
+Toutes les données visibles sont fictives, à l'exception du nom et de l'adresse e-mail du compte administrateur. Les captures de l'onglet \emph{Documents} montrant les coordonnées réelles du cabinet n'ont pas été reprises.
+
+\end{document}

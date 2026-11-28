@@ -1,0 +1,22 @@
+\documentclass[tikz,border=5pt]{standalone}
+\usepackage{fontspec}
+\setmainfont{Latin Modern Roman}
+\usetikzlibrary{positioning,arrows.meta}
+\definecolor{medblue}{HTML}{244462}
+\definecolor{medgray}{HTML}{F1F3F5}
+\definecolor{medgreen}{HTML}{E8F2E9}
+\begin{document}
+\begin{tikzpicture}[node distance=5mm, every node/.style={font=\small},
+ medstep/.style={draw=medblue, fill=medgray, rounded corners=2pt, align=center,
+ text width=2.42cm, minimum height=1.35cm, inner sep=3pt},
+ result/.style={medstep,fill=medgreen},
+ line/.style={-{Stealth[length=2mm]},line width=.7pt,draw=medblue}]
+\node[medstep]  (n0) {Utilisateur émetteur};
+\node[medstep] [right=of n0] (n1) {Message en base\\pour un destinataire};
+\draw[line] (n0) -- (n1);
+\node[medstep] [right=of n1] (n2) {Lecture et marquage\\de réception};
+\draw[line] (n1) -- (n2);
+\node[result] [right=of n2] (n3) {Masquage individuel\\ou retrait par émetteur};
+\draw[line] (n2) -- (n3);
+\end{tikzpicture}
+\end{document}

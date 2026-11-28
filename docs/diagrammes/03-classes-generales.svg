@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2050" height="1330" viewBox="0 0 2050 1330" role="img" aria-labelledby="title"><title id="title">MediAssist — classes principales</title><style>text{font-family:Segoe UI,Arial,sans-serif;fill:#172033}.panel{stroke-width:2}.node{fill:#fff;stroke-width:2.5}.edge{fill:none;stroke:#64748b;stroke-width:2}.dash{stroke-dasharray:8 6}</style><rect width="2050" height="1330" fill="#f8fafc"/><text x="45" y="68" font-size="36" font-weight="700">MediAssist — classes principales</text><text x="47" y="104" font-size="19" fill="#475569">Une boîte = une classe ou table ; les étiquettes des liens indiquent les cardinalités.</text>
+<rect class="panel" x="30" y="140" width="1510" height="690" rx="18" fill="#eff6ff" stroke="#bfdbfe"/><text x="50" y="173" font-size="20" font-weight="700">Dossier patient et consultation</text>
+<rect class="panel" x="30" y="855" width="1510" height="390" rx="18" fill="#f5f3ff" stroke="#ddd6fe"/><text x="50" y="888" font-size="20" font-weight="700">Comptes et communication</text>
+<rect class="panel" x="1570" y="140" width="440" height="1105" rx="18" fill="#f8fafc" stroke="#cbd5e1"/><text x="1590" y="173" font-size="20" font-weight="700">Données indépendantes</text>
+<path class="edge " d="M350 379 Q397.5 379 445 379"/>
+<rect x="315.5" y="306" width="164" height="30" rx="7" fill="#fff" stroke="#cbd5e1"/><text x="397.5" y="326" font-size="15" text-anchor="middle">possède · 1 → 0..*</text>
+<path class="edge " d="M220 418 Q220 489 220 560"/>
+<rect x="225" y="474" width="156" height="30" rx="7" fill="#fff" stroke="#cbd5e1"/><text x="303" y="494" font-size="15" text-anchor="middle">reçoit · 1 → 0..*</text>
+<path class="edge " d="M350 379 Q397.5 556.5 445 734"/>
+<rect x="394.5" y="541.5" width="172" height="30" rx="7" fill="#fff" stroke="#cbd5e1"/><text x="480.5" y="561.5" font-size="15" text-anchor="middle">contient · 1 → 0..*</text>
+<path class="edge " d="M705 379 Q765 314 825 249"/>
+<rect x="547" y="245" width="236" height="30" rx="7" fill="#fff" stroke="#cbd5e1"/><text x="665" y="265" font-size="15" text-anchor="middle">décrit (hasOne*) · 1 → 0..*</text>
+<path class="edge " d="M705 379 Q765 379 825 379"/>
+<rect x="675" y="306" width="180" height="30" rx="7" fill="#fff" stroke="#cbd5e1"/><text x="765" y="326" font-size="15" text-anchor="middle">documente · 1 → 0..*</text>
+<path class="edge " d="M705 379 Q765 454 825 529"/>
+<rect x="762" y="439" width="172" height="30" rx="7" fill="#fff" stroke="#cbd5e1"/><text x="848" y="459" font-size="15" text-anchor="middle">prescrit · 1 → 0..*</text>
+<path class="edge " d="M1085 529 Q1140 529 1195 529"/>
+<rect x="1050" y="456" width="180" height="30" rx="7" fill="#fff" stroke="#cbd5e1"/><text x="1140" y="476" font-size="15" text-anchor="middle">référence · 0..* → 1</text>
+<path class="edge " d="M705 379 Q765 536.5 825 694"/>
+<rect x="558" y="505" width="164" height="30" rx="7" fill="#fff" stroke="#cbd5e1"/><text x="640" y="525" font-size="15" text-anchor="middle">demande · 1 → 0..*</text>
+<path class="edge " d="M1085 694 Q1140 694 1195 694"/>
+<rect x="1050" y="621" width="180" height="30" rx="7" fill="#fff" stroke="#cbd5e1"/><text x="1140" y="641" font-size="15" text-anchor="middle">référence · 0..* → 1</text>
+<path class="edge " d="M350 1059 Q397.5 1006.5 445 954"/>
+<rect x="260" y="915" width="180" height="30" rx="7" fill="#fff" stroke="#cbd5e1"/><text x="350" y="935" font-size="15" text-anchor="middle">configure · 1 → 0..1</text>
+<path class="edge " d="M350 1059 Q397.5 1042 445 1109"/>
+<rect x="500" y="1000" width="180" height="30" rx="7" fill="#fff" stroke="#cbd5e1"/><text x="590" y="1020" font-size="15" text-anchor="middle">sender_id · 1 → 0..*</text>
+<path class="edge " d="M350 1059 Q397.5 1126 445 1109"/>
+<rect x="492" y="1035" width="196" height="30" rx="7" fill="#fff" stroke="#cbd5e1"/><text x="590" y="1055" font-size="15" text-anchor="middle">receiver_id · 1 → 0..*</text>
+<path class="edge " d="M350 1059 Q587.5 1006.5 825 954"/>
+<rect x="691" y="1025" width="148" height="30" rx="7" fill="#fff" stroke="#cbd5e1"/><text x="765" y="1045" font-size="15" text-anchor="middle">lance · 1 → 0..*</text>
+<path class="edge " d="M350 1059 L390 1059 L390 1179 L825 1179"/>
+<rect x="540" y="1185" width="140" height="30" rx="7" fill="#fff" stroke="#cbd5e1"/><text x="610" y="1205" font-size="15" text-anchor="middle">crée · 1 → 0..*</text>
+<rect class="node" x="90" y="340" width="260" height="78" rx="12" stroke="#2563eb"/><rect x="90" y="340" width="7" height="78" rx="3" fill="#2563eb"/><text x="110" y="372" font-size="18" font-weight="700">Patient</text>
+<rect class="node" x="445" y="340" width="260" height="78" rx="12" stroke="#2563eb"/><rect x="445" y="340" width="7" height="78" rx="3" fill="#2563eb"/><text x="465" y="372" font-size="18" font-weight="700">Rendez-vous / consultation</text>
+<rect class="node" x="90" y="560" width="260" height="78" rx="12" stroke="#2563eb"/><rect x="90" y="560" width="7" height="78" rx="3" fill="#2563eb"/><text x="110" y="592" font-size="18" font-weight="700">Certificat</text>
+<rect class="node" x="445" y="695" width="260" height="78" rx="12" stroke="#2563eb"/><rect x="445" y="695" width="7" height="78" rx="3" fill="#2563eb"/><text x="465" y="727" font-size="18" font-weight="700">Document patient</text>
+<rect class="node" x="825" y="210" width="260" height="78" rx="12" stroke="#2563eb"/><rect x="825" y="210" width="7" height="78" rx="3" fill="#2563eb"/><text x="845" y="242" font-size="18" font-weight="700">Description clinique</text>
+<rect class="node" x="825" y="340" width="260" height="78" rx="12" stroke="#2563eb"/><rect x="825" y="340" width="7" height="78" rx="3" fill="#2563eb"/><text x="845" y="372" font-size="18" font-weight="700">Compte rendu</text>
+<rect class="node" x="825" y="490" width="260" height="78" rx="12" stroke="#0f766e"/><rect x="825" y="490" width="7" height="78" rx="3" fill="#0f766e"/><text x="845" y="522" font-size="18" font-weight="700">Ligne de prescription</text><text x="845" y="548" font-size="14" fill="#64748b">appointment_medicament</text>
+<rect class="node" x="825" y="655" width="260" height="78" rx="12" stroke="#0f766e"/><rect x="825" y="655" width="7" height="78" rx="3" fill="#0f766e"/><text x="845" y="687" font-size="18" font-weight="700">Demande d’analyse</text><text x="845" y="713" font-size="14" fill="#64748b">appointment_analyse</text>
+<rect class="node" x="1195" y="490" width="260" height="78" rx="12" stroke="#0f766e"/><rect x="1195" y="490" width="7" height="78" rx="3" fill="#0f766e"/><text x="1215" y="522" font-size="18" font-weight="700">Médicament</text>
+<rect class="node" x="1195" y="655" width="260" height="78" rx="12" stroke="#0f766e"/><rect x="1195" y="655" width="7" height="78" rx="3" fill="#0f766e"/><text x="1215" y="687" font-size="18" font-weight="700">Analyse</text>
+<rect class="node" x="90" y="1020" width="260" height="78" rx="12" stroke="#7c3aed"/><rect x="90" y="1020" width="7" height="78" rx="3" fill="#7c3aed"/><text x="110" y="1052" font-size="18" font-weight="700">Compte du cabinet</text><text x="110" y="1078" font-size="14" fill="#64748b">User</text>
+<rect class="node" x="445" y="915" width="260" height="78" rx="12" stroke="#7c3aed"/><rect x="445" y="915" width="7" height="78" rx="3" fill="#7c3aed"/><text x="465" y="947" font-size="18" font-weight="700">Paramètres utilisateur</text><text x="465" y="973" font-size="14" fill="#64748b">table user_settings</text>
+<rect class="node" x="445" y="1070" width="260" height="78" rx="12" stroke="#7c3aed"/><rect x="445" y="1070" width="7" height="78" rx="3" fill="#7c3aed"/><text x="465" y="1102" font-size="18" font-weight="700">Message</text>
+<rect class="node" x="825" y="915" width="260" height="78" rx="12" stroke="#7c3aed"/><rect x="825" y="915" width="7" height="78" rx="3" fill="#7c3aed"/><text x="845" y="947" font-size="18" font-weight="700">Sauvegarde</text>
+<rect class="node" x="825" y="1140" width="260" height="78" rx="12" stroke="#7c3aed"/><rect x="825" y="1140" width="7" height="78" rx="3" fill="#7c3aed"/><text x="845" y="1172" font-size="18" font-weight="700">Jour de fermeture</text>
+<rect class="node" x="1650" y="350" width="260" height="78" rx="12" stroke="#64748b"/><rect x="1650" y="350" width="7" height="78" rx="3" fill="#64748b"/><text x="1670" y="382" font-size="18" font-weight="700">Article en stock</text><text x="1670" y="408" font-size="14" fill="#64748b">sans lien médicament</text>
+<rect class="node" x="1650" y="570" width="260" height="78" rx="12" stroke="#64748b"/><rect x="1650" y="570" width="7" height="78" rx="3" fill="#64748b"/><text x="1670" y="602" font-size="18" font-weight="700">Cas de recherche</text><text x="1670" y="628" font-size="14" fill="#64748b">hors dossier patient</text>
+<text x="48" y="1290" font-size="17" fill="#475569">* CaseDescription : hasOne dans Eloquent, mais pas de contrainte UNIQUE vérifiée sur ID_RV. Les cardinalités reflètent les clés et le code.</text></svg>

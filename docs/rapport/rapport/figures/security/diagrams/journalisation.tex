@@ -1,0 +1,9 @@
+\begin{tikzpicture}
+  \node[securitybox] (event) at (0,0) {Événement\\applicatif};
+  \node[securitybox,text width=2.55cm] (logger) at (3.3,0) {ActivityLogger\\assainissement};
+  \node[securitybox] (table) at (6.6,0) {Table des\\activités};
+  \node[securitysmall] (file) at (3.3,-1.8) {Journal\\de sécurité};
+  \draw[securityarrow] (event.east)--(logger.west);
+  \draw[securityarrow] (logger.east)--(table.west);
+  \draw[securityarrow] (logger.south)--(file.north);
+\end{tikzpicture}

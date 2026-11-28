@@ -1,0 +1,95 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Analyse des besoins}\label{ch:besoins}
+
+Les besoins ci-dessous sont reconstitués depuis le code et le périmètre validé ; ils ne sont pas le cahier des charges d'origine.
+
+\section{Besoins fonctionnels}
+\begin{longtable}{p{1.3cm} p{5.5cm} p{7.5cm}}
+\toprule
+\textbf{Id} & \textbf{Besoin} & \textbf{Réponse observée}\\
+\midrule
+\endhead
+BF-01 & Identifier le personnel et gérer ses comptes & Comptes, jetons Sanctum, rôles, permissions d'affichage du menu\\
+BF-02 & Constituer et retrouver un dossier patient & Identité, coordonnées, antécédents, filtres, recherche, archivage\\
+BF-03 & Programmer visites et contrôles & Calendrier, rendez-vous, contrôles, jours de fermeture\\
+BF-04 & Coordonner le passage au cabinet & Tableau de la journée, statuts, tickets, espace médecin\\
+BF-05 & Conserver les éléments d'une consultation & Description, constantes, diagnostic, notes, actes, historique\\
+BF-06 & Prescrire et produire les documents & Ordonnances multiples, demandes d'analyses, certificats, lettres, factures imprimables\\
+BF-07 & Administrer les ressources, suivre l'activité & Catalogues, stock, montants, crédits, statistiques\\
+BF-08 & Faciliter coordination et traçabilité & Messagerie, notifications internes, journal d'activité\\
+BF-09 & Faciliter suivi et lecture du dossier & Rappels WhatsApp et résumé IA\\
+BF-10 & Personnaliser le cabinet, accéder aux références & Paramètres, modèles documentaires, référentiel médicaments, actualités, cas cliniques\\
+\bottomrule
+\caption{Besoins fonctionnels}
+\end{longtable}
+
+Des exports et des sauvegardes existent, mais la restauration présente des limites (sections~\ref{sec:sauvegardes} et~\ref{sec:registre}) : leur présence ne suffit pas à satisfaire un besoin de reprise complète après incident.
+
+\section{Besoins non fonctionnels}
+\begin{longtable}{p{3cm} p{5.5cm} p{5.5cm}}
+\toprule
+\textbf{Besoin} & \textbf{Mécanisme observé} & \textbf{Limite}\\
+\midrule
+\endhead
+Confidentialité, contrôle d'accès & Sanctum sur une partie des routes, contrôle du rôle \code{admin} dans quelques contrôleurs, chiffrement de l'archive de sauvegarde & Routes métier sans authentification ; aucun champ chiffré en base\\
+Cohérence des données & Validations, clés étrangères, contraintes \code{CHECK} sur statut et type, transactions ponctuelles & Règles de statut dispersées ; contraintes absentes sur certaines relations\\
+Réactivité, coordination & Cache, pagination, interrogation périodique, événements entre onglets & Aucun objectif chiffré ni test de charge\\
+Résilience des intégrations & Délais d'appel, reprise des erreurs temporaires WhatsApp & Disponibilité réelle non mesurée ; pas de nouvelle tentative pour le résumé\\
+Traçabilité & Journal d'activité (observers), journal SQLite des rappels & Couverture non exhaustive\\
+Maintenabilité, installation & Découpage applicatif, Dockerfiles, seeders de démonstration & Logique métier dans les contrôleurs ; pas de tests automatisés\\
+\bottomrule
+\caption{Besoins non fonctionnels}
+\end{longtable}
+
+\section{Acteurs et cas d'utilisation}
+\begin{longtable}{p{3cm} p{5.5cm} p{5.5cm}}
+\toprule
+\textbf{Acteur} & \textbf{Cas d'utilisation} & \textbf{Conditions réelles}\\
+\midrule
+\endhead
+Administrateur & Gérer comptes et permissions, consulter journal et notifications, fermer des journées & Rôle \code{admin} vérifié dans le contrôleur\\
+Médecin & Consulter le dossier, renseigner la consultation, prescrire, demander un résumé & Aucune vérification de rôle côté serveur sur ces routes\\
+Accueil / infirmier & Enregistrer les patients, programmer les visites, suivre le passage & Pages visibles selon les permissions d'affichage\\
+Planificateur de rappels & Rechercher les visites du lendemain, déclencher les envois & Configuration du service et du compte Meta\\
+Services externes & Générer un résumé (Ollama local), acheminer un rappel, stocker une archive & Service configuré et joignable\\
+\bottomrule
+\caption{Acteurs et cas d'utilisation}
+\end{longtable}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=0.5cm,x=1cm,y=1cm]
+% acteurs
+\node[box] (adm) at (0,4.2) {Administrateur};
+\node[box] (per) at (0,1.2) {Personnel\\du cabinet};
+\node[box] (med) at (0,-2.2) {Médecin};
+\node[box] (pla) at (0,-5.0) {Planificateur\\de rappels};
+% cas
+\tikzset{uc/.style={ent,minimum width=6.4cm}}
+\node[uc] (a1) at (6,5.4) {Gérer comptes et permissions};
+\node[uc] (a2) at (6,4.6) {Consulter journal et notifications};
+\node[uc] (a3) at (6,3.8) {Gérer les jours de fermeture};
+\node[uc] (a4) at (6,3.0) {Sauvegarder et exporter les données};
+\node[uc] (p1) at (6,2.0) {Gérer les patients};
+\node[uc] (p2) at (6,1.2) {Programmer et suivre les rendez-vous};
+\node[uc] (p3) at (6,0.4) {Échanger des messages};
+\node[uc] (p4) at (6,-0.4) {Gérer catalogues et stock};
+\node[uc] (m1) at (6,-1.4) {Consulter et renseigner la visite};
+\node[uc] (m2) at (6,-2.2) {Prescrire et imprimer les documents};
+\node[uc] (m3) at (6,-3.0) {Demander et relire un résumé};
+\node[uc] (m4) at (6,-3.8) {Consulter les statistiques};
+\node[uc] (r1) at (6,-5.0) {Rappeler les rendez-vous du lendemain};
+\node[ext] (llm) at (11.6,-3.0) {Ollama\\(local)};
+\node[ext] (wa) at (11.6,-5.0) {Meta\\WhatsApp};
+\foreach \n in {a1,a2,a3,a4}{\draw[-{Stealth[length=1.5mm]}] (adm.east)--(\n.west);}
+\foreach \n in {p1,p2,p3,p4}{\draw[-{Stealth[length=1.5mm]}] (per.east)--(\n.west);}
+\foreach \n in {m1,m2,m3,m4}{\draw[-{Stealth[length=1.5mm]}] (med.east)--(\n.west);}
+\draw[-{Stealth[length=1.5mm]}] (pla.east)--(r1.west);
+\draw[flow] (m3.east)--(llm.west);
+\draw[flow] (r1.east)--(wa.west);
+\end{tikzpicture}
+\caption{Cas d'utilisation et acteurs du périmètre retenu}
+\end{figure}
+
+Ce diagramme est une vue fonctionnelle : en dehors des cas de l'administrateur, la séparation entre acteurs n'est appliquée que par l'interface, pas par l'API. La restauration n'y figure pas comme cas finalisé.
+

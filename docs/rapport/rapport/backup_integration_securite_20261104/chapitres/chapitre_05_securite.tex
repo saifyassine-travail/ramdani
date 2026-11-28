@@ -1,0 +1,91 @@
+\chapter{Comprehensive Security Implementation}\label{ch:secu}
+
+\section{Introduction}
+% SOURCE-BEGIN 08.0 chapitres/08_securite_applicative.tex
+
+Les constats de ce chapitre proviennent de la lecture du code et de la configuration, non d'essais d'exploitation. Aucun audit complet, certification ni conformité réglementaire n'est établi. Ils doivent être traités avant toute mise en exploitation avec des données réelles.
+
+% SOURCE-END 08.0
+
+\section{Architecture globale de sécurité}
+
+\section{Authentification avec Laravel Sanctum}
+\subsection{Authentification}
+% SOURCE-BEGIN 08.1 chapitres/08_securite_applicative.tex
+Les mots de passe utilisent le hachage Laravel (bcrypt). Sanctum émet des jetons d'API sans date d'expiration. Le jeton est conservé dans le \code{localStorage} du navigateur : une exécution JavaScript malveillante sur l'origine pourrait le lire. Il n'existe ni double authentification, ni limitation du nombre de tentatives de connexion.
+
+% SOURCE-END 08.1
+
+\section{Authentification multifacteur — MFA/TOTP}
+
+\section{Autorisation, rôles et permissions}
+\subsection{Contrôle d'accès}
+% SOURCE-BEGIN 08.2 chapitres/08_securite_applicative.tex
+L'authentification n'est exigée que pour la messagerie, les paramètres, les comptes, le journal, les notifications, les sauvegardes et la modification des fermetures (tableau du chapitre~\ref{ch:api}). \textbf{Les routes des patients, des rendez-vous, des consultations, des prescriptions, des documents joints, des certificats, des statistiques et des catalogues sont publiques} : un client qui connaît l'URL de l'API peut lire et modifier des données cliniques sans jeton. Les permissions affectées aux utilisateurs ne servent qu'à masquer des entrées de menu dans l'interface. Le rôle \code{admin} est le seul contrôle serveur, et il ne porte que sur l'administration.
+
+% SOURCE-END 08.2
+
+\section{Sécurisation des API et limitation des requêtes}
+\subsection{Validation des entrées}
+% SOURCE-BEGIN 08.3 chapitres/08_securite_applicative.tex
+Les contrôleurs utilisent les règles de validation Laravel ; les recherches SQL emploient en général des paramètres liés et l'ORM. Les pièces jointes sont limitées à 10~Mo mais leur type n'est pas restreint. Aucune limitation de débit n'est configurée sur les routes.
+
+% SOURCE-END 08.3
+
+\section{Protection et chiffrement des données sensibles}
+\subsection{Chiffrement et pseudonymisation}
+% SOURCE-BEGIN 08.4 chapitres/08_securite_applicative.tex
+\begin{table}[H]
+\centering
+\caption{Protection des données par type}
+\begin{tabularx}{\textwidth}{l X}
+\toprule
+\textbf{Données} & \textbf{Mécanisme}\\
+\midrule
+Mot de passe & Hachage Laravel\\
+Données cliniques et identité en base & Aucun chiffrement applicatif\\
+Archive de sauvegarde Drive & AES-256-CBC, sel et IV aléatoires, clé dérivée par PBKDF2-SHA256, sans authentification du chiffré\\
+Données envoyées au modèle de langage & Pseudonymisation : suppression du nom, de la CIN, du téléphone, de l'e-mail, de l'adresse et de la date de naissance exacte ; tranche d'âge ; dates relatives\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Le modèle de langage est exécuté localement par Ollama : le contenu pseudonymisé ne quitte pas la machine hôte. Les textes libres ne sont pas filtrés : un identifiant saisi dans une description clinique serait transmis au modèle.
+
+% SOURCE-END 08.4
+
+\section{Sécurité des communications}
+\subsection{Protection HTTP et infrastructure}
+% SOURCE-BEGIN 08.5 chapitres/08_securite_applicative.tex
+Nginx (\code{nginx:latest}) écoute en HTTP sur le port 80, publié sur le port 8000 de l'hôte ; aucune configuration TLS ni pare-feu applicatif n'est présente. Les ports de Redis (6379) et, dans la configuration locale, de PostgreSQL (5432) sont publiés sur l'hôte. Les services Python (résumé, rappels) ne publient pas de port.
+
+% SOURCE-END 08.5
+
+\section{Protection contre les vulnérabilités OWASP}
+
+\section{Sécurisation des services IA}
+
+\section{Analyse des dépendances et sécurité du développement}
+
+\section{Journalisation, surveillance et traçabilité}
+
+\section{Bonnes pratiques en référence à ISO/IEC 27001}
+
+\section{Tests et validation des mécanismes de sécurité}
+
+\section{Résultats, limites et améliorations}
+\subsection{Constats prioritaires}
+% SOURCE-BEGIN 08.6 chapitres/08_securite_applicative.tex
+\begin{enumerate}[noitemsep]
+  \item Les routes métier (patients, rendez-vous, consultations, documents, statistiques) ne demandent aucune authentification.
+  \item Les permissions ne sont appliquées que par l'interface ; les actions financières ne vérifient aucun rôle.
+  \item La route publique d'impact des fermetures renvoie noms et téléphones de patients.
+  \item Les jetons n'expirent pas et sont stockés dans le \code{localStorage} ; la connexion n'est pas limitée en débit.
+  \item La liaison OAuth Drive repose sur un \code{state} non signé contenant l'identifiant utilisateur.
+  \item HTTP sans TLS, ports Redis et PostgreSQL publiés.
+\end{enumerate}
+
+% SOURCE-END 08.6
+
+\section{Conclusion}
+

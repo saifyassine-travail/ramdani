@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2050" height="1330" viewBox="0 0 2050 1330" role="img" aria-labelledby="title"><title id="title">MediAssist — classes des médicaments</title><style>text{font-family:Segoe UI,Arial,sans-serif;fill:#172033}.panel{stroke-width:2}.node{fill:#fff;stroke-width:2.5}.edge{fill:none;stroke:#64748b;stroke-width:2}.dash{stroke-dasharray:8 6}</style><rect width="2050" height="1330" fill="#f8fafc"/><text x="45" y="68" font-size="36" font-weight="700">MediAssist — classes des médicaments</text><text x="47" y="104" font-size="19" fill="#475569">Une boîte = une classe ou table ; les étiquettes des liens indiquent les cardinalités.</text>
+<rect class="panel" x="30" y="140" width="1580" height="300" rx="18" fill="#ecfdf5" stroke="#a7f3d0"/><text x="50" y="173" font-size="20" font-weight="700">Prescription et catalogue du cabinet</text>
+<rect class="panel" x="30" y="470" width="1980" height="740" rx="18" fill="#f5f3ff" stroke="#ddd6fe"/><text x="50" y="503" font-size="20" font-weight="700">Référentiel national med_ref (tables SQL, sans modèles Eloquent)</text>
+<path class="edge " d="M330 294 Q360 294 390 294"/>
+<rect x="278" y="221" width="164" height="30" rx="7" fill="#fff" stroke="#cbd5e1"/><text x="360" y="241" font-size="15" text-anchor="middle">possède · 1 → 0..*</text>
+<path class="edge " d="M650 294 Q680 294 710 294"/>
+<rect x="594" y="221" width="172" height="30" rx="7" fill="#fff" stroke="#cbd5e1"/><text x="680" y="241" font-size="15" text-anchor="middle">contient · 1 → 0..*</text>
+<path class="edge " d="M970 294 Q1005 294 1040 294"/>
+<rect x="915" y="221" width="180" height="30" rx="7" fill="#fff" stroke="#cbd5e1"/><text x="1005" y="241" font-size="15" text-anchor="middle">référence · 0..* → 1</text>
+<path class="edge dash" d="M1170 333 Q1170 454 1170 575"/>
+<rect x="1119" y="439" width="268" height="30" rx="7" fill="#fff" stroke="#cbd5e1"/><text x="1253" y="459" font-size="15" text-anchor="middle">ref_id facultatif · 0..* → 0..1</text>
+<path class="edge " d="M1300 614 Q1365 589 1430 564"/>
+<rect x="1682" y="550" width="236" height="30" rx="7" fill="#fff" stroke="#cbd5e1"/><text x="1800" y="570" font-size="15" text-anchor="middle">laboratory_id · 0..* → 0..1</text>
+<path class="edge " d="M1300 614 Q1365 654 1430 694"/>
+<rect x="1654" y="670" width="292" height="30" rx="7" fill="#fff" stroke="#cbd5e1"/><text x="1800" y="690" font-size="15" text-anchor="middle">therapeutic_class_id · 0..* → 0..1</text>
+<path class="edge " d="M1170 653 Q1170 744 1170 835"/>
+<rect x="1159" y="729" width="188" height="30" rx="7" fill="#fff" stroke="#cbd5e1"/><text x="1253" y="749" font-size="15" text-anchor="middle">composé de · 1 → 0..*</text>
+<path class="edge " d="M1300 874 Q1365 874 1430 874"/>
+<rect x="1263" y="801" width="204" height="30" rx="7" fill="#fff" stroke="#cbd5e1"/><text x="1365" y="821" font-size="15" text-anchor="middle">substance_id · 0..* → 1</text>
+<path class="edge " d="M1040 614 Q1005 704 970 794"/>
+<rect x="982" y="689" width="212" height="30" rx="7" fill="#fff" stroke="#cbd5e1"/><text x="1088" y="709" font-size="15" text-anchor="middle">medicament_id · 1 → 0..*</text>
+<path class="edge " d="M650 794 Q680 794 710 794"/>
+<rect x="602" y="721" width="156" height="30" rx="7" fill="#fff" stroke="#cbd5e1"/><text x="680" y="741" font-size="15" text-anchor="middle">régime · 1 → 0..*</text>
+<path class="edge " d="M650 794 Q680 931.5 710 1069"/>
+<rect x="452" y="925" width="156" height="30" rx="7" fill="#fff" stroke="#cbd5e1"/><text x="530" y="945" font-size="15" text-anchor="middle">publie · 1 → 0..*</text>
+<path class="edge dash" d="M840 833 Q840 931.5 840 1030"/>
+<rect x="833" y="925" width="244" height="30" rx="7" fill="#fff" stroke="#cbd5e1"/><text x="955" y="945" font-size="15" text-anchor="middle">régime + EAN13 · 0..* → 0..1</text>
+<rect class="node" x="70" y="255" width="260" height="78" rx="12" stroke="#2563eb"/><rect x="70" y="255" width="7" height="78" rx="3" fill="#2563eb"/><text x="90" y="287" font-size="18" font-weight="700">Patient</text>
+<rect class="node" x="390" y="255" width="260" height="78" rx="12" stroke="#2563eb"/><rect x="390" y="255" width="7" height="78" rx="3" fill="#2563eb"/><text x="410" y="287" font-size="18" font-weight="700">Rendez-vous</text>
+<rect class="node" x="710" y="255" width="260" height="78" rx="12" stroke="#0f766e"/><rect x="710" y="255" width="7" height="78" rx="3" fill="#0f766e"/><text x="730" y="287" font-size="18" font-weight="700">Ligne d’ordonnance</text><text x="730" y="313" font-size="14" fill="#64748b">appointment_medicament</text>
+<rect class="node" x="1040" y="255" width="260" height="78" rx="12" stroke="#0f766e"/><rect x="1040" y="255" width="7" height="78" rx="3" fill="#0f766e"/><text x="1060" y="287" font-size="18" font-weight="700">Médicament local</text><text x="1060" y="313" font-size="14" fill="#64748b">medicaments</text>
+<rect class="node" x="1690" y="255" width="260" height="78" rx="12" stroke="#64748b"/><rect x="1690" y="255" width="7" height="78" rx="3" fill="#64748b"/><text x="1710" y="287" font-size="18" font-weight="700">Article en stock</text><text x="1710" y="313" font-size="14" fill="#64748b">stock_items : indépendant</text>
+<rect class="node" x="1040" y="575" width="260" height="78" rx="12" stroke="#7c3aed"/><rect x="1040" y="575" width="7" height="78" rx="3" fill="#7c3aed"/><text x="1060" y="607" font-size="18" font-weight="700">Médicament national</text><text x="1060" y="633" font-size="14" fill="#64748b">med_ref.medicament</text>
+<rect class="node" x="1430" y="525" width="260" height="78" rx="12" stroke="#7c3aed"/><rect x="1430" y="525" width="7" height="78" rx="3" fill="#7c3aed"/><text x="1450" y="557" font-size="18" font-weight="700">Laboratoire</text><text x="1450" y="583" font-size="14" fill="#64748b">med_ref.laboratory</text>
+<rect class="node" x="1430" y="655" width="260" height="78" rx="12" stroke="#7c3aed"/><rect x="1430" y="655" width="7" height="78" rx="3" fill="#7c3aed"/><text x="1450" y="687" font-size="18" font-weight="700">Classe thérapeutique</text><text x="1450" y="713" font-size="14" fill="#64748b">med_ref.therapeutic_class</text>
+<rect class="node" x="1040" y="835" width="260" height="78" rx="12" stroke="#7c3aed"/><rect x="1040" y="835" width="7" height="78" rx="3" fill="#7c3aed"/><text x="1060" y="867" font-size="18" font-weight="700">Composition</text><text x="1060" y="893" font-size="14" fill="#64748b">med_ref.medicament_substance</text>
+<rect class="node" x="1430" y="835" width="260" height="78" rx="12" stroke="#7c3aed"/><rect x="1430" y="835" width="7" height="78" rx="3" fill="#7c3aed"/><text x="1450" y="867" font-size="18" font-weight="700">Substance</text><text x="1450" y="893" font-size="14" fill="#64748b">med_ref.substance</text>
+<rect class="node" x="710" y="755" width="260" height="78" rx="12" stroke="#d97706"/><rect x="710" y="755" width="7" height="78" rx="3" fill="#d97706"/><text x="730" y="787" font-size="18" font-weight="700">Rapprochement AMO</text><text x="730" y="813" font-size="14" fill="#64748b">med_ref.medicament_remboursement</text>
+<rect class="node" x="390" y="755" width="260" height="78" rx="12" stroke="#d97706"/><rect x="390" y="755" width="7" height="78" rx="3" fill="#d97706"/><text x="410" y="787" font-size="18" font-weight="700">Régime AMO</text><text x="410" y="813" font-size="14" fill="#64748b">med_ref.regime</text>
+<rect class="node" x="710" y="1030" width="260" height="78" rx="12" stroke="#d97706"/><rect x="710" y="1030" width="7" height="78" rx="3" fill="#d97706"/><text x="730" y="1062" font-size="18" font-weight="700">Remboursement publié</text><text x="730" y="1088" font-size="14" fill="#64748b">med_ref.remboursement</text>
+<text x="48" y="1290" font-size="17" fill="#475569">ref_id et le rapprochement régime + EAN13 sont des liens logiques. Aucun lien entre StockItem et Medicament n’existe dans les tables.</text></svg>

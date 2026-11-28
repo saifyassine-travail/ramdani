@@ -1,0 +1,118 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Modules fonctionnels}\label{ch:modules}
+
+Les API citées sont préfixées par \code{/api}. Le détail des protections figure au chapitre~\ref{ch:api} et les écrans correspondants au chapitre~\ref{ch:demo}. Cette description présente les réalisations du logiciel et n'attribue pas leur développement personnel à l'étudiant.
+
+\section{Comptes, profil et installation}\label{sec:comptes}
+\statut{réalisation retenue}
+
+Au premier lancement, la page \code{/setup} crée le compte administrateur (\code{POST /setup/create-admin}, autorisé uniquement tant qu'aucun utilisateur n'existe) ; le rôle \code{admin} fait partie des champs assignables du modèle \code{User}, et le compte utilisé pour les captures a été créé de cette façon. La connexion valide l'adresse e-mail et le mot de passe, puis émet un jeton Sanctum ; la déconnexion révoque le jeton courant.
+
+\textbf{Limites.} Aucune double authentification n'est implémentée. Les jetons n'expirent pas (\code{expiration} vaut \code{null} dans \code{config/sanctum.php}). La page \emph{Mon profil} affiche quatre indicateurs (patients traités, rendez-vous du mois, années d'expérience, taux de satisfaction) dont les valeurs sont écrites en dur dans le composant et ne proviennent pas des données.
+
+\section{Administration des utilisateurs, rôles et permissions}
+\statut{réalisation retenue ; contrôle d'accès limité à l'interface}
+
+L'administrateur liste, crée, modifie et supprime les utilisateurs et leur affecte une liste de permissions (une par page). Ces opérations vérifient le rôle \code{admin} dans \code{SettingsController}. Les permissions conditionnent l'affichage des entrées du menu, mais aucune route de l'API ne les contrôle : un utilisateur sans permission peut appeler directement l'API.
+
+\section{Patients et dossier longitudinal}
+\statut{réalisation retenue}
+
+Création, modification, recherche, pagination, filtres (sexe, mutuelle, groupe sanguin, tranche d'âge, solde restant), archivage et historique. Le dossier conserve identité, coordonnées, mutuelle, allergies, pathologies chroniques, notes, groupe sanguin et date des dernières règles (DDR). Pour un mineur, la logique privilégie la CIN du responsable et sa relation au patient. L'archivage ne supprime pas le dossier. Le dossier présente l'historique des visites avec montants, mutuelle et reste à payer, ainsi que des actions rapides (contrôle, certificat, impression des médicaments, résumé IA).
+
+\section{Rendez-vous, contrôles et file d'attente}
+\statut{réalisation retenue avec règles de cohérence partielles}
+
+Le tableau de bord présente la journée en quatre colonnes (\emph{Programmé}, \emph{Salle d'attente}, \emph{En préparation} au-dessus de \emph{En consultation}, \emph{Terminé}) et une zone \emph{Annulé}. Le passage d'un état à l'autre se fait par glisser-déposer ; à la sortie de \emph{Programmé}, le patient reçoit un numéro de passage (\code{queue\_number}), que l'on peut réordonner en déposant une carte sur une autre. Un clic droit ouvre une action selon la colonne : report à une autre date, saisie rapide des constantes, ou récapitulatif d'une visite terminée. La création distingue consultation et contrôle et applique les prix par défaut ; un rendez-vous ne peut pas être créé un jour de fermeture, contrôle effectué côté serveur.
+
+\textbf{Limites.} Deux contrats de création coexistent (\code{/appointments} et \code{/appointments/v1}). La règle « un seul patient en consultation » est vérifiée par \code{AppointmentController::updateStatus}, mais pas par les actions de l'espace médecin, qui passent directement un rendez-vous à \emph{En consultation}. La réorganisation ne vérifie pas que les rendez-vous appartiennent au même jour. Il n'existe pas de machine à états centrale.
+
+\section{Consultation et données cliniques}
+\statut{réalisation retenue}
+
+Saisie de la description clinique, du poids, du pouls, de la température, de la tension, de la taille (en centimètres), de la saturation, de mesures personnalisées (par exemple pH), des notes et du diagnostic ; la DDR est mise à jour dans le dossier. Le panneau \emph{Rendez-vous précédent} rappelle la visite antérieure et permet de reprendre ses médicaments. La sauvegarde (\code{PUT /appointments/\{id\}/details}) utilise une transaction. Les champs cliniques vides sont filtrés avant mise à jour : vider un champ ne garantit pas l'effacement de l'ancienne valeur.
+
+\section{Ordonnances et demandes d'analyses}
+\statut{réalisation retenue ; relation inverse des analyses incohérente}
+
+Une visite peut contenir plusieurs ordonnances et demandes d'analyses numérotées (clés composites PostgreSQL). Pour chaque médicament, la posologie est saisie par prise (\emph{Matin}, \emph{Midi}, \emph{Soir}), avec moment par rapport au repas et durée ; elle est stockée sous la forme \code{Matin:1,Soir:1;après repas}. Les aperçus déclenchent l'impression du navigateur, éventuellement vers un PDF ; aucune signature électronique n'est démontrée.
+
+\textbf{Limites.} \code{Analysis::appointments()} référence la table \code{appointment\_analysis}, alors que la migration et \code{Appointment::analyses()} utilisent \code{appointment\_analyse}. Le panneau \emph{Rendez-vous précédent} affiche la posologie dans son format de stockage brut au lieu de la mettre en forme.
+
+\section{Médicaments et référentiel national}
+\statut{réalisation retenue}
+
+Le catalogue du cabinet (5\,030 spécialités dans l'installation de démonstration) permet recherche, création, modification, archivage et favoris. Chaque fiche affiche forme, dosage, composition, classe thérapeutique, code ATC, laboratoire, prix public et hospitalier. Le référentiel national (schéma \code{med\_ref}, chargé depuis medicament.ma et les listes officielles CNSS/CNOPS) ajoute la prise en charge AMO : base de remboursement, taux, montant remboursé, reste à charge, cas ALD, ainsi que les équivalents (groupe officiel de substitution, même DCI). Les montants proviennent des données importées et ne prouvent ni la prise en charge effective ni l'actualité des barèmes. Sans le schéma, le contrôleur répond « non disponible » sans empêcher le catalogue local.
+
+\section{Catalogue des analyses}
+\statut{réalisation retenue}
+
+Type d'analyse, département, recherche, favoris (mis en tête de la liste de demande), archivage, restauration, suppression. Ce n'est ni un système de résultats biologiques structurés ni une connexion à un laboratoire.
+
+\section{Stock}
+\statut{réalisation retenue}
+
+Quantité, seuil d'alerte, unité, fournisseur, prix d'achat, date de péremption ; recherche, archivage, réactivation et ajustement par delta (ramené à zéro si négatif). Indicateurs « Stock bas » et « Expire bientôt ». Il n'y a ni décrémentation automatique depuis une prescription, ni historique des mouvements.
+
+\section{Pièces jointes, certificats et lettres}
+\statut{réalisation retenue}
+
+Pièces jointes stockées sur disque local (10~Mo maximum, sans restriction de format dans la validation). Certificats (période, contenu généré depuis un modèle paramétrable, patient). Lettres libres avec éditeur riche Tiptap, non liées à un patient. Les fichiers ne sont pas inclus dans la sauvegarde Drive, et \code{patient\_documents} n'a pas de clé étrangère vers le patient.
+
+\section{Suivi financier et factures imprimables}
+\statut{réalisation retenue pour le suivi ; règles financières à confirmer}
+
+Les rendez-vous conservent le montant total, le montant payé (\code{payement}), le reste à payer (\code{credit}), les actes médicaux facturés, une gratuité éventuelle et le montant antérieur. Les factures sont des documents imprimables listant les actes et le total en lettres. Il n'existe ni table de factures, ni journal de règlements, ni passerelle de paiement, ni numérotation légale : l'expression correcte est « suivi financier et factures imprimables ».
+
+\textbf{Limite.} Les actions de modification de prix, de crédit et de gratuité ne vérifient aucun rôle côté serveur.
+
+\section{Tableaux de bord et statistiques}
+\statut{réalisation retenue avec limites de cohérence}
+
+L'accueil présente la file par état ; l'espace médecin affiche le patient en consultation avec ses constantes, la salle d'attente, les patients en préparation, la recette du jour et le temps moyen de consultation. Les statistiques proposent indicateurs, graphiques annuels et mensuels, démographie, « pilotage du cabinet » sur trente jours (taux de présence, encaissé, patients revenus, charge par jour et par heure, crédits en attente) et un détail filtrable, avec un cache de trente minutes.
+
+\textbf{Limite.} La ventilation de la recette par mode de paiement de l'espace médecin (\code{MedecinController}) compare le champ booléen \code{mutuelle} à des libellés textuels (« Espèces », « Carte »\dots) : elle ne peut pas être exacte.
+
+\section{Messagerie interne}
+\statut{réalisation retenue}
+
+Interlocuteurs, conversations, messages, marquage lu, compteur de non-lus. Suppression pour tous réservée à l'expéditeur ; suppression pour soi par masquage individuel. Pas de pièce jointe ni de chiffrement de bout en bout.
+
+\section{Notifications internes et journal d'activité}
+\statut{réalisation retenue ; audit partiel}
+
+Notifications sur connexions, rendez-vous, crédits et sauvegardes, communes au cabinet et réservées à l'administrateur. Les observers enregistrent créations, modifications et suppressions sur patients, rendez-vous, médicaments, analyses et utilisateurs ; le journal est filtrable par texte, type et période. Les écritures SQL directes contournent les observers, et les lectures ne sont pas journalisées.
+
+\section{Rappels WhatsApp}
+\statut{réalisation retenue ; validation de bout en bout confirmée par l'étudiant}
+
+APScheduler compare périodiquement l'heure locale du cabinet à l'heure configurée (\emph{Paramètres}, 11~h par défaut) puis lance un lot. Le service sélectionne les rendez-vous du lendemain non annulés de patients non archivés, normalise le téléphone au format international et envoie prénom et date via un modèle de message approuvé par Meta (Graph API). Un journal SQLite empêche les réenvois d'un même rendez-vous. Les erreurs temporaires ne sont pas journalisées et sont retentées au cycle suivant ; les erreurs permanentes et les numéros inutilisables sont enregistrés comme \code{failed}.
+
+\textbf{Limites.} Le statut \code{sent} traduit le succès de l'appel HTTP, non la livraison ou la lecture. Les vues internes \code{health} et \code{send-now} n'ont pas d'authentification applicative : leur protection dépend du réseau (pas de port publié). L'heure d'envoi est lue dans la première ligne de \code{user\_settings}.
+
+\section{Résumé du dossier patient par IA}\label{sec:resume}
+\statut{réalisation retenue ; validation de bout en bout confirmée par l'étudiant}
+
+Le bouton \emph{Résumé IA} du dossier appelle \code{POST /api/patients/\{id\}/summary}. Laravel relaie la requête au service Django (délai de 130 secondes) et renvoie sa réponse telle quelle. Le service lit dans PostgreSQL, en lecture seule, les visites \emph{terminées} du patient avec constantes, diagnostics, médicaments, analyses et descriptions. Le module de pseudonymisation retire nom, CIN, téléphone, e-mail, adresse et date de naissance exacte ; il conserve le sexe, une tranche d'âge et le contenu clinique, les dates étant exprimées en décalage relatif. Le texte obtenu est envoyé au modèle \code{qwen2.5:7b} servi par Ollama sur la machine hôte, avec une consigne demandant un résumé en français de six à dix lignes : tendance générale, éléments cliniques notables, traitements en cours, points de vigilance. Le service répond \code{404} si le patient n'a aucune visite terminée et \code{503} si Ollama est indisponible.
+
+\textbf{Limites.} Le résumé n'est ni conservé ni mis en cache : chaque demande relance la génération. La pseudonymisation ne traite pas les identifiants éventuellement saisis dans les textes libres. Aucune validation structurée de la sortie, aucun score clinique ni taux d'erreur n'est mesuré : le texte doit être relu par le médecin. Le modèle par défaut est un modèle généraliste ; le répertoire \code{summary-lab} prépare un modèle spécialisé (\code{mediassist-summary}) qui n'est pas encore produit. Le service n'était pas lancé dans l'environnement des captures : le résumé n'est donc pas illustré au chapitre~\ref{ch:demo}. \aconfirmer{capture d'un résumé généré et date de la validation}
+
+\section{Paramètres et jours de fermeture}
+\statut{réalisation retenue ; route d'impact des fermetures publique}
+
+Informations du cabinet, horaires, prix par défaut, actes médicaux et leurs tarifs, mesures personnalisées, modèles de certificats, fonds et disposition d'impression de l'ordonnance, de la facture, du certificat et de la demande d'analyses, heure des rappels WhatsApp, préférences d'affichage. Les jours de fermeture se marquent sur un calendrier (date, motif) ; fermer un jour ne supprime pas les visites existantes, mais signale le nombre de patients à rappeler. La route d'impact correspondante est publique et renvoie nom et téléphone de ces patients (chapitre~\ref{ch:secu}).
+
+\section{Exports, sauvegardes et liaison Drive}\label{sec:sauvegardes}
+\statut{exports implémentés ; sauvegarde et restauration partielles}
+
+L'export local produit une base SQLite ou un ZIP de CSV. La sauvegarde Drive sérialise patients et relations en JSON, chiffre l'archive (clé dérivée par PBKDF2-SHA256, AES-256-CBC) et la téléverse.
+
+\textbf{Limites.} La restauration vide puis réinsère les tables cliniques à l'échelle de l'application et omet les numéros d'ordonnance et de demande d'analyses (\code{ordonnance\_no}, \code{analyse\_no}). Les fichiers joints ne sont pas sauvegardés. L'archive n'a pas de code d'authentification (MAC). La liaison OAuth transmet l'identifiant utilisateur dans un paramètre \code{state} encodé en base64, non signé. Une restauration fiable doit être validée avant de présenter cette capacité comme finalisée.
+
+\section{Actualités médicales et cas cliniques de référence}
+\statut{réalisation retenue}
+
+Neuf sources marocaines fixes (ANAM, CNSS, ministère de la Santé, OMS Maroc, Medicament.ma, Médias24, Hespress, Morocco World News, Journal Santé), agrégées côté serveur avec un cache de trente minutes ; une source injoignable est signalée sans bloquer les autres. Lors des captures, 86 articles provenaient de huit sources, l'ANAM étant injoignable.
+
+La bibliothèque de cas cliniques s'appuie sur des corpus publics dé-identifiés (E3C, PMC-Patients) avec recherche plein texte PostgreSQL, filtres par source et par langue, entités cliniques repérées et licence affichée. Dans l'installation de démonstration, seul le corpus E3C est importé (2\,622 extraits en cinq langues, dont 568 en français, licence CC-BY-NC~4.0). Ces cas ne sont pas les dossiers du cabinet, et le module ne constitue pas un moteur de diagnostic.
+

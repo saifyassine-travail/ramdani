@@ -1,0 +1,30 @@
+\documentclass[tikz,border=5pt]{standalone}
+\usepackage{fontspec}
+\usepackage[french]{babel}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\begin{document}
+\begin{tikzpicture}[
+  font=\sffamily\small,
+  >=Latex,
+  box/.style={draw=blue!55!black,rounded corners=2pt,fill=blue!4,
+    align=center,text width=3.4cm,minimum height=1.0cm,inner sep=4pt},
+  outcome/.style={box,fill=green!8},
+  alert/.style={box,fill=orange!9},
+  line/.style={->,thick,blue!65!black}
+]
+\node[box] (image) at (0,0) {Sélection de l’image CIN\\dans le formulaire};
+\node[box] (next) at (4.6,0) {Route Next.js\\transmission multipart};
+\node[box] (format) at (9.2,0) {Django : contrôle\\JPEG/PNG et taille $\leq 10$ Mo};
+\node[box] (primary) at (9.2,-1.8) {Moteur OCR principal\\extraction des champs};
+\node[alert] (fallback) at (9.2,-3.6) {Moteur OCR secondaire\\si le principal est indisponible};
+\node[outcome] (response) at (4.6,-1.8) {Champs extraits, photo\\et contrôles par champ};
+\node[outcome] (human) at (0,-1.8) {Formulaire prérempli\\vérification humaine};
+\draw[line] (image)--(next);
+\draw[line] (next)--(format);
+\draw[line] (format)--(primary);
+\draw[line] (primary)--(response);
+\draw[line] (primary)--(fallback);
+\draw[line] (fallback.west) -| (response.south);
+\draw[line] (response)--(human);
+\end{tikzpicture}
+\end{document}

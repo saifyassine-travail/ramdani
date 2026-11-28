@@ -1,0 +1,58 @@
+@startuml
+title MediAssist - classes principales
+skinparam shadowing false
+skinparam linetype ortho
+left to right direction
+hide empty members
+
+package "Dossier patient et consultation" {
+  class Patient
+  class "Rendez-vous / consultation" as Appointment
+  class "Description clinique" as CaseDescription
+  class "Compte rendu" as CompteRendu
+  class Certificat as Certificate
+  class "Document patient" as PatientDocument
+  class "Ligne de prescription" as LignePrescription <<table appointment_medicament>>
+  class Médicament as Medicament
+  class "Demande d'analyse" as DemandeAnalyse <<table appointment_analyse>>
+  class Analyse as Analysis
+}
+package "Comptes et communication" {
+  class "Compte du cabinet" as User
+  class "Paramètres utilisateur" as ParametresUtilisateur <<table user_settings>>
+  class Message
+  class Sauvegarde as BackupLog
+  class "Jour de fermeture" as ClosedDay
+}
+package "Données indépendantes" {
+  class "Article en stock" as StockItem
+  class "Cas de recherche" as ResearchCase
+}
+
+Patient "1" -- "0..*" Appointment : possède
+Patient "1" -- "0..*" Certificate : reçoit
+Patient "1" -- "0..*" PatientDocument : contient
+Appointment "1" -- "0..*" CaseDescription : décrit [hasOne*]
+Appointment "1" -- "0..*" CompteRendu : documente
+Appointment "1" -- "0..*" LignePrescription : prescrit
+LignePrescription "0..*" -- "1" Medicament : référence
+Appointment "1" -- "0..*" DemandeAnalyse : demande
+DemandeAnalyse "0..*" -- "1" Analysis : référence
+User "1" -- "0..1" ParametresUtilisateur : configure
+User "1" -- "0..*" Message : sender_id
+User "1" -- "0..*" Message : receiver_id
+User "1" -- "0..*" BackupLog : lance
+User "1" -- "0..*" ClosedDay : crée
+
+note bottom of CaseDescription
+  * hasOne dans Eloquent.
+  Aucune contrainte UNIQUE vérifiée sur ID_RV :
+  la base peut contenir plusieurs lignes.
+end note
+note bottom of StockItem
+  Aucun lien avec Medicament n'est défini.
+end note
+note bottom of ResearchCase
+  Corpus externe, distinct du dossier Patient.
+end note
+@enduml

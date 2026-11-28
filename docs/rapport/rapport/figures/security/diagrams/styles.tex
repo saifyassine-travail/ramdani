@@ -1,0 +1,13 @@
+% Styles communs des huit figures ; TikZ et xcolor sont chargés par main.tex.
+\definecolor{medblue}{HTML}{24446A}
+\definecolor{medteal}{HTML}{2C7778}
+\definecolor{medlight}{HTML}{F1F5F7}
+\definecolor{medgrey}{HTML}{556270}
+\tikzset{
+  securitybox/.style={draw=medblue,fill=medlight,rounded corners=1.5mm,
+    align=center,text width=2.25cm,minimum height=.9cm,inner sep=3pt,font=\small},
+  securitysmall/.style={draw=medteal,fill=white,rounded corners=1.5mm,
+    align=center,text width=2.15cm,minimum height=.82cm,inner sep=3pt,font=\small},
+  securityarrow/.style={-{Latex[length=2mm]},thick,draw=medblue},
+  securitydashed/.style={-{Latex[length=2mm]},dashed,thick,draw=medgrey}
+}

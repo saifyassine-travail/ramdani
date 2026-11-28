@@ -1,0 +1,106 @@
+% ============================================================
+%  Page de garde – Rapport de Stage Ingénieur – ENSET Mohammedia
+%  Compiler avec XeLaTeX (Overleaf : Menu > Compiler > XeLaTeX)
+% ============================================================
+\documentclass[12pt,a4paper]{article}
+\usepackage[a4paper,margin=0pt]{geometry}
+\usepackage{fontspec}
+\usepackage[bidi=default]{babel}
+\babelprovide[import,main]{french}
+\usepackage{xcolor}
+\usepackage{tikz}
+
+% ---------- Couleurs du document Word ----------
+\definecolor{ensetblue}{HTML}{0067B4}  % titres, cadres, pied de page
+\definecolor{ensetnavy}{HTML}{1F3864}  % bloc « E N S E T »
+
+% ---------- Polices (identiques au Word, avec équivalents si absentes) ----------
+% Calibri -> Carlito ; Cambria -> Caladea ; Arial -> Liberation Sans / TeX Gyre Heros
+% (Carlito et Caladea ont exactement les mêmes métriques que Calibri et Cambria)
+\IfFontExistsTF{Calibri}{\setmainfont{Calibri}}{\setmainfont{Carlito}}
+\IfFontExistsTF{Cambria}{\newfontfamily\cambria{Cambria}}{\newfontfamily\cambria{Caladea}}
+\IfFontExistsTF{Arial}{\newfontfamily\arial{Arial}}{%
+  \IfFontExistsTF{Liberation Sans}{\newfontfamily\arial{Liberation Sans}}{\newfontfamily\arial{TeX Gyre Heros}}}
+% Symbole téléphone (Segoe UI Symbol dans le Word)
+\IfFontExistsTF{Segoe UI Symbol}{\newfontfamily\symb{Segoe UI Symbol}}{\newfontfamily\symb{DejaVu Sans}}
+\babelprovide[import]{arabic}
+\IfFontExistsTF{Arial}{\babelfont[arabic]{rm}{Arial}}{%
+  \IfFontExistsTF{Amiri}{\babelfont[arabic]{rm}{Amiri}}{\babelfont[arabic]{rm}{DejaVu Sans}}}
+
+% taille en pt (comme dans Word)
+\newcommand{\fs}[1]{\fontsize{#1}{1.2\dimexpr#1pt\relax}\selectfont}
+\newcommand{\ar}[1]{\foreignlanguage{arabic}{#1}}
+
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+
+\begin{document}
+\begin{tikzpicture}[remember picture,overlay,x=1cm,y=-1cm,shift={(current page.north west)}]
+
+% ===================== EN-TÊTE =====================
+% Bloc gauche (Calibri 7,5 pt gras)
+\node[align=center,font=\fs{7.5}\bfseries] at (4.45,1.05)
+  {ECOLE NORMALE SUPÉRIEURE DE\\ L'ENSEIGNEMENT TECHNIQUE DE MOHAMMEDIA};
+\node[align=center,font=\fs{7.5}\bfseries] at (4.45,2.05)
+  {UNIVERSITÉ HASSAN II DE CASABLANCA};
+
+% Barre verticale + bloc « E N S E T »
+\fill[ensetnavy] (8.58,0.72) rectangle (8.78,2.42);
+\fill[ensetnavy] (9.05,0.72) rectangle (12.85,2.42);
+\node[text=white,font=\arial\fs{18}\bfseries] at (10.95,1.57) {E\,\,N\,\,S\,\,E\,\,T};
+
+% Bloc droit (arabe, 9 pt gras)
+\node[align=center,font=\fs{9}\bfseries] at (16.6,0.95) {\ar{المدرسة العليا لأساتذة التعليم التقني}};
+\node[align=center,font=\fs{9}\bfseries] at (16.6,1.55) {\ar{المحمدية}};
+\node[align=center,font=\fs{9}\bfseries] at (16.6,2.05) {\ar{جامعة الحسن الثاني بالدار البيضاء}};
+
+% ===================== CORPS =====================
+% Département (Arial 16 pt gras, petites capitales)
+\node[font=\arial\bfseries] at (10.5,3.27)
+  {\fs{16}D\fs{12.5}ÉPARTEMENT \fs{16}M\fs{12.5}ATHÉMATIQUES ET \fs{16}I\fs{12.5}NFORMATIQUE};
+
+% Titre (Cambria 28 pt gras, bleu)
+\node[align=center,text=ensetblue,font=\cambria\bfseries\fs{28},inner sep=0pt]
+  at (10.5,5.55) {Rapport du\\[2pt] Stage Ingénieur};
+
+% Filière
+\node[text=ensetblue,font=\cambria\bfseries\fs{20}] at (10.5,8.25) {Filière\,:};
+\node[text=ensetblue,font=\cambria\bfseries\fs{16}] at (10.5,9.07)
+  {«\,Ingénierie Informatique : Cybersécurité et Confiance Numérique »};
+\node[text=ensetblue,font=\cambria\bfseries\fs{26}] at (10.5,10.07) {II-CCN};
+
+% Cadre du titre (bordure bleue 3 pt)
+\draw[ensetblue,line width=3pt] (1.68,11.55) rectangle (19.58,14.98);
+\node[font=\bfseries\fs{26}] at (10.63,12.25) {MediAssist};
+\node[align=center,text width=16cm,font=\bfseries\fs{14}] at (10.63,13.38) {Conception et réalisation d\'une application web de gestion de cabinet médical, avec résumé intelligent du dossier patient et rappels WhatsApp};
+
+% Lieu du stage (Calibri 16 pt gras)
+\node[font=\bfseries\fs{16}] at (10.5,15.68) {Lieu du stage\,: ………………………………………………};
+
+% Cadre logo entreprise (3 cm, bordure noire fine)
+\draw[black,line width=0.5pt] (9.05,16.52) rectangle (12.05,18.72);
+\node[align=center,font=\bfseries\fs{12}] at (10.55,17.07) {«\,Logo\\ entreprise\,»};
+
+% Date de soutenance
+\node[font=\bfseries\fs{16}] at (10.5,19.6) {Soutenu le jj/mm/2026};
+
+% Cadre jury (bordure bleue 3 pt)
+\draw[ensetblue,line width=3pt] (1.42,20.65) rectangle (19.58,24.53);
+\node[anchor=base west,font=\arial\bfseries\fs{14}] at (1.85,21.3) {\underline{Réalisé par} :};
+\node[anchor=base west,font=\arial\fs{14}]          at (2.05,22.25) {Saif Yassine TOUIL};
+\node[anchor=base west,font=\arial\bfseries\fs{14}] at (13.15,21.3) {\underline{Soutenu devant} :};
+\node[anchor=base west,font=\arial\fs{14}]          at (13.6,22.25) {Membres de Jury};
+
+% Année universitaire
+\node[font=\bfseries\fs{16}] at (10.5,25.55) {Année Universitaire\,: 2026-2027};
+
+% ===================== PIED DE PAGE =====================
+\fill[ensetblue] (1.48,26.2) rectangle (19.5,27.95);
+\node[align=center,text=white,font=\bfseries\fs{9}] at (10.49,27.07)
+  {ENSET, Avenue Hassan II - B.P. 159 - Mohammedia - Maroc\\[1pt]
+   {\symb\fs{8}\symbol{"260E}}\ \ 05 23 32 22 20 / 05 23 32 35 30 – Fax : 05 23 32 25 46 - Site Web: \underline{www.enset-media.ac.ma}\\[1pt]
+   E-Mail : contact@enset-media.ac.ma};
+
+\end{tikzpicture}
+\null
+\end{document}

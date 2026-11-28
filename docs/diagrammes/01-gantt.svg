@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2084" height="1332" viewBox="0 0 2084 1332" role="img" aria-labelledby="t d"><title id="t">MediAssist — planning proposé sur 8 semaines</title><desc id="d">Diagramme de Gantt du projet MediAssist : six phases réparties sur huit semaines, du cadrage à la livraison.</desc><style>text{font-family:Segoe UI,Arial,sans-serif;fill:#172033}.task{font-size:17px}.phase{font-size:20px;font-weight:700}.week{font-size:17px;font-weight:700;text-anchor:middle}.dur{font-size:14px;font-weight:600}.legend{font-size:15px;fill:#475569}</style>
+<rect width="2084" height="1332" fill="#f8fafc"/>
+<rect x="600" y="48" width="1400" height="40" fill="#e2e8f0"/>
+<text class="week" x="687.5" y="75">S1</text>
+<rect x="775" y="88" width="175" height="1212" fill="#eef2f7"/>
+<text class="week" x="862.5" y="75">S2</text>
+<text class="week" x="1037.5" y="75">S3</text>
+<rect x="1125" y="88" width="175" height="1212" fill="#eef2f7"/>
+<text class="week" x="1212.5" y="75">S4</text>
+<text class="week" x="1387.5" y="75">S5</text>
+<rect x="1475" y="88" width="175" height="1212" fill="#eef2f7"/>
+<text class="week" x="1562.5" y="75">S6</text>
+<text class="week" x="1737.5" y="75">S7</text>
+<rect x="1825" y="88" width="175" height="1212" fill="#eef2f7"/>
+<text class="week" x="1912.5" y="75">S8</text>
+<line x1="600" y1="48" x2="600" y2="1300" stroke="#94a3b8" stroke-width="1.4"/>
+<line x1="775" y1="48" x2="775" y2="1300" stroke="#94a3b8" stroke-width="1.4"/>
+<line x1="950" y1="48" x2="950" y2="1300" stroke="#94a3b8" stroke-width="1.4"/>
+<line x1="1125" y1="48" x2="1125" y2="1300" stroke="#94a3b8" stroke-width="1.4"/>
+<line x1="1300" y1="48" x2="1300" y2="1300" stroke="#94a3b8" stroke-width="1.4"/>
+<line x1="1475" y1="48" x2="1475" y2="1300" stroke="#94a3b8" stroke-width="1.4"/>
+<line x1="1650" y1="48" x2="1650" y2="1300" stroke="#94a3b8" stroke-width="1.4"/>
+<line x1="1825" y1="48" x2="1825" y2="1300" stroke="#94a3b8" stroke-width="1.4"/>
+<line x1="2000" y1="48" x2="2000" y2="1300" stroke="#94a3b8" stroke-width="1.4"/>
+<rect x="40" y="88" width="2004" height="48" fill="#eff6ff"/><rect x="40" y="88" width="7" height="48" fill="#2563eb"/><line x1="40" y1="88" x2="2044" y2="88" stroke="#cbd5e1" stroke-width="1.4"/><text class="phase" x="62" y="119">Cadrage et conception</text>
+<text class="task" x="582" y="163" text-anchor="end">Besoins, périmètre et étude de l'existant</text>
+<line x1="40" y1="178" x2="2044" y2="178" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="600" y="145" width="125" height="24" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/><text class="dur" x="734" y="162" fill="#2563eb">5 j</text>
+<text class="task" x="582" y="205" text-anchor="end">Architecture et choix de conception</text>
+<line x1="40" y1="220" x2="2044" y2="220" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="675" y="187" width="100" height="24" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/><text class="dur" x="784" y="204" fill="#2563eb">4 j</text>
+<text class="task" x="582" y="247" text-anchor="end">Conception UML et schéma de la base</text>
+<line x1="40" y1="262" x2="2044" y2="262" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="775" y="229" width="125" height="24" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/><text class="dur" x="909" y="246" fill="#2563eb">5 j</text>
+<rect x="40" y="262" width="2004" height="48" fill="#f5f3ff"/><rect x="40" y="262" width="7" height="48" fill="#7c3aed"/><line x1="40" y1="262" x2="2044" y2="262" stroke="#cbd5e1" stroke-width="1.4"/><text class="phase" x="62" y="293">Socle technique</text>
+<text class="task" x="582" y="337" text-anchor="end">Base de données et socle applicatif</text>
+<line x1="40" y1="352" x2="2044" y2="352" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="775" y="319" width="175" height="24" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/><text class="dur" x="959" y="336" fill="#7c3aed">7 j</text>
+<text class="task" x="582" y="379" text-anchor="end">Authentification et permissions</text>
+<line x1="40" y1="394" x2="2044" y2="394" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="875" y="361" width="100" height="24" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/><text class="dur" x="984" y="378" fill="#7c3aed">4 j</text>
+<text class="task" x="582" y="421" text-anchor="end">Interface, navigation et tableau de bord</text>
+<line x1="40" y1="436" x2="2044" y2="436" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="950" y="403" width="125" height="24" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/><text class="dur" x="1084" y="420" fill="#7c3aed">5 j</text>
+<rect x="40" y="436" width="2004" height="48" fill="#f0fdfa"/><rect x="40" y="436" width="7" height="48" fill="#0d9488"/><line x1="40" y1="436" x2="2044" y2="436" stroke="#cbd5e1" stroke-width="1.4"/><text class="phase" x="62" y="467">Dossier patient et agenda</text>
+<text class="task" x="582" y="511" text-anchor="end">Patients, dossiers et documents</text>
+<line x1="40" y1="526" x2="2044" y2="526" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="950" y="493" width="175" height="24" rx="6" fill="#ccfbf1" stroke="#0d9488" stroke-width="2"/><text class="dur" x="1134" y="510" fill="#0d9488">7 j</text>
+<text class="task" x="582" y="553" text-anchor="end">Rendez-vous, agenda et file d'attente</text>
+<line x1="40" y1="568" x2="2044" y2="568" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="1050" y="535" width="175" height="24" rx="6" fill="#ccfbf1" stroke="#0d9488" stroke-width="2"/><text class="dur" x="1234" y="552" fill="#0d9488">7 j</text>
+<text class="task" x="582" y="595" text-anchor="end">Consultations, constantes et diagnostic</text>
+<line x1="40" y1="610" x2="2044" y2="610" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="1175" y="577" width="150" height="24" rx="6" fill="#ccfbf1" stroke="#0d9488" stroke-width="2"/><text class="dur" x="1334" y="594" fill="#0d9488">6 j</text>
+<rect x="40" y="610" width="2004" height="48" fill="#fffbeb"/><rect x="40" y="610" width="7" height="48" fill="#b45309"/><line x1="40" y1="610" x2="2044" y2="610" stroke="#cbd5e1" stroke-width="1.4"/><text class="phase" x="62" y="641">Prescription et médicaments</text>
+<text class="task" x="582" y="685" text-anchor="end">Catalogue des médicaments et recherche</text>
+<line x1="40" y1="700" x2="2044" y2="700" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="1225" y="667" width="125" height="24" rx="6" fill="#fef3c7" stroke="#b45309" stroke-width="2"/><text class="dur" x="1359" y="684" fill="#b45309">5 j</text>
+<text class="task" x="582" y="727" text-anchor="end">Référentiel national et remboursement</text>
+<line x1="40" y1="742" x2="2044" y2="742" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="1350" y="709" width="150" height="24" rx="6" fill="#fef3c7" stroke="#b45309" stroke-width="2"/><text class="dur" x="1509" y="726" fill="#b45309">6 j</text>
+<text class="task" x="582" y="769" text-anchor="end">Ordonnances, posologies et demandes d'analyses</text>
+<line x1="40" y1="784" x2="2044" y2="784" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="1400" y="751" width="150" height="24" rx="6" fill="#fef3c7" stroke="#b45309" stroke-width="2"/><text class="dur" x="1559" y="768" fill="#b45309">6 j</text>
+<text class="task" x="582" y="811" text-anchor="end">Impression ordonnance, certificat, facture</text>
+<line x1="40" y1="826" x2="2044" y2="826" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="1500" y="793" width="100" height="24" rx="6" fill="#fef3c7" stroke="#b45309" stroke-width="2"/><text class="dur" x="1609" y="810" fill="#b45309">4 j</text>
+<rect x="40" y="826" width="2004" height="48" fill="#fdf2f8"/><rect x="40" y="826" width="7" height="48" fill="#be185d"/><line x1="40" y1="826" x2="2044" y2="826" stroke="#cbd5e1" stroke-width="1.4"/><text class="phase" x="62" y="857">Cabinet et services</text>
+<text class="task" x="582" y="901" text-anchor="end">Paiements, statistiques et stock</text>
+<line x1="40" y1="916" x2="2044" y2="916" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="1475" y="883" width="125" height="24" rx="6" fill="#fce7f3" stroke="#be185d" stroke-width="2"/><text class="dur" x="1609" y="900" fill="#be185d">5 j</text>
+<text class="task" x="582" y="943" text-anchor="end">Lecture de la carte d'identité</text>
+<line x1="40" y1="958" x2="2044" y2="958" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="1550" y="925" width="100" height="24" rx="6" fill="#fce7f3" stroke="#be185d" stroke-width="2"/><text class="dur" x="1659" y="942" fill="#be185d">4 j</text>
+<text class="task" x="582" y="985" text-anchor="end">Résumé du dossier patient</text>
+<line x1="40" y1="1000" x2="2044" y2="1000" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="1600" y="967" width="100" height="24" rx="6" fill="#fce7f3" stroke="#be185d" stroke-width="2"/><text class="dur" x="1709" y="984" fill="#be185d">4 j</text>
+<text class="task" x="582" y="1027" text-anchor="end">Rappels WhatsApp</text>
+<line x1="40" y1="1042" x2="2044" y2="1042" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="1650" y="1009" width="75" height="24" rx="6" fill="#fce7f3" stroke="#be185d" stroke-width="2"/><text class="dur" x="1734" y="1026" fill="#be185d">3 j</text>
+<text class="task" x="582" y="1069" text-anchor="end">Messagerie, paramètres et sauvegardes</text>
+<line x1="40" y1="1084" x2="2044" y2="1084" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="1650" y="1051" width="125" height="24" rx="6" fill="#fce7f3" stroke="#be185d" stroke-width="2"/><text class="dur" x="1784" y="1068" fill="#be185d">5 j</text>
+<rect x="40" y="1084" width="2004" height="48" fill="#f0fdf4"/><rect x="40" y="1084" width="7" height="48" fill="#15803d"/><line x1="40" y1="1084" x2="2044" y2="1084" stroke="#cbd5e1" stroke-width="1.4"/><text class="phase" x="62" y="1115">Validation et livraison</text>
+<text class="task" x="582" y="1159" text-anchor="end">Intégration, jeux d'essai et validation</text>
+<line x1="40" y1="1174" x2="2044" y2="1174" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="1725" y="1141" width="150" height="24" rx="6" fill="#dcfce7" stroke="#15803d" stroke-width="2"/><text class="dur" x="1884" y="1158" fill="#15803d">6 j</text>
+<text class="task" x="582" y="1201" text-anchor="end">Corrections et mise en service</text>
+<line x1="40" y1="1216" x2="2044" y2="1216" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="1825" y="1183" width="100" height="24" rx="6" fill="#dcfce7" stroke="#15803d" stroke-width="2"/><text class="dur" x="1934" y="1200" fill="#15803d">4 j</text>
+<text class="task" x="582" y="1243" text-anchor="end">Rapport et préparation de la soutenance</text>
+<line x1="40" y1="1258" x2="2044" y2="1258" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="1775" y="1225" width="225" height="24" rx="6" fill="#dcfce7" stroke="#15803d" stroke-width="2"/><text class="dur" x="2009" y="1242" fill="#15803d">9 j</text>
+<text class="task" x="582" y="1285" text-anchor="end">Livraison proposée</text>
+<line x1="40" y1="1300" x2="2044" y2="1300" stroke="#e2e8f0" stroke-width="1"/>
+<path d="M2000 1265 L2014 1279 L2000 1293 L1986 1279 Z" fill="#15803d" stroke="#0f172a" stroke-width="1.5"/><text class="dur" x="1976" y="1284" fill="#0f172a" text-anchor="end">jalon — fin de S8</text>
+<line x1="40" y1="1300" x2="2044" y2="1300" stroke="#94a3b8" stroke-width="1.4"/>
+</svg>

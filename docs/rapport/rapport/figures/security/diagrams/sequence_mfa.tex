@@ -1,0 +1,18 @@
+\begin{tikzpicture}[font=\scriptsize]
+  \node[securitysmall] at (0,0) {Client};
+  \node[securitysmall] at (5.4,0) {API Laravel};
+  \node[securitysmall,text width=3.3cm,font=\scriptsize] at (10.8,0) {\texttt{TwoFactorService}};
+  \foreach \x in {0,5.4,10.8}{\draw[dashed,draw=medgrey] (\x,-.5)--(\x,-7.1);}
+
+  \draw[securityarrow] (0,-1)--node[above]{1. Identifiants et mot de passe} (5.4,-1);
+  \node[securitysmall,text width=3cm,font=\scriptsize] at (5.4,-1.58)
+    {2. Identifiants vérifiés ; MFA actif};
+  \draw[securityarrow] (5.4,-2.5)--node[above]{Défi temporaire (5 min)} (0,-2.5);
+  \draw[securityarrow] (0,-3.2)--node[above]{3. Défi + code TOTP} (5.4,-3.2);
+  \draw[securityarrow] (5.4,-3.9)--node[above]{4. Vérifier le défi et le code} (10.8,-3.9);
+  \draw[securityarrow] (10.8,-4.6)--node[above]{Validation} (5.4,-4.6);
+  \draw[securityarrow] (5.4,-5.3)--node[above]{5. Consommer le défi} (10.8,-5.3);
+  \node[securitysmall,text width=2.7cm,font=\scriptsize] at (5.4,-5.9)
+    {6. Création du jeton Sanctum};
+  \draw[securityarrow] (5.4,-6.7)--node[above]{Jeton Sanctum} (0,-6.7);
+\end{tikzpicture}

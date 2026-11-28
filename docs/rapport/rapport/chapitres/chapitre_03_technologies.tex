@@ -1,0 +1,686 @@
+% CHAPITRE III - OUTILS ET METHODES / MEDIASSIST
+
+% Ce fichier est un chapitre, a inclure dans main.tex avec :
+
+% \input{chapitres/chapitre_03_technologies}
+
+% Packages requis dans le preambule : graphicx, tikz, xcolor, array, tabularx,
+
+% float, caption, hyperref (compatibles avec le rapport initial).
+
+% Chaque logo peut etre ajoute dans figures/logos/\<nom>.png.
+
+% Aucun numero de version de technologie n'est utilise.
+
+% Les notations du comparatif sont une evaluation QUALITATIVE adaptee au projet,
+
+% et ne sont pas des mesures de performance.
+
+
+
+\providecommand{\MALogoSeul}[2]{%
+
+  \IfFileExists{figures/logos/#1.png}{%
+
+    \includegraphics[width=6.0cm,height=3.5cm,keepaspectratio]{figures/logos/#1.png}%
+
+  }{%
+
+    \fbox{\parbox[c][1.85cm][c]{3.4cm}{\centering\footnotesize\textsf{Emplacement logo}\\[3pt]\textbf{#2}}}%
+
+  }%
+
+}
+
+\providecommand{\MAFigureLogo}[3]{%
+
+  \begin{figure}[H]
+
+  \centering
+
+  \MALogoSeul{#1}{#2}
+
+  \caption{#3}
+
+  \end{figure}
+
+}
+
+\chapter{Outils et méthodes}
+
+\label{ch:technologies_mediassist}
+
+
+
+\section{Introduction}
+
+La réalisation de \textbf{MediAssist}, une plateforme web destinée à la gestion d'un cabinet médical, repose sur l'association de plusieurs technologies complémentaires. Le projet couvre à la fois des fonctionnalités métier, telles que le dossier patient, les rendez-vous et les consultations, et des fonctionnalités spécialisées, notamment la génération de résumés médicaux par intelligence artificielle et les rappels de rendez-vous.
+
+
+
+Le choix d'une architecture technique ne dépend pas uniquement des possibilités d'un langage ou d'un framework. Il doit aussi prendre en compte la nature des informations manipulées, la structuration des modules, la facilité d'intégration, la maintenabilité et les possibilités d'évolution. Ce chapitre définit les principales technologies utilisées, présente une \textbf{comparaison documentaire des solutions possibles}, puis décrit leur stratégie d'intégration et les considérations de performance applicables à MediAssist.
+
+
+
+\section{Présentation et définition des technologies}
+
+\label{sec:ma_presentation_technologies}
+
+
+
+\subsection{Next.js}
+
+\MAFigureLogo{nextjs}{Next.js}{Framework Next.js }
+
+\textbf{Next.js} est un framework de développement web fondé sur React. Il fournit une organisation par pages et routes, ainsi que des mécanismes destinés à construire des interfaces dynamiques et à gérer leur rendu. Dans MediAssist, il constitue la structure de l'application web : écran de connexion, navigation, fiches patients, calendrier et autres interfaces métier. Son utilisation facilite la séparation entre les éléments de présentation et la communication avec l'API Laravel.
+
+
+
+\subsection{React.js}
+
+\MAFigureLogo{react}{React.js}{Bibliothèque React.js }
+
+\textbf{React.js} est une bibliothèque JavaScript permettant de construire des interfaces à partir de composants réutilisables. Chaque composant représente une partie de l'interface et peut mettre à jour son affichage en fonction des données reçues. Dans MediAssist, React intervient notamment dans les formulaires, les tableaux, les composants du dossier patient et les éléments interactifs du calendrier. Il est employé au sein de Next.js, et non comme une application distincte.
+
+
+
+\subsection{TypeScript}
+
+\MAFigureLogo{typescript}{TypeScript}{Langage TypeScript }
+
+\textbf{TypeScript} complète JavaScript par un système de types statiques vérifié pendant le développement. Il permet de décrire explicitement les objets manipulés dans les composants et les réponses des services HTTP. Dans MediAssist, TypeScript participe à la structuration du frontend et à la lisibilité des contrats de données. Ce typage ne remplace toutefois ni la validation des requêtes côté serveur, ni les contrôles de sécurité effectués par Laravel.
+
+
+
+\subsection{Laravel}
+
+\MAFigureLogo{laravel}{Laravel}{Framework Laravel }
+
+\textbf{Laravel} est un framework PHP destiné au développement d'applications web et d'API. Il fournit un système de routage, des mécanismes de validation, une organisation en contrôleurs et services, ainsi que l'ORM \textbf{Eloquent} pour manipuler les données relationnelles. Dans MediAssist, Laravel est le \textbf{backend métier central} : il gère les patients, les rendez-vous, les consultations, les documents et les autorisations. Il prépare également les données nécessaires au résumé médical avant de les transmettre au service IA.
+
+
+
+\subsection{Django et Python}
+
+\MAFigureLogo{django}{Django}{Framework Django }
+
+\textbf{Django} est un framework Python permettant de développer des services web structurés. Associé à Django REST Framework, il peut exposer des points d'entrée HTTP et valider des données reçues sous une forme définie. MediAssist utilise des services Python spécialisés, distincts de l'API métier Laravel. Pour le \textbf{résumé médical IA}, Django reçoit les informations préparées et envoyées par Laravel, exécute le traitement de synthèse, puis renvoie le résultat. \textbf{Django ne consulte pas directement PostgreSQL dans ce parcours de génération.} Le fournisseur de modèle de langage dépend de la configuration du service.
+
+
+
+\subsection{PostgreSQL}
+
+\MAFigureLogo{postgresql}{PostgreSQL}{Système de gestion de base de données PostgreSQL }
+
+\textbf{PostgreSQL} est un système de gestion de base de données relationnelle open source. Il met à disposition les transactions, les contraintes d'intégrité, des fonctionnalités de recherche et des types de données structurées. Dans MediAssist, il stocke notamment les patients, les rendez-vous, les informations de consultation, les prescriptions et les résumés enregistrés par Laravel. Le choix d'une base relationnelle correspond aux nombreuses associations entre ces entités.
+
+
+
+\subsection{Redis}
+
+\MAFigureLogo{redis}{Redis}{Système Redis }
+
+\textbf{Redis} est un système de stockage en mémoire pouvant être utilisé pour le cache et des compteurs temporaires. Dans l'architecture documentée de MediAssist, il intervient au niveau des mécanismes de cache et de limitation des requêtes de Laravel, selon la configuration retenue pour le déploiement. Il ne constitue pas la base principale des dossiers médicaux : cette responsabilité reste assurée par PostgreSQL.
+
+
+
+\subsection{Tailwind CSS}
+
+\MAFigureLogo{tailwind}{Tailwind CSS}{Framework Tailwind CSS }
+
+\textbf{Tailwind CSS} est un framework CSS fondé sur des classes utilitaires. Ces classes permettent de définir directement les espacements, couleurs, tailles et comportements responsives des éléments d'une page. Dans MediAssist, Tailwind contribue à l'harmonisation visuelle des composants Next.js et React, en complément de bibliothèques d'interface. Il facilite la réutilisation d'une présentation cohérente entre les différents écrans du cabinet.
+
+
+
+\subsection{Docker et Nginx}
+
+\MAFigureLogo{docker}{Docker}{Plateforme Docker }
+
+\textbf{Docker} permet de regrouper une application et ses dépendances dans des conteneurs isolés. \textbf{Nginx} est utilisé comme serveur d'entrée et composant de routage HTTP dans la configuration du projet. L'utilisation de Docker Compose facilite la déclaration des composants applicatifs et de leurs dépendances, tandis que Git permet le suivi des modifications du code. Ces outils fournissent un cadre de déploiement reproductible, sans constituer à eux seuls une preuve de disponibilité ou de sécurisation de l'environnement final.
+
+
+
+\section{Étude comparative des technologies}
+
+\label{sec:ma_benchmark}
+
+La comparaison suivante s'inspire d'une démarche de \textit{benchmarking} technologique : elle confronte plusieurs solutions possibles à des critères pertinents pour MediAssist. Les notes sur cinq représentent une \textbf{appréciation qualitative de l'adéquation aux besoins du projet}, et non des mesures de temps de réponse, de débit ou de consommation mémoire. Elles servent à expliquer les choix d'architecture de façon transparente ; elles ne prouvent pas qu'une campagne d'essais expérimentaux a été réalisée.
+
+
+
+\subsection{Comparaison des frameworks backend}
+
+\renewcommand{\arraystretch}{1.28}
+
+\begin{table}[H]
+
+\centering\footnotesize
+
+\caption{Comparaison qualitative des frameworks backend pour MediAssist.}
+
+\label{tab:ma_backend_compare}
+
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}p{2.15cm}|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}\hline
+
+\textbf{Critère} & \textbf{Laravel} & \textbf{Spring Boot} & \textbf{Django} \\\hline
+
+Productivité & \textbf{5/5} --- Outils intégrés pour routes, validation et modèles. & \textbf{3/5} --- Configuration plus structurée dans l'écosystème Java. & \textbf{4/5} --- Développement rapide grâce aux composants Python. \\\hline
+
+Logique métier & \textbf{5/5} --- Eloquent et organisation adaptée aux entités du cabinet. & \textbf{5/5} --- Architecture robuste pour règles métier complexes. & \textbf{4/5} --- ORM et modules adaptés aux applications web. \\\hline
+
+Sécurité & \textbf{4/5} --- Middleware, jetons et validation ; mise en œuvre à vérifier. & \textbf{5/5} --- Écosystème de sécurité étendu. & \textbf{4/5} --- Protections et contrôles web intégrables. \\\hline
+
+Écosystème & \textbf{5/5} --- Bibliothèques PHP et documentation étendue. & \textbf{5/5} --- Outils Java matures et nombreux modules. & \textbf{4/5} --- Écosystème Python riche, particulièrement en IA. \\\hline
+
+Adéquation & \textbf{5/5} --- Correspond au backend métier déjà construit. & \textbf{4/5} --- Possible, mais migration du socle nécessaire. & \textbf{3/5} --- Retenu pour les traitements spécialisés, non comme coeur métier. \\\hline
+
+\end{tabularx}
+
+\end{table}
+
+La comparaison montre l'intérêt de conserver Laravel comme point central de la logique métier. Django est utilisé de manière complémentaire pour les traitements Python, notamment le résumé médical, plutôt que comme remplacement du backend existant.
+
+
+
+\begin{figure}[H]
+
+\centering
+
+\begin{tikzpicture}[x=1cm,y=0.72cm,font=\scriptsize]
+\draw[->,gray!70] (0.6,0) -- (15.4,0);
+\draw[->,gray!70] (0.6,0) -- (0.6,5.65);
+\draw[gray!18] (0.65,1) -- (15.25,1);
+\node[anchor=east,text=gray!70] at (0.48,1) {1};
+\draw[gray!18] (0.65,2) -- (15.25,2);
+\node[anchor=east,text=gray!70] at (0.48,2) {2};
+\draw[gray!18] (0.65,3) -- (15.25,3);
+\node[anchor=east,text=gray!70] at (0.48,3) {3};
+\draw[gray!18] (0.65,4) -- (15.25,4);
+\node[anchor=east,text=gray!70] at (0.48,4) {4};
+\draw[gray!18] (0.65,5) -- (15.25,5);
+\node[anchor=east,text=gray!70] at (0.48,5) {5};
+\filldraw[fill=blue!65,draw=blue!65,line width=.2pt] (0.88,0) rectangle (1.22,5);
+\node[font=\scriptsize,anchor=south] at (1.05,5.04) {5};
+\filldraw[fill=red!50,draw=red!70,line width=.2pt] (1.30,0) rectangle (1.64,3);
+\node[font=\scriptsize,anchor=south] at (1.47,3.04) {3};
+\filldraw[fill=orange!55,draw=orange!70,line width=.2pt] (1.72,0) rectangle (2.06,4);
+\node[font=\scriptsize,anchor=south] at (1.89,4.04) {4};
+\node[font=\scriptsize,align=center,text width=2.7cm,anchor=north] at (1.47,-0.15) {Productivité};
+\filldraw[fill=blue!65,draw=blue!65,line width=.2pt] (3.78,0) rectangle (4.12,5);
+\node[font=\scriptsize,anchor=south] at (3.95,5.04) {5};
+\filldraw[fill=red!50,draw=red!70,line width=.2pt] (4.20,0) rectangle (4.54,5);
+\node[font=\scriptsize,anchor=south] at (4.37,5.04) {5};
+\filldraw[fill=orange!55,draw=orange!70,line width=.2pt] (4.62,0) rectangle (4.96,4);
+\node[font=\scriptsize,anchor=south] at (4.79,4.04) {4};
+\node[font=\scriptsize,align=center,text width=2.7cm,anchor=north] at (4.37,-0.15) {Logique métier};
+\filldraw[fill=blue!65,draw=blue!65,line width=.2pt] (6.68,0) rectangle (7.02,4);
+\node[font=\scriptsize,anchor=south] at (6.85,4.04) {4};
+\filldraw[fill=red!50,draw=red!70,line width=.2pt] (7.10,0) rectangle (7.44,5);
+\node[font=\scriptsize,anchor=south] at (7.27,5.04) {5};
+\filldraw[fill=orange!55,draw=orange!70,line width=.2pt] (7.52,0) rectangle (7.86,4);
+\node[font=\scriptsize,anchor=south] at (7.69,4.04) {4};
+\node[font=\scriptsize,align=center,text width=2.7cm,anchor=north] at (7.27,-0.15) {Sécurité};
+\filldraw[fill=blue!65,draw=blue!65,line width=.2pt] (9.58,0) rectangle (9.92,5);
+\node[font=\scriptsize,anchor=south] at (9.75,5.04) {5};
+\filldraw[fill=red!50,draw=red!70,line width=.2pt] (10.00,0) rectangle (10.34,5);
+\node[font=\scriptsize,anchor=south] at (10.17,5.04) {5};
+\filldraw[fill=orange!55,draw=orange!70,line width=.2pt] (10.42,0) rectangle (10.76,4);
+\node[font=\scriptsize,anchor=south] at (10.59,4.04) {4};
+\node[font=\scriptsize,align=center,text width=2.7cm,anchor=north] at (10.17,-0.15) {Écosystème};
+\filldraw[fill=blue!65,draw=blue!65,line width=.2pt] (12.48,0) rectangle (12.82,5);
+\node[font=\scriptsize,anchor=south] at (12.65,5.04) {5};
+\filldraw[fill=red!50,draw=red!70,line width=.2pt] (12.90,0) rectangle (13.24,4);
+\node[font=\scriptsize,anchor=south] at (13.07,4.04) {4};
+\filldraw[fill=orange!55,draw=orange!70,line width=.2pt] (13.32,0) rectangle (13.66,3);
+\node[font=\scriptsize,anchor=south] at (13.49,3.04) {3};
+\node[font=\scriptsize,align=center,text width=2.7cm,anchor=north] at (13.07,-0.15) {Adéquation};
+\filldraw[fill=blue!65,draw=blue!65] (1.05,-1.10) rectangle (1.29,-0.87);
+\node[anchor=west] at (1.3800000000000001,-0.99) {Laravel};
+\filldraw[fill=red!50,draw=red!70] (6.1,-1.10) rectangle (6.34,-0.87);
+\node[anchor=west] at (6.43,-0.99) {Spring Boot};
+\filldraw[fill=orange!55,draw=orange!70] (10.6,-1.10) rectangle (10.84,-0.87);
+\node[anchor=west] at (10.93,-0.99) {Django};
+\end{tikzpicture}
+
+\caption{Comparaison qualitative des frameworks backend (notes indicatives sur cinq).}
+
+\label{fig:ma_backend_barres}
+
+\end{figure}
+
+
+
+
+
+\subsection{Comparaison des technologies frontend}
+
+\begin{table}[H]
+
+\centering\footnotesize
+
+\caption{Comparaison qualitative des solutions frontend pour MediAssist.}
+
+\label{tab:ma_frontend_compare}
+
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}p{2.15cm}|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}\hline
+
+\textbf{Critère} & \textbf{Next.js / React} & \textbf{Nuxt / Vue} & \textbf{Angular} \\\hline
+
+Composants & \textbf{5/5} --- Composants React réutilisables. & \textbf{5/5} --- Composants Vue modulaires. & \textbf{4/5} --- Composants fortement structurés. \\\hline
+
+Routage & \textbf{5/5} --- Organisation intégrée des pages. & \textbf{5/5} --- Routage intégré dans Nuxt. & \textbf{5/5} --- Routage complet et explicite. \\\hline
+
+Écosystème & \textbf{5/5} --- Nombreux outils de formulaires et d'interface. & \textbf{4/5} --- Outils variés pour interfaces web. & \textbf{5/5} --- Ensemble complet d'outils structurés. \\\hline
+
+Flexibilité UI & \textbf{5/5} --- Association aisée avec Tailwind et bibliothèques. & \textbf{5/5} --- Composition progressive des interfaces. & \textbf{4/5} --- Cadre plus directif pour l'application. \\\hline
+
+Adéquation & \textbf{5/5} --- Interface MediAssist déjà développée sur cette pile. & \textbf{4/5} --- Alternative cohérente mais nécessitant une refonte. & \textbf{3/5} --- Refondre l'interface coûterait davantage. \\\hline
+
+\end{tabularx}
+
+\end{table}
+
+Next.js et React répondent au besoin d'interfaces interactives organisées en modules. L'association avec TypeScript et Tailwind CSS facilite la structuration du code de présentation et le maintien d'une interface homogène.
+
+
+
+\begin{figure}[H]
+
+\centering
+
+\begin{tikzpicture}[x=1cm,y=0.72cm,font=\scriptsize]
+\draw[->,gray!70] (0.6,0) -- (15.4,0);
+\draw[->,gray!70] (0.6,0) -- (0.6,5.65);
+\draw[gray!18] (0.65,1) -- (15.25,1);
+\node[anchor=east,text=gray!70] at (0.48,1) {1};
+\draw[gray!18] (0.65,2) -- (15.25,2);
+\node[anchor=east,text=gray!70] at (0.48,2) {2};
+\draw[gray!18] (0.65,3) -- (15.25,3);
+\node[anchor=east,text=gray!70] at (0.48,3) {3};
+\draw[gray!18] (0.65,4) -- (15.25,4);
+\node[anchor=east,text=gray!70] at (0.48,4) {4};
+\draw[gray!18] (0.65,5) -- (15.25,5);
+\node[anchor=east,text=gray!70] at (0.48,5) {5};
+\filldraw[fill=blue!65,draw=blue!65,line width=.2pt] (0.88,0) rectangle (1.22,5);
+\node[font=\scriptsize,anchor=south] at (1.05,5.04) {5};
+\filldraw[fill=red!50,draw=red!70,line width=.2pt] (1.30,0) rectangle (1.64,5);
+\node[font=\scriptsize,anchor=south] at (1.47,5.04) {5};
+\filldraw[fill=orange!55,draw=orange!70,line width=.2pt] (1.72,0) rectangle (2.06,4);
+\node[font=\scriptsize,anchor=south] at (1.89,4.04) {4};
+\node[font=\scriptsize,align=center,text width=2.7cm,anchor=north] at (1.47,-0.15) {Composants};
+\filldraw[fill=blue!65,draw=blue!65,line width=.2pt] (3.78,0) rectangle (4.12,5);
+\node[font=\scriptsize,anchor=south] at (3.95,5.04) {5};
+\filldraw[fill=red!50,draw=red!70,line width=.2pt] (4.20,0) rectangle (4.54,5);
+\node[font=\scriptsize,anchor=south] at (4.37,5.04) {5};
+\filldraw[fill=orange!55,draw=orange!70,line width=.2pt] (4.62,0) rectangle (4.96,5);
+\node[font=\scriptsize,anchor=south] at (4.79,5.04) {5};
+\node[font=\scriptsize,align=center,text width=2.7cm,anchor=north] at (4.37,-0.15) {Routage};
+\filldraw[fill=blue!65,draw=blue!65,line width=.2pt] (6.68,0) rectangle (7.02,5);
+\node[font=\scriptsize,anchor=south] at (6.85,5.04) {5};
+\filldraw[fill=red!50,draw=red!70,line width=.2pt] (7.10,0) rectangle (7.44,4);
+\node[font=\scriptsize,anchor=south] at (7.27,4.04) {4};
+\filldraw[fill=orange!55,draw=orange!70,line width=.2pt] (7.52,0) rectangle (7.86,5);
+\node[font=\scriptsize,anchor=south] at (7.69,5.04) {5};
+\node[font=\scriptsize,align=center,text width=2.7cm,anchor=north] at (7.27,-0.15) {Écosystème};
+\filldraw[fill=blue!65,draw=blue!65,line width=.2pt] (9.58,0) rectangle (9.92,5);
+\node[font=\scriptsize,anchor=south] at (9.75,5.04) {5};
+\filldraw[fill=red!50,draw=red!70,line width=.2pt] (10.00,0) rectangle (10.34,5);
+\node[font=\scriptsize,anchor=south] at (10.17,5.04) {5};
+\filldraw[fill=orange!55,draw=orange!70,line width=.2pt] (10.42,0) rectangle (10.76,4);
+\node[font=\scriptsize,anchor=south] at (10.59,4.04) {4};
+\node[font=\scriptsize,align=center,text width=2.7cm,anchor=north] at (10.17,-0.15) {Flexibilité UI};
+\filldraw[fill=blue!65,draw=blue!65,line width=.2pt] (12.48,0) rectangle (12.82,5);
+\node[font=\scriptsize,anchor=south] at (12.65,5.04) {5};
+\filldraw[fill=red!50,draw=red!70,line width=.2pt] (12.90,0) rectangle (13.24,4);
+\node[font=\scriptsize,anchor=south] at (13.07,4.04) {4};
+\filldraw[fill=orange!55,draw=orange!70,line width=.2pt] (13.32,0) rectangle (13.66,3);
+\node[font=\scriptsize,anchor=south] at (13.49,3.04) {3};
+\node[font=\scriptsize,align=center,text width=2.7cm,anchor=north] at (13.07,-0.15) {Adéquation};
+\filldraw[fill=blue!65,draw=blue!65] (1.05,-1.10) rectangle (1.29,-0.87);
+\node[anchor=west] at (1.3800000000000001,-0.99) {Next.js / React};
+\filldraw[fill=red!50,draw=red!70] (6.1,-1.10) rectangle (6.34,-0.87);
+\node[anchor=west] at (6.43,-0.99) {Nuxt / Vue};
+\filldraw[fill=orange!55,draw=orange!70] (10.6,-1.10) rectangle (10.84,-0.87);
+\node[anchor=west] at (10.93,-0.99) {Angular};
+\end{tikzpicture}
+
+\caption{Comparaison qualitative des technologies frontend (notes indicatives sur cinq).}
+
+\label{fig:ma_frontend_barres}
+
+\end{figure}
+
+
+
+
+
+\subsection{Comparaison des systèmes de gestion de bases de données}
+
+\begin{table}[H]
+
+\centering\footnotesize
+
+\caption{Comparaison qualitative des solutions de stockage pour MediAssist.}
+
+\label{tab:ma_database_compare}
+
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}p{2.15cm}|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}\hline
+
+\textbf{Critère} & \textbf{PostgreSQL} & \textbf{MySQL} & \textbf{MongoDB} \\\hline
+
+Relations métier & \textbf{5/5} --- Clés et relations adaptées au dossier médical. & \textbf{5/5} --- Bon support des relations SQL. & \textbf{3/5} --- Modèle documentaire à adapter aux liens nombreux. \\\hline
+
+Requêtes riches & \textbf{5/5} --- Recherche textuelle, JSON et index adaptés. & \textbf{4/5} --- SQL et fonctions courantes solides. & \textbf{4/5} --- Requêtes documentaires et agrégations. \\\hline
+
+Transactions & \textbf{5/5} --- Garanties transactionnelles relationnelles. & \textbf{5/5} --- Transactions disponibles avec moteur approprié. & \textbf{4/5} --- Transactions possibles, modèle différent. \\\hline
+
+Intégration & \textbf{5/5} --- Utilisé par Eloquent et le projet. & \textbf{5/5} --- Bien pris en charge par Laravel. & \textbf{3/5} --- Intégration différente du modèle Eloquent employé. \\\hline
+
+Adéquation & \textbf{5/5} --- Correspond au schéma relationnel existant. & \textbf{4/5} --- Alternative possible mais adaptations SQL. & \textbf{3/5} --- Migration structurelle importante. \\\hline
+
+\end{tabularx}
+
+\end{table}
+
+PostgreSQL est cohérent avec le modèle de données de MediAssist, composé de nombreuses relations entre patients, rendez-vous, consultations, médicaments et documents. Les possibilités de requêtes et de transactions renforcent son intérêt pour le socle métier de l'application.
+
+
+
+\begin{figure}[H]
+
+\centering
+
+\begin{tikzpicture}[x=1cm,y=0.72cm,font=\scriptsize]
+\draw[->,gray!70] (0.6,0) -- (15.4,0);
+\draw[->,gray!70] (0.6,0) -- (0.6,5.65);
+\draw[gray!18] (0.65,1) -- (15.25,1);
+\node[anchor=east,text=gray!70] at (0.48,1) {1};
+\draw[gray!18] (0.65,2) -- (15.25,2);
+\node[anchor=east,text=gray!70] at (0.48,2) {2};
+\draw[gray!18] (0.65,3) -- (15.25,3);
+\node[anchor=east,text=gray!70] at (0.48,3) {3};
+\draw[gray!18] (0.65,4) -- (15.25,4);
+\node[anchor=east,text=gray!70] at (0.48,4) {4};
+\draw[gray!18] (0.65,5) -- (15.25,5);
+\node[anchor=east,text=gray!70] at (0.48,5) {5};
+\filldraw[fill=blue!65,draw=blue!65,line width=.2pt] (0.88,0) rectangle (1.22,5);
+\node[font=\scriptsize,anchor=south] at (1.05,5.04) {5};
+\filldraw[fill=red!50,draw=red!70,line width=.2pt] (1.30,0) rectangle (1.64,5);
+\node[font=\scriptsize,anchor=south] at (1.47,5.04) {5};
+\filldraw[fill=orange!55,draw=orange!70,line width=.2pt] (1.72,0) rectangle (2.06,3);
+\node[font=\scriptsize,anchor=south] at (1.89,3.04) {3};
+\node[font=\scriptsize,align=center,text width=2.7cm,anchor=north] at (1.47,-0.15) {Relations métier};
+\filldraw[fill=blue!65,draw=blue!65,line width=.2pt] (3.78,0) rectangle (4.12,5);
+\node[font=\scriptsize,anchor=south] at (3.95,5.04) {5};
+\filldraw[fill=red!50,draw=red!70,line width=.2pt] (4.20,0) rectangle (4.54,4);
+\node[font=\scriptsize,anchor=south] at (4.37,4.04) {4};
+\filldraw[fill=orange!55,draw=orange!70,line width=.2pt] (4.62,0) rectangle (4.96,4);
+\node[font=\scriptsize,anchor=south] at (4.79,4.04) {4};
+\node[font=\scriptsize,align=center,text width=2.7cm,anchor=north] at (4.37,-0.15) {Requêtes riches};
+\filldraw[fill=blue!65,draw=blue!65,line width=.2pt] (6.68,0) rectangle (7.02,5);
+\node[font=\scriptsize,anchor=south] at (6.85,5.04) {5};
+\filldraw[fill=red!50,draw=red!70,line width=.2pt] (7.10,0) rectangle (7.44,5);
+\node[font=\scriptsize,anchor=south] at (7.27,5.04) {5};
+\filldraw[fill=orange!55,draw=orange!70,line width=.2pt] (7.52,0) rectangle (7.86,4);
+\node[font=\scriptsize,anchor=south] at (7.69,4.04) {4};
+\node[font=\scriptsize,align=center,text width=2.7cm,anchor=north] at (7.27,-0.15) {Transactions};
+\filldraw[fill=blue!65,draw=blue!65,line width=.2pt] (9.58,0) rectangle (9.92,5);
+\node[font=\scriptsize,anchor=south] at (9.75,5.04) {5};
+\filldraw[fill=red!50,draw=red!70,line width=.2pt] (10.00,0) rectangle (10.34,5);
+\node[font=\scriptsize,anchor=south] at (10.17,5.04) {5};
+\filldraw[fill=orange!55,draw=orange!70,line width=.2pt] (10.42,0) rectangle (10.76,3);
+\node[font=\scriptsize,anchor=south] at (10.59,3.04) {3};
+\node[font=\scriptsize,align=center,text width=2.7cm,anchor=north] at (10.17,-0.15) {Intégration};
+\filldraw[fill=blue!65,draw=blue!65,line width=.2pt] (12.48,0) rectangle (12.82,5);
+\node[font=\scriptsize,anchor=south] at (12.65,5.04) {5};
+\filldraw[fill=red!50,draw=red!70,line width=.2pt] (12.90,0) rectangle (13.24,4);
+\node[font=\scriptsize,anchor=south] at (13.07,4.04) {4};
+\filldraw[fill=orange!55,draw=orange!70,line width=.2pt] (13.32,0) rectangle (13.66,3);
+\node[font=\scriptsize,anchor=south] at (13.49,3.04) {3};
+\node[font=\scriptsize,align=center,text width=2.7cm,anchor=north] at (13.07,-0.15) {Adéquation};
+\filldraw[fill=blue!65,draw=blue!65] (1.05,-1.10) rectangle (1.29,-0.87);
+\node[anchor=west] at (1.3800000000000001,-0.99) {PostgreSQL};
+\filldraw[fill=red!50,draw=red!70] (6.1,-1.10) rectangle (6.34,-0.87);
+\node[anchor=west] at (6.43,-0.99) {MySQL};
+\filldraw[fill=orange!55,draw=orange!70] (10.6,-1.10) rectangle (10.84,-0.87);
+\node[anchor=west] at (10.93,-0.99) {MongoDB};
+\end{tikzpicture}
+
+\caption{Comparaison qualitative des bases de données (notes indicatives sur cinq).}
+
+\label{fig:ma_database_barres}
+
+\end{figure}
+
+
+
+
+
+\section{Stratégie d'intégration des technologies}
+
+\label{sec:ma_integration}
+
+L'architecture de MediAssist sépare la présentation, la logique métier, les traitements spécialisés et les ressources de données. Cette séparation permet à chaque composant de remplir une fonction précise sans imposer un accès direct de tous les services à la base de données.
+
+
+
+\begin{figure}[H]
+
+\centering
+
+\begin{tikzpicture}[font=\small,>=stealth, every node/.style={align=center}]
+  \node[draw=blue!65!black,fill=blue!16,minimum width=13.0cm,minimum height=1.02cm] (a) at (0,4.8)
+    {\textbf{Couche présentation}\\Next.js \quad React.js \quad TypeScript \quad Tailwind CSS};
+  \node[draw=green!50!black,fill=green!13,minimum width=13.0cm,minimum height=1.02cm] (b) at (0,3.45)
+    {\textbf{Couche applicative}\\Laravel \quad API REST \quad Eloquent \quad Laravel Sanctum};
+  \node[draw=yellow!55!black,fill=yellow!16,minimum width=13.0cm,minimum height=1.02cm] (c) at (0,2.1)
+    {\textbf{Services spécialisés}\\Python / Django (résumé médical IA) \quad Django / APScheduler (rappels)};
+  \node[draw=red!45!black,fill=red!12,minimum width=13.0cm,minimum height=1.02cm] (d) at (0,0.75)
+    {\textbf{Couche données}\\PostgreSQL (données métier) \quad Redis (cache)};
+  \node[draw=violet!50!black,fill=violet!13,minimum width=13.0cm,minimum height=1.02cm] (e) at (0,-0.6)
+    {\textbf{Infrastructure et outils}\\Docker / Docker Compose \quad Nginx \quad Git};
+  \draw[<->,thick,gray!75] (a.south) -- (b.north);
+  \draw[<->,thick,gray!75] (b.south) -- (c.north);
+  \draw[<->,thick,gray!75] (c.south) -- (d.north);
+  \draw[<->,thick,gray!75] (d.south) -- (e.north);
+\end{tikzpicture}
+
+\caption{Organisation des technologies utilisées dans MediAssist par couches fonctionnelles.}
+
+\label{fig:ma_integration_couches}
+
+\end{figure}
+
+
+
+Les échanges suivent principalement les parcours suivants :
+
+\begin{itemize}[leftmargin=1.3em,itemsep=3pt]
+
+  \item \textbf{Application web :} le frontend Next.js/React envoie ses requêtes HTTP et reçoit des réponses JSON de l'API Laravel, qui centralise la logique métier.
+
+  \item \textbf{Accès aux données :} Laravel utilise Eloquent et PostgreSQL pour les entités métier ; Redis contribue aux mécanismes de cache selon l'environnement configuré.
+
+  \item \textbf{Résumé médical IA :} Laravel rassemble les informations nécessaires, prépare un ensemble structuré de données et appelle le service Django par HTTP. Django traite la demande, sollicite le modèle de langage configuré et renvoie le résumé à Laravel. \textbf{Dans ce parcours, Django ne se connecte pas directement à PostgreSQL.}
+
+  \item \textbf{Rappels WhatsApp :} un service de planification distinct consulte les rendez-vous concernés et utilise l'API WhatsApp Cloud de Meta pour lancer les rappels, sous réserve d'une configuration opérationnelle du service externe.
+
+\end{itemize}
+
+
+
+Cette architecture en couches est une \textit{vue de synthèse technologique}. Elle n'affirme pas que tous les flux entre couches sont identiques ou que les mécanismes de sécurité de production ont été intégralement vérifiés. Leur analyse détaillée relève du chapitre consacré à l'implémentation de la sécurité.
+
+
+
+\section{Considérations de performance}
+
+La performance d'une application de gestion médicale ne peut pas être résumée par la vitesse théorique de son framework. Elle dépend aussi des accès aux données, du volume de dossiers, des échanges réseau et de la répartition des traitements. Pour MediAssist, plusieurs mécanismes techniques contribuent à cette problématique.
+
+
+
+Le frontend utilise des composants réutilisables et des mécanismes d'actualisation des données adaptés aux différents écrans. Côté Laravel, les fonctionnalités de pagination, les requêtes de recherche et les possibilités de cache visent à limiter les opérations inutiles. PostgreSQL apporte des outils d'indexation et de requête adaptés aux données structurées et aux associations du dossier patient.
+
+
+
+Pour la génération du résumé intelligent, la séparation entre Laravel et Django permet d'isoler les dépendances propres au traitement IA. Le service Laravel peut réutiliser un résumé déjà généré lorsque l'empreinte des données correspond à un résultat disponible. Cette optimisation reste soumise aux limites de la clé de cache et à l'actualisation des données du dossier.
+
+
+
+Ces mécanismes représentent des choix de conception \textbf{observables dans le projet} ; ils ne constituent pas la preuve d'un gain chiffré. Les temps de réponse, les performances sous charge et la disponibilité en production nécessiteraient un protocole de mesure dédié pour être quantifiés.
+
+
+
+
+% ------------------------------------------------------------------
+% SECTION AJOUTÉE : MÉTHODOLOGIE COLLABORATIVE
+% Les exemples de sprints, de statuts Jira et de branches Git
+% sont des modèles pédagogiques à valider avec les traces du projet.
+% ------------------------------------------------------------------
+\section{Organisation du travail et méthodologie collaborative}
+\label{sec:ma_collaboration}
+
+\subsection{Cadre de travail et composition de l'équipe}
+
+La réalisation de MediAssist s'est déroulée sur une période de deux mois, dans un cadre collaboratif réunissant \textbf{deux stagiaires et un encadrant technique}. Nous avons abordé le développement comme un travail d'équipe, en nous appuyant sur la méthode agile Scrum pour organiser notre progression. Nous avons également utilisé \textbf{Jira} pour le suivi des activités ainsi que \textbf{Git et GitHub} pour la gestion des versions et le partage du code. Ce fonctionnement collectif a accompagné les phases d'analyse, de réalisation et d'intégration des différents modules de l'application.
+
+L'encadrant technique constituait notre interlocuteur pour discuter des orientations du travail et des questions techniques. Dans ce rapport rédigé en binôme, nous présentons les démarches suivies collectivement sans attribuer artificiellement chaque fonctionnalité à un membre particulier. La planification générale du stage et les responsabilités sont abordées dans le chapitre de présentation du projet ; la présente section se concentre sur les \textbf{méthodes et outils de collaboration}.
+
+\subsection{Démarche agile Scrum}
+\label{subsec:ma_scrum}
+
+Scrum propose un mode de développement itératif et incrémental. Le travail est organisé autour d'un ensemble de besoins priorisés, puis réparti en itérations courtes appelées \textit{sprints}. Chaque itération vise à produire un incrément cohérent du projet et à faciliter l'ajustement des priorités à partir des retours obtenus. L'intérêt de ce cadre pour MediAssist réside dans la possibilité de traiter progressivement les fonctionnalités métier et les intégrations techniques, plutôt que d'attendre la fin du stage pour réunir l'ensemble des composants.
+
+La figure~\ref{fig:ma_scrum_cycle} illustre les principales étapes du cadre Scrum : choix des éléments prioritaires, préparation du sprint, réalisation, obtention d'un incrément et prise en compte des retours. Il s'agit d'un \textbf{schéma méthodologique} ; la tenue précise de chaque cérémonie Scrum n'a pas été établie par les informations disponibles.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+    font=\small,
+    maStep/.style={draw=blue!55!black,fill=blue!6,rounded corners=2pt,align=center,
+      text width=2.25cm,minimum height=1.24cm,inner sep=5pt},
+    maArrow/.style={->,>=stealth,very thick,draw=blue!55!black}
+  ]
+    \node[maStep] (backlog) at (0,0) {\textbf{Backlog}\\besoins prioritaires};
+    \node[maStep] (planning) at (3.05,0) {\textbf{Planification}\\choix des tâches};
+    \node[maStep] (sprint) at (6.10,0) {\textbf{Sprint}\\réalisation et suivi};
+    \node[maStep] (increment) at (9.15,0) {\textbf{Incrément}\\module intégré};
+    \node[maStep] (feedback) at (12.20,0) {\textbf{Retours}\\ajustement};
+    \draw[maArrow] (backlog.east) -- (planning.west);
+    \draw[maArrow] (planning.east) -- (sprint.west);
+    \draw[maArrow] (sprint.east) -- (increment.west);
+    \draw[maArrow] (increment.east) -- (feedback.west);
+    \draw[maArrow,rounded corners=5pt] (feedback.south) -- +(0,-1.55) -| (backlog.south);
+    \node[font=\scriptsize,fill=white,inner sep=3pt] at (6.10,-2.25) {Amélioration continue};
+  \end{tikzpicture}
+  \caption{Cycle itératif de Scrum : vue pédagogique de l'organisation du travail.}
+  \label{fig:ma_scrum_cycle}
+\end{figure}
+
+Le diagramme de Gantt présenté au chapitre~1 répartit les activités du projet sur huit semaines (S1 à S8). Pour faire correspondre la présentation de notre organisation Scrum à cette planification, le tableau~\ref{tab:ma_sprints_proposes} regroupe les travaux en \textbf{quatre sprints de deux semaines}. Cette lecture est \textbf{reconstituée à partir du planning prévisionnel} : elle ne remplace pas l'historique des sprints et des tickets effectivement enregistrés dans Jira.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Découpage proposé en quatre sprints à partir du diagramme de Gantt du projet.}
+  \label{tab:ma_sprints_proposes}
+  \renewcommand{\arraystretch}{1.24}
+  \begin{tabularx}{\textwidth}{|>{\centering\arraybackslash}p{2.45cm}|>{\centering\arraybackslash}p{1.55cm}|X|}
+    \hline
+    \textbf{Sprint} & \textbf{Période} & \textbf{Objectifs et travaux planifiés} \\
+    \hline
+    \textbf{1}\newline Cadrage et conception & \textbf{S1--S2} & Étude des besoins et de l'existant ; définition du périmètre ; choix d'architecture ; conception UML et du schéma de données ; démarrage de la base de données et des mécanismes d'authentification. \\
+    \hline
+    \textbf{2}\newline Socle et parcours métier & \textbf{S3--S4} & Poursuite du socle applicatif ; authentification et permissions ; interface, navigation et tableau de bord ; dossiers patients et documents ; agenda, rendez-vous et file d'attente ; amorce des consultations et du catalogue des médicaments. \\
+    \hline
+    \textbf{3}\newline Prescriptions et services du cabinet & \textbf{S5--S6} & Finalisation du parcours de consultation ; catalogue des médicaments ; référentiel national et remboursement ; ordonnances, posologies et demandes d'analyses ; personnalisation des impressions ; paiements, statistiques et stock ; démarrage de l'OCR CIN et du résumé médical. \\
+    \hline
+    \textbf{4}\newline Intégration et livraison & \textbf{S7--S8} & Poursuite des services OCR CIN et résumé IA ; rappels WhatsApp ; messagerie, paramètres et sauvegardes ; intégration et essais ; corrections et préparation de la mise en service ; rédaction du rapport et préparation de la soutenance ; jalon de livraison en fin de S8. \\
+    \hline
+  \end{tabularx}
+\end{table}
+
+Ce regroupement tient compte du \textbf{chevauchement de certaines tâches entre les périodes}. Par exemple, les consultations commencent pendant la quatrième semaine et se poursuivent pendant la cinquième ; les prescriptions et les fonctions de gestion du cabinet occupent également une partie des semaines suivantes. De même, certains services spécialisés débutent en sixième semaine avant leur poursuite en septième semaine. La préparation du rapport et les activités de validation se superposent à la fin du développement. Les objectifs du tableau correspondent donc aux \textbf{priorités dominantes de chaque sprint}, sans imposer des frontières artificielles aux tâches du Gantt.
+
+Dans cette logique, la planification du sprint permet de sélectionner un périmètre réaliste ; le suivi régulier rend visibles les travaux en cours et les obstacles ; la revue et la rétrospective, lorsqu'elles sont effectivement pratiquées, facilitent l'évaluation des résultats et l'amélioration de l'organisation. Ces notions décrivent le cadre Scrum sans supposer que toutes les réunions formelles ont eu lieu avec une fréquence particulière.
+
+\subsection{Planification et suivi des activités avec Jira}
+\label{subsec:ma_jira}
+
+Jira a servi d'outil de suivi du travail. Son intérêt est d'associer les activités du projet à des éléments identifiables, de rendre leur progression visible et de faciliter l'organisation des priorités. Dans un usage Scrum, le \textit{Product Backlog} rassemble les besoins à traiter, tandis que le \textit{Sprint Backlog} regroupe ceux qui sont sélectionnés pour l'itération. Une tâche peut être liée à une fonctionnalité, à une correction ou à une opération d'intégration.
+
+À titre d'illustration, un besoin tel que \og planifier un rendez-vous pour un patient \fg{} peut être décomposé en tâches de réalisation : saisie des informations, validation des données, traitement côté API, association au dossier du patient et vérification du résultat. Cette décomposition est un \textbf{exemple pédagogique} ; elle ne reproduit pas un ticket Jira réel ni des informations internes à l'entreprise.
+
+La figure~\ref{fig:ma_jira_workflow} représente un workflow de suivi courant. Les intitulés \textit{To Do}, \textit{In Progress}, \textit{In Review} et \textit{Done} sont donnés à titre d'exemple ; ils doivent être remplacés si les statuts réellement configurés dans notre espace Jira diffèrent.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+    font=\small,
+    maCard/.style={draw=gray!60!black,rounded corners=2pt,align=center,
+      text width=2.55cm,minimum height=1.45cm,inner sep=5pt},
+    maFlow/.style={->,>=stealth,very thick,draw=gray!70!black}
+  ]
+    \node[maCard,fill=gray!10] (todo) at (0,0) {\textbf{To Do}\\à traiter};
+    \node[maCard,fill=blue!8] (progress) at (3.75,0) {\textbf{In Progress}\\en réalisation};
+    \node[maCard,fill=orange!10] (review) at (7.50,0) {\textbf{In Review}\\en vérification};
+    \node[maCard,fill=green!9] (done) at (11.25,0) {\textbf{Done}\\terminé};
+    \draw[maFlow] (todo.east) -- (progress.west);
+    \draw[maFlow] (progress.east) -- (review.west);
+    \draw[maFlow] (review.east) -- (done.west);
+  \end{tikzpicture}
+  \caption{Exemple de suivi d'une tâche dans un tableau Jira de type Scrum.}
+  \label{fig:ma_jira_workflow}
+\end{figure}
+
+Le suivi des tickets complète ainsi la planification : un besoin peut être précisé, divisé en sous-tâches, associé à un état d'avancement puis rapproché d'une contribution technique. Le tableau Jira fournit une représentation synthétique des activités, sans se substituer à la vérification du résultat dans l'application.
+
+\subsection{Gestion collaborative du code avec Git et GitHub}
+\label{subsec:ma_github}
+
+Nous avons utilisé Git pour conserver l'historique des changements apportés aux fichiers du projet et GitHub comme espace de partage et de coordination du code. Le versionnement permet de retrouver les modifications successives, de travailler sur des évolutions ciblées et de rapprocher une correction des fichiers qu'elle concerne. Dans un travail en binôme, il contribue également à mieux identifier les changements à intégrer et les conflits éventuels.
+
+Une stratégie de branches classique peut distinguer une branche principale \texttt{main}, une branche d'intégration \texttt{develop} et des branches \texttt{feature/...} dédiées aux évolutions. Le développement d'une tâche peut alors suivre le cycle présenté dans la figure~\ref{fig:ma_git_workflow} : création d'une branche, commits, publication, proposition d'intégration et fusion après vérification. \textbf{Ce schéma décrit un modèle de workflow GitHub à confronter à l'historique réel du dépôt} ; il ne prouve pas à lui seul l'usage systématique d'une branche \texttt{develop}, de Pull Requests ou de revues de code formelles.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+    font=\small,
+    maGit/.style={draw=blue!50!black,fill=blue!5,rounded corners=2pt,
+      text width=2.2cm,minimum height=1.34cm,align=center,inner sep=5pt},
+    maGitArrow/.style={->,>=stealth,very thick,draw=blue!55!black}
+  ]
+    \node[maGit] (task) at (0,0) {\textbf{Tâche}\\objectif identifié};
+    \node[maGit] (branch) at (3.05,0) {\textbf{Branche}\\\texttt{feature/...}};
+    \node[maGit] (commit) at (6.10,0) {\textbf{Commits}\\modifications locales};
+    \node[maGit] (push) at (9.15,0) {\textbf{GitHub}\\publication et PR};
+    \node[maGit,fill=green!9] (merge) at (12.20,0) {\textbf{Fusion}\\branche cible};
+    \draw[maGitArrow] (task.east) -- (branch.west);
+    \draw[maGitArrow] (branch.east) -- (commit.west);
+    \draw[maGitArrow] (commit.east) -- (push.west);
+    \draw[maGitArrow] (push.east) -- (merge.west);
+  \end{tikzpicture}
+  \caption{Exemple de cycle de contribution avec Git et GitHub.}
+  \label{fig:ma_git_workflow}
+\end{figure}
+
+La gestion des tâches et le versionnement remplissent des fonctions complémentaires : \textbf{Jira indique le travail à réaliser et son état}, tandis que \textbf{Git/GitHub conserve les évolutions du code}. Leur association facilite la coordination entre les corrections, les fonctionnalités et les étapes d'intégration. Les conventions exactes de nommage des branches et les règles de fusion devront être vérifiées dans le dépôt avant toute description définitive.
+
+\subsection{Coordination technique et bilan de la collaboration}
+
+L'intégration d'une application composée d'un frontend Next.js, d'un backend Laravel et de services spécialisés suppose de coordonner les contrats de données, les évolutions des API et les dépendances entre modules. Une modification de la structure d'une réponse JSON, par exemple, peut demander une adaptation du composant frontend qui la consomme. Ce type de dépendance explique l'intérêt d'un suivi explicite des tâches et d'une centralisation du code source.
+
+Dans un tel contexte, des difficultés peuvent provenir de modifications concurrentes, de conflits de fusion, de dépendances entre tâches ou d'écarts entre le comportement attendu et celui observé lors de l'intégration. Une communication régulière, des tâches précisément définies et la vérification des contributions constituent des réponses adaptées. Ces difficultés sont présentées ici comme des \textbf{risques typiques de coordination} ; elles ne sont pas toutes déclarées comme des incidents effectivement rencontrés faute de traces spécifiques.
+
+L'utilisation conjointe de Scrum, Jira et Git/GitHub nous a fourni un cadre méthodologique pour organiser notre travail en binôme et suivre l'évolution de MediAssist. Cette démarche complète les choix technologiques décrits dans les sections précédentes : au-delà du développement des fonctionnalités, elle met en évidence l'importance de la planification, de la communication et de l'intégration progressive dans un projet logiciel mené en équipe.
+
+
+\section{Conclusion}
+
+Ce chapitre a présenté les principales technologies mobilisées pour développer MediAssist, puis a proposé une comparaison qualitative de plusieurs solutions backend, frontend et de stockage. L'analyse met en évidence l'intérêt d'une interface Next.js/React, d'un backend métier Laravel et d'une base relationnelle PostgreSQL, auxquels s'ajoutent des services spécialisés développés avec Django pour les traitements intelligents et les rappels.
+
+
+
+L'intégration de ces composants repose sur des responsabilités distinctes : Laravel centralise l'accès aux données métier et transmet au service IA les informations nécessaires à la synthèse, tandis que le frontend se concentre sur les parcours utilisateurs. Cette organisation offre un cadre cohérent pour la réalisation des fonctionnalités présentées au chapitre suivant, sans préjuger des résultats de performance qui n'ont pas fait l'objet de mesures expérimentales.
+
+Enfin, l'organisation collaborative fondée sur Scrum et soutenue par Jira, Git et GitHub a accompagné la progression du travail en binôme. La section~\ref{sec:ma_collaboration} précise ce cadre méthodologique, tout en distinguant les pratiques rapportées des exemples indicatifs qui restent à confirmer.

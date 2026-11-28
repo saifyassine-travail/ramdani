@@ -1,0 +1,26 @@
+\documentclass[tikz,border=7pt]{standalone}
+\usepackage{fontspec}
+\setmainfont{Latin Modern Roman}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{medblue}{HTML}{244462}
+\definecolor{medgray}{HTML}{F1F3F5}
+\definecolor{medgreen}{HTML}{E8F2E9}
+\definecolor{medred}{HTML}{F8EBEA}
+\begin{document}
+\begin{tikzpicture}[font=\small,
+ medstep/.style={draw=medblue,fill=medgray,rounded corners=2pt,align=center,text width=2.55cm,minimum height=1.08cm,inner sep=3pt},
+ result/.style={medstep,fill=medgreen},
+ alert/.style={medstep,fill=medred},
+ line/.style={-{Stealth[length=2mm]},line width=.75pt,draw=medblue},
+ note/.style={font=\scriptsize,fill=white,inner sep=1pt}]
+\node[medstep] (settings) at (0,1.15) {Paramètres : fond,\\papier, positions};
+\node[medstep] (data) at (0,-1.15) {Données de visite :\\actes ou prescription};
+\node[medstep] (compose) at (3.35,0) {Composition dans\\le client web};
+\node[medstep] (preview) at (6.7,0) {Aperçu ; ajustement\\temporaire possible};
+\node[result] (print) at (10.05,0) {Impression du\\navigateur};
+\draw[line] (settings.east)--(compose.north west);
+\draw[line] (data.east)--(compose.south west);
+\draw[line] (compose)--(preview);
+\draw[line] (preview)--(print);
+\end{tikzpicture}
+\end{document}

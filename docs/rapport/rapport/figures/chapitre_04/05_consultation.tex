@@ -1,0 +1,29 @@
+\documentclass[tikz,border=7pt]{standalone}
+\usepackage{fontspec}
+\setmainfont{Latin Modern Roman}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{medblue}{HTML}{244462}
+\definecolor{medgray}{HTML}{F1F3F5}
+\definecolor{medgreen}{HTML}{E8F2E9}
+\definecolor{medred}{HTML}{F8EBEA}
+\begin{document}
+\begin{tikzpicture}[font=\small,
+ medstep/.style={draw=medblue,fill=medgray,rounded corners=2pt,align=center,text width=2.55cm,minimum height=1.08cm,inner sep=3pt},
+ result/.style={medstep,fill=medgreen},
+ alert/.style={medstep,fill=medred},
+ line/.style={-{Stealth[length=2mm]},line width=.75pt,draw=medblue},
+ note/.style={font=\scriptsize,fill=white,inner sep=1pt}]
+\node[medstep] (open) at (0,0) {Visite, patient et\\consultation précédente};
+\node[medstep] (form) at (3.25,0) {Constantes, cas,\\diagnostic et plan};
+\node[medstep] (tx) at (6.5,0) {Validation et\\transaction Laravel};
+\node[medstep] (case) at (9.75,1.15) {Visite, diagnostic,\\DDR et observations};
+\node[medstep] (pivots) at (9.75,-1.15) {Lignes de médicaments\\et d\'analyses};
+\node[result] (done) at (13,0) {Enregistrement\\cohérent ou retour erreur};
+\draw[line] (open) -- (form);
+\draw[line] (form) -- (tx);
+\draw[line] (tx.north east) -- (case.west);
+\draw[line] (tx.south east) -- (pivots.west);
+\draw[line] (case.east) -- (done.north west);
+\draw[line] (pivots.east) -- (done.south west);
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,27 @@
+\documentclass[tikz,border=7pt]{standalone}
+\usepackage{fontspec}
+\setmainfont{Latin Modern Roman}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{medblue}{HTML}{244462}
+\definecolor{medgray}{HTML}{F1F3F5}
+\definecolor{medgreen}{HTML}{E8F2E9}
+\definecolor{medred}{HTML}{F8EBEA}
+\begin{document}
+\begin{tikzpicture}[font=\small,
+ medstep/.style={draw=medblue,fill=medgray,rounded corners=2pt,align=center,text width=2.55cm,minimum height=1.08cm,inner sep=3pt},
+ result/.style={medstep,fill=medgreen},
+ alert/.style={medstep,fill=medred},
+ line/.style={-{Stealth[length=2mm]},line width=.75pt,draw=medblue},
+ note/.style={font=\scriptsize,fill=white,inner sep=1pt}]
+\node[medstep] (drag) at (0,1.2) {Dépôt dans une\\autre colonne};
+\node[medstep] (status) at (3.3,1.2) {Changement d\'état\\validé par l\'API};
+\node[medstep] (ticket) at (6.6,1.2) {Entrée dans la file :\\numéro attribué};
+\node[medstep] (same) at (0,-1.2) {Dépôt sur une carte\\de la même colonne};
+\node[medstep] (order) at (3.3,-1.2) {Liste ordonnée\\d\'identifiants};
+\node[result] (renumber) at (6.6,-1.2) {Renumérotation\\transactionnelle};
+\draw[line] (drag)--(status);
+\draw[line] (status)--(ticket);
+\draw[line] (same)--(order);
+\draw[line] (order)--(renumber);
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,17 @@
+\begin{tikzpicture}[font=\scriptsize]
+  \node[securitysmall] (client) at (0,0) {Client web};
+  \node[securitysmall] (laravel) at (9,0) {API Laravel};
+  \draw[dashed,draw=medgrey] (0,-.5)--(0,-6.45);
+  \draw[dashed,draw=medgrey] (9,-.5)--(9,-6.45);
+
+  \draw[securityarrow] (0,-1.1)--node[above]{1. Identifiants} (9,-1.1);
+  \node[securitysmall,text width=3.4cm,font=\scriptsize] at (9,-1.8)
+    {2. Vérification des identifiants et du second facteur requis};
+  \draw[securityarrow] (9,-2.65)--node[above]{3. Jeton Sanctum après vérifications} (0,-2.65);
+  \draw[securityarrow] (0,-3.55)--node[above,align=center]{4. Route protégée : \texttt{Authorization: Bearer <token>}} (9,-3.55);
+  \node[securitysmall,text width=3.4cm,font=\scriptsize] at (9,-4.25)
+    {5. Vérification du jeton avant l'accès à la route};
+  \draw[securityarrow] (0,-5.15)--node[above]{6. Déconnexion} (9,-5.15);
+  \node[securitysmall,text width=2.9cm,font=\scriptsize] at (9,-5.9)
+    {Révocation du jeton};
+\end{tikzpicture}
