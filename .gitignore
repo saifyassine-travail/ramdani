@@ -69,6 +69,12 @@ venv/
 **/node_modules/
 **/vendor/
 **/.env
+# Backups made before swapping a config file. `**/.env` does not cover
+# them, so without this line a copy holding the APP_KEY and the
+# non-expiring WhatsApp token shows up as an untracked file ready to be
+# committed by a plain `git add -A`.
+**/.env.bak*
+**/.env.backup*
 **/.next/
 **/.git
 **/.gitignore
