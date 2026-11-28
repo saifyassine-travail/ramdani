@@ -3,4 +3,4 @@ psycopg2-binary==2.9.13
 requests==2.34.2
 APScheduler==3.11.3
 python-dotenv==1.2.3
-gunicorn==26.2.0
+gunicorn==27.0.1
