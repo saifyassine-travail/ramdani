@@ -4,7 +4,7 @@ django-cors-headers==4.9.0
 python-dotenv==1.2.3
 gunicorn==22.0.0
 requests==2.34.2
-pydantic==2.13.5
+pydantic==2.14.4
 
 # Testing (see pytest.ini; config/settings/base.py auto-selects .env.test under pytest)
 pytest==9.1.1
