@@ -2132,7 +2132,7 @@ class ApiClient {
    */
   async exportDatabase(
     format: "db" | "csv"
-  ): Promise<{ success: boolean; message?: string; canceled?: boolean }> {
+  ): Promise<{ success: boolean; message?: string; canceled?: boolean; bytes?: number }> {
     const ext = format === "csv" ? "zip" : "db"
     const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")
     const suggestedName = `mediassist_export_${stamp}.${ext}`
@@ -2159,6 +2159,23 @@ class ApiClient {
       }
     }
 
+    // Picking a location above already CREATED the file, empty. If the download
+    // then fails we must say so loudly: an abandoned 0-byte .db sitting on the
+    // desktop with today's date on it looks exactly like a successful backup.
+    const abandonEmptyFile = async (message: string) => {
+      if (handle) {
+        try {
+          await handle.remove?.()
+        } catch {
+          return {
+            success: false,
+            message: `${message} Le fichier « ${suggestedName} » a été créé vide : supprimez-le, ce n'est pas une sauvegarde.`,
+          }
+        }
+      }
+      return { success: false, message }
+    }
+
     // 2. Fetch the file (authenticated).
     try {
       const token = getAuthToken()
@@ -2168,10 +2185,24 @@ class ApiClient {
 
       if (!res.ok) {
         const text = await res.text().catch(() => "")
-        return { success: false, message: `Erreur ${res.status}: ${text || res.statusText}` }
+        const reason =
+          res.status === 401
+            ? "Session expirée, reconnectez-vous."
+            : res.status === 403
+              ? "Seul un compte médecin peut sauvegarder la base."
+              : res.status === 429
+                ? "Trop de sauvegardes demandées, patientez une minute."
+                : `Erreur ${res.status}: ${text || res.statusText}`
+        return await abandonEmptyFile(reason)
       }
 
       const blob = await res.blob()
+
+      // A 0-byte body is a failed export that answered 200. Saving it would
+      // report "Sauvegarde réussie" over an unusable file.
+      if (blob.size === 0) {
+        return await abandonEmptyFile("Le serveur a renvoyé un fichier vide.")
+      }
 
       // 3. Save it.
       if (handle) {
@@ -2186,12 +2217,17 @@ class ApiClient {
         document.body.appendChild(a)
         a.click()
         a.remove()
-        URL.revokeObjectURL(url)
+        // NOT revoked here. a.click() only *queues* the download; the browser
+        // reads the blob afterwards, so revoking in this same tick races it and
+        // the export arrives truncated or as "Échec - Erreur réseau" while this
+        // function still returns success. 10 MB of database made that race easy
+        // to lose. The URL is released once the read can no longer be pending.
+        setTimeout(() => URL.revokeObjectURL(url), 120_000)
       }
 
-      return { success: true }
+      return { success: true, bytes: blob.size }
     } catch (e) {
-      return { success: false, message: e instanceof Error ? e.message : "Échec de l'export" }
+      return await abandonEmptyFile(e instanceof Error ? e.message : "Échec de l'export.")
     }
   }
 }

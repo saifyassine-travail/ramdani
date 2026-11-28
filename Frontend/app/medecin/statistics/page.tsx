@@ -157,12 +157,16 @@ export default function StatisticsPage() {
             const result = await apiClient.exportDatabase(format)
             if (result.canceled) return
             if (result.success) {
+                // The size is shown on purpose: it is the one thing that tells
+                // the doctor the file on disk really holds the database, and is
+                // not an empty shell carrying a reassuring name and date.
+                const size = result.bytes ? ` (${(result.bytes / 1048576).toFixed(1)} Mo)` : ""
                 toast({
                     title: "Sauvegarde réussie",
                     description:
                         format === "db"
-                            ? "La base de données (.db) a été enregistrée."
-                            : "L'archive CSV (.zip) a été enregistrée.",
+                            ? `La base de données (.db) a été enregistrée${size}.`
+                            : `L'archive CSV (.zip) a été enregistrée${size}.`,
                 })
             } else {
                 toast({
