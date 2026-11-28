@@ -10,4 +10,4 @@ gunicorn==26.2.0
 # (tesseract_ocr.py) — the primary engine (ollama_ocr.py) talks to Ollama's
 # HTTP API directly via stdlib urllib, no extra package needed for that.
 pytesseract==0.3.13
-Pillow==12.3.0
+Pillow==13.0.0
