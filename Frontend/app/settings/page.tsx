@@ -50,6 +50,53 @@ const formatBackupSize = (value?: string | number): string => {
   return (bytes / 1024 / 1024).toFixed(2) + " Mo"
 }
 
+// Colonne « Terminé » du tableau de bord : les trois ordres proposés et les
+// deux degrés de vert correspondants. Les couleurs reprennent COMPLETED_TIER
+// de app/page.tsx — l'aperçu doit montrer ce que le tableau affiche vraiment.
+const TIER_STRONG = { accent: "#166534", fg: "#14532d", bg: "#eafaf0", border: "#86efac" }
+const TIER_LIGHT = { accent: "#22c55e", fg: "#15803d", bg: "#ffffff", border: "#d6f5e0" }
+const TIER_FLAT = { accent: "#16a34a", fg: "#15803d", bg: "#ffffff", border: "#bbf7d0" }
+const CTRL = "Contrôle"
+const CONS = "Consultation"
+
+const COMPLETED_ORDER_OPTIONS: {
+  value: "control_first" | "consultation_first" | "queue"
+  label: string
+  hint: string
+  preview: { label: string; accent: string; fg: string; bg: string; border: string }[]
+}[] = [
+  {
+    value: "control_first",
+    label: "Contrôles d'abord",
+    hint: "Les contrôles en tête, en vert soutenu ; les consultations en dessous, en vert clair.",
+    preview: [
+      { label: CTRL, ...TIER_STRONG },
+      { label: CTRL, ...TIER_STRONG },
+      { label: CONS, ...TIER_LIGHT },
+    ],
+  },
+  {
+    value: "consultation_first",
+    label: "Consultations d'abord",
+    hint: "L'inverse : les consultations en tête et en vert soutenu.",
+    preview: [
+      { label: CONS, ...TIER_STRONG },
+      { label: CONS, ...TIER_STRONG },
+      { label: CTRL, ...TIER_LIGHT },
+    ],
+  },
+  {
+    value: "queue",
+    label: "Aucun regroupement",
+    hint: "Ordre de passage seul, une seule nuance de vert comme avant.",
+    preview: [
+      { label: CONS, ...TIER_FLAT },
+      { label: CTRL, ...TIER_FLAT },
+      { label: CONS, ...TIER_FLAT },
+    ],
+  },
+]
+
 export default function SettingsPage() {
   const { toast } = useToast()
   const { user } = useAuth()
@@ -1148,6 +1195,62 @@ export default function SettingsPage() {
                   checked={settings?.case_autosuggest ?? true}
                   onCheckedChange={(checked) => setSettings({ ...settings, case_autosuggest: checked })}
                 />
+              </div>
+
+              {/* Colonne « Terminé » du tableau de bord : regroupement par type */}
+              <div className="p-4 rounded-xl border border-gray-100 bg-gray-50/60">
+                <Label className="block mb-1">Colonne « Terminé » — ordre et couleurs</Label>
+                <p className="text-sm text-gray-500 mb-4">
+                  Choisissez l'ordre des cartes terminées sur le tableau de bord. Les deux types
+                  reçoivent alors deux degrés de vert : soutenu pour le premier groupe, clair pour
+                  le second. L'ordre de passage (numéro d'ordre) est conservé à l'intérieur de
+                  chaque groupe.
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {COMPLETED_ORDER_OPTIONS.map((opt) => {
+                    const active = (settings?.completed_group_order ?? "control_first") === opt.value
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => setSettings({ ...settings, completed_group_order: opt.value })}
+                        className={`text-left rounded-xl border-2 p-4 transition-all ${
+                          active
+                            ? "border-[#007090] bg-[#007090]/5 ring-2 ring-[#007090]/15"
+                            : "border-gray-200 bg-white hover:border-gray-300"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between mb-3">
+                          <span className="text-sm font-semibold text-gray-800">{opt.label}</span>
+                          <span
+                            className={`flex h-4 w-4 flex-none items-center justify-center rounded-full border-2 ${
+                              active ? "border-[#007090]" : "border-gray-300"
+                            }`}
+                          >
+                            {active && <span className="h-2 w-2 rounded-full bg-[#007090]" />}
+                          </span>
+                        </div>
+                        <div className="space-y-1.5 rounded-lg border p-2"
+                          style={{ background: "#f0fdf4", borderColor: "#bbf7d0" }}>
+                          {opt.preview.map((row, i) => (
+                            <div
+                              key={i}
+                              className="flex items-center gap-1.5 rounded border px-1.5 py-1"
+                              style={{ background: row.bg, borderColor: row.border }}
+                            >
+                              <span className="h-2.5 w-[3px] flex-none rounded-full" style={{ background: row.accent }} />
+                              <span className="text-[8px] font-semibold" style={{ color: row.fg }}>
+                                {row.label}
+                              </span>
+                              <span className="ml-auto h-1 w-6 rounded" style={{ background: row.border }} />
+                            </div>
+                          ))}
+                        </div>
+                        <p className="mt-3 text-xs text-gray-500">{opt.hint}</p>
+                      </button>
+                    )
+                  })}
+                </div>
               </div>
 
               <div className="p-4 rounded-xl border border-gray-100 bg-gray-50/60">

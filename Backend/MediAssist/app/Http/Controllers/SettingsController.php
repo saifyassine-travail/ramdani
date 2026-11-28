@@ -41,6 +41,9 @@ class SettingsController extends Controller
                     'custom_measures' => '[]',
                     'show_ddr' => true,
                     'case_autosuggest' => true,
+                    'separate_dosage' => false,
+                    'show_reimbursement' => true,
+                    'completed_group_order' => 'control_first',
                     'default_consultation_price' => 250,
                     'default_control_price' => 0,
                     'default_control_days' => 90,
@@ -111,7 +114,7 @@ class SettingsController extends Controller
                 // basculer un réglage de sécurité sans rien prouver.
                 'practice_email', 'session_timeout', 'custom_measures',
                 'ordonnance_background', 'ordonnance_layout', 'show_ddr', 'case_autosuggest',
-                'separate_dosage', 'show_reimbursement',
+                'separate_dosage', 'show_reimbursement', 'completed_group_order',
                 'default_consultation_price', 'default_control_price', 'default_control_days', 'medical_acts',
                 'facture_background', 'facture_layout', 'certificate_template', 'practice_city',
                 'case_description_cumulative', 'certificate_background', 'certificate_layout',

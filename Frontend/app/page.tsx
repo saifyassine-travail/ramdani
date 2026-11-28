@@ -54,6 +54,31 @@ const PAL: Record<Col, Palette> = {
   canceled:  { accent: "#dc2626", tint: "#fef2f2", tintStrong: "#fee2e2", border: "#fecaca", badgeBg: "#fee2e2", badgeFg: "#b91c1c" },
 }
 
+/**
+ * Colonne « Terminé » : regroupement par type de rendez-vous (Réglages →
+ * Préférences → Affichage). Les contrôles se relisent plus vite que les
+ * consultations complètes, d'où le regroupement demandé par le cabinet.
+ */
+type CompletedOrder = "control_first" | "consultation_first" | "queue"
+type AptKind = "Control" | "Consultation"
+/** Le type stocké vaut « Control » ou « Consultation » (cf. edit-appointment-modal). */
+const aptKind = (apt: Appointment): AptKind => (String((apt as any).type) === "Control" ? "Control" : "Consultation")
+const KIND_LABEL: Record<AptKind, string> = { Control: "Contrôle", Consultation: "Consultation" }
+/** Libellé de la pastille de type : « Control » est une valeur de base, pas un mot français. */
+const typeLabel = (apt: Appointment) => (String((apt as any).type) === "Control" ? "Contrôle" : String((apt as any).type || ""))
+/**
+ * Deux degrés du même vert « Terminé » : le groupe de tête est soutenu, le
+ * second reste clair. Même teinte, deux intensités — la colonne se lit d'un
+ * coup d'œil sans ajouter une couleur de plus au tableau.
+ */
+type Tier = "strong" | "light"
+const COMPLETED_TIER: Record<Tier, Palette & { cardBg: string }> = {
+  strong: { accent: "#166534", tint: "#dcfce7", tintStrong: "#bbf7d0", border: "#86efac", badgeBg: "#bbf7d0", badgeFg: "#14532d", cardBg: "#eafaf0" },
+  light:  { accent: "#22c55e", tint: "#f0fdf4", tintStrong: "#dcfce7", border: "#d6f5e0", badgeBg: "#ecfdf5", badgeFg: "#15803d", cardBg: "#ffffff" },
+}
+/** Type affiché en tête de la colonne « Terminé » selon la préférence. */
+const leadKind = (o: CompletedOrder): AptKind => (o === "consultation_first" ? "Consultation" : "Control")
+
 // La préparation peut traiter deux patients de front (constantes, pesée) ;
 // la salle de consultation reste à un seul patient à la fois.
 const CAP: Partial<Record<Col, number>> = { preparing: 2, consulting: 1 }
@@ -166,12 +191,21 @@ const Dashboard = () => {
   // Mesures définies par le cabinet : sans ces définitions, les valeurs
   // enregistrées dans la fiche du cas resteraient invisibles sur les cartes.
   const [customMeasures, setCustomMeasures] = useState<CustomMeasure[]>([])
+  // Ordre de la colonne « Terminé » (Réglages → Préférences → Affichage).
+  const [completedOrder, setCompletedOrder] = useState<CompletedOrder>("control_first")
+  const completedOrderRef = useRef<CompletedOrder>(completedOrder)
+  useEffect(() => { completedOrderRef.current = completedOrder }, [completedOrder])
   useEffect(() => {
     apiClient.getUserSettings?.()
       .then((r: any) => {
-        const raw = (r?.data ?? r)?.custom_measures
+        const s = r?.data ?? r
+        const raw = s?.custom_measures
         const list = typeof raw === "string" ? JSON.parse(raw || "[]") : raw
         if (Array.isArray(list)) setCustomMeasures(list)
+        const order = s?.completed_group_order
+        if (order === "control_first" || order === "consultation_first" || order === "queue") {
+          setCompletedOrder(order)
+        }
       })
       .catch(() => {})
   }, [])
@@ -280,6 +314,19 @@ const Dashboard = () => {
     })
   }, [persistQueue])
 
+  /**
+   * Colonne « Terminé » groupée : deux cartes de types différents ne sont pas
+   * voisines à l'écran, donc un dépôt de l'une sur l'autre ne désigne aucune
+   * position lisible. On le refuse plutôt que de renuméroter au hasard.
+   */
+  const crossKindDrop = useCallback((col: string, dragId: number, dropId: number) => {
+    if (col !== "completed" || completedOrderRef.current === "queue") return false
+    const list = localDataRef.current.completed
+    const a = list.find(x => x.ID_RV === dragId)
+    const b = list.find(x => x.ID_RV === dropId)
+    return !!a && !!b && aptKind(a) !== aptKind(b)
+  }, [])
+
   // ── Drag & drop ─────────────────────────────────────────────────────
   // Hover feedback is painted straight to the DOM (no React state per
   // dragover event) so a 40-card board stays at 60fps while dragging.
@@ -345,7 +392,11 @@ const Dashboard = () => {
       const cardEl = t.closest("[data-appointment-id]")
       const cardId = cardEl ? Number(cardEl.getAttribute("data-appointment-id")) : null
       const sameCol = col === dragStateRef.current.sourceStatus
-      paintOver(col, sameCol && cardId !== dragStateRef.current.appointmentId ? cardId : null)
+      const dragId = dragStateRef.current.appointmentId
+      const markable =
+        sameCol && cardId != null && dragId != null && cardId !== dragId &&
+        !crossKindDrop(col || "", dragId, cardId)
+      paintOver(col, markable ? cardId : null)
     }
     const onDrop = async (e: DragEvent) => {
       e.preventDefault(); e.stopPropagation()
@@ -362,6 +413,11 @@ const Dashboard = () => {
       // Same column → change the patient's position in the queue.
       if (sourceStatus === targetStatus) {
         if (dropCardId && dropCardId !== appointmentId) {
+          if (crossKindDrop(targetStatus, appointmentId, dropCardId)) {
+            flashColumn(targetStatus, "reject")
+            showNotification("Colonne groupée par type : déposez la carte dans son propre groupe.", "error")
+            return
+          }
           reorderWithin(targetStatus as Col, appointmentId, dropCardId)
           showNotification("Ordre de passage mis à jour", "success")
         }
@@ -425,7 +481,7 @@ const Dashboard = () => {
       document.removeEventListener("dragover", onOver)
       document.removeEventListener("drop", onDrop)
     }
-  }, [moveLocal, updateAppointmentStatus, showNotification, flashColumn, paintOver, reorderWithin, refetch])
+  }, [moveLocal, updateAppointmentStatus, showNotification, flashColumn, paintOver, reorderWithin, refetch, crossKindDrop])
 
   useEffect(() => {
     const h = () => refetch(selectedDateRef.current, true)
@@ -586,7 +642,11 @@ const Dashboard = () => {
 
   // ── list card (Programmé / Salle d'attente / Terminé) ────────────────
   const renderCard = (apt: Appointment, col: Col) => {
-    const p = PAL[col]
+    // « Terminé » groupé : chaque type porte son degré de vert.
+    const shade = col === "completed" && completedOrder !== "queue"
+      ? COMPLETED_TIER[aptKind(apt) === leadKind(completedOrder) ? "strong" : "light"]
+      : null
+    const p: Palette = shade ?? PAL[col]
     const raw = apt as any
     return (
       <div
@@ -595,14 +655,14 @@ const Dashboard = () => {
         draggable
         onContextMenu={(e) => handleRightClick(e, apt, col)}
         onDoubleClick={() => handleDoubleClick(apt)}
-        className="group relative cursor-grab select-none rounded-lg border bg-white px-2.5 py-2 transition-[transform,box-shadow,margin] duration-150 will-change-transform active:cursor-grabbing hover:-translate-y-[2px] hover:shadow-[0_8px_18px_rgba(20,24,26,0.11)]"
-        style={{ borderColor: p.border, color: p.accent }}
+        className="group relative cursor-grab select-none rounded-lg border px-2.5 py-2 transition-[transform,box-shadow,margin] duration-150 will-change-transform active:cursor-grabbing hover:-translate-y-[2px] hover:shadow-[0_8px_18px_rgba(20,24,26,0.11)]"
+        style={{ background: shade ? shade.cardBg : "#fff", borderColor: p.border, color: p.accent }}
       >
         <span className="absolute left-0 top-2 bottom-2 w-[3px] rounded-full" style={{ background: p.accent }} />
         <div className="flex items-center gap-1.5 pl-1.5">
           <Ticket n={apt.queue_number} p={p} />
           <span className="font-mono text-[11.5px] font-semibold" style={{ color: p.accent }}>{fmtTime(raw.start_time)}</span>
-          <span className="rounded border px-1.5 py-[1px] text-[9.5px] text-gray-500" style={{ borderColor: p.border }}>{apt.type}</span>
+          <span className="rounded border px-1.5 py-[1px] text-[9.5px]" style={{ borderColor: p.border, color: shade ? p.badgeFg : "#6b7280" }}>{typeLabel(apt)}</span>
           {apt.mutuelle && <span className="h-1.5 w-1.5 rounded-full" style={{ background: p.accent }} title="Mutuelle" />}
           <div className="ml-auto flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
             <IconBtn title="Modifier" d={D_EDIT} onClick={(e) => { e.stopPropagation(); setEditingAppointment(findApt(apt.ID_RV) || apt) }} />
@@ -838,9 +898,31 @@ const Dashboard = () => {
     </div>
   )
 
+  /**
+   * Colonne « Terminé » : un paquet par type, dans l'ordre choisi en
+   * Réglages. L'ordre de file est conservé à l'intérieur de chaque paquet, et
+   * localData reste trié par numéro d'ordre — seul l'affichage est regroupé,
+   * pour ne pas renuméroter les tickets de la journée.
+   */
+  const completedGroups = useMemo(() => {
+    if (completedOrder === "queue") return null
+    const first = leadKind(completedOrder)
+    const second: AptKind = first === "Control" ? "Consultation" : "Control"
+    const order: { kind: AptKind; tier: Tier }[] = [
+      { kind: first, tier: "strong" },
+      { kind: second, tier: "light" },
+    ]
+    return order
+      .map(({ kind, tier }) => ({ kind, tier, items: localData.completed.filter(a => aptKind(a) === kind) }))
+      .filter(g => g.items.length > 0)
+  }, [localData.completed, completedOrder])
+
   const listCol = (col: Col) => {
     const items = localData[col]
     const p = PAL[col]
+    const groups = col === "completed" ? completedGroups : null
+    // Un seul type présent : l'intitulé de paquet n'apprendrait rien.
+    const showGroupLabels = !!groups && groups.length > 1
     return (
       <div key={col} data-status={col}
         className="flex min-h-0 flex-col rounded-2xl border-[1.5px]"
@@ -850,10 +932,21 @@ const Dashboard = () => {
         }}>
         <ColHeader col={col} count={items.length} />
         <div className="dc-scroll min-h-0 flex-1 space-y-1.5 overflow-y-auto px-2.5 pb-2.5">
-          {items.length > 0 ? items.map(a => renderCard(a, col)) : (
+          {items.length === 0 ? (
             <div data-placeholder="Aucun rendez-vous"
               className="flex h-full items-center justify-center text-[11.5px] font-medium text-gray-400">Aucun rendez-vous</div>
-          )}
+          ) : groups ? groups.map(g => (
+            <div key={g.kind} className="space-y-1.5">
+              {showGroupLabels && (
+                <div className="flex items-center gap-1.5 px-1 pt-0.5">
+                  <span className="h-[5px] w-[5px] flex-none rounded-full" style={{ background: COMPLETED_TIER[g.tier].accent }} />
+                  <span className="text-[9.5px] font-semibold uppercase tracking-[0.07em]" style={{ color: COMPLETED_TIER[g.tier].badgeFg }}>{KIND_LABEL[g.kind]}</span>
+                  <span className="text-[9.5px] font-semibold tabular-nums text-gray-400">{g.items.length}</span>
+                </div>
+              )}
+              {g.items.map(a => renderCard(a, col))}
+            </div>
+          )) : items.map(a => renderCard(a, col))}
         </div>
       </div>
     )
