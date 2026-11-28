@@ -5,7 +5,7 @@ djangorestframework==3.18.1
 opencv-python-headless==4.14.0.94
 numpy==2.5.3
 python-dotenv==1.2.3
-gunicorn==26.2.0
+gunicorn==27.0.1
 # pytesseract/Pillow: only used by the Tesseract FALLBACK OCR engine now
 # (tesseract_ocr.py) — the primary engine (ollama_ocr.py) talks to Ollama's
 # HTTP API directly via stdlib urllib, no extra package needed for that.
