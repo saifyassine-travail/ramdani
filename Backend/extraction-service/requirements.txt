@@ -1,4 +1,4 @@
-Django==5.2.17
+Django==6.1.3
 djangorestframework==3.18.1
 # <5.0: opencv 5.x dropped the classic cv2.CascadeClassifier Haar-cascade API
 # that face_crop.py relies on for offline, model-free face detection.
