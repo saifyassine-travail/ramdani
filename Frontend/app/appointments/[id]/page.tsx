@@ -50,6 +50,7 @@ import OrdonnancePrintPreview from "../../../components/ordonnance-print-preview
 import MedicamentEquivalentsDialog from "../../../components/medicament-equivalents-dialog"
 import FacturePrintPreview from "../../../components/facture-print-preview"
 import { formatGlobalDate } from "../../../lib/format-date"
+import { printableDuration } from "../../../lib/ordonnance-format"
 
 interface MedicationForm {
   ID_Medicament: number | string
@@ -253,7 +254,7 @@ const isFilledMed = (m: MedicationForm): boolean =>
 
 function getMedicationHTML(med: MedicationForm, index: number): string {
   const { doses, mealTiming } = parseMedFrequence(med.pivot?.frequence || '')
-  const duration = med.pivot?.duree || ''
+  const duration = printableDuration(med.pivot?.duree)
   const fullName = med.name || 'Médicament'
   const typeLabel = getMedTypeLabel(med)
   const isInj = isInjType(med) || typeLabel === 'inj' || typeLabel === 'susp inj'
@@ -715,7 +716,7 @@ export default function AppointmentDetailsPage() {
       // Helper to generate medication HTML block for ordonnance (2 lines: name + posology)
       const getMedicationHTML = (med: MedicationForm, index: number) => {
         const { doses, mealTiming } = parseMedFrequence(med.pivot?.frequence || '')
-        const duration = med.pivot?.duree || ''
+        const duration = printableDuration(med.pivot?.duree)
         const fullName = med.name || 'Médicament'
         const typeLabel = getMedTypeLabel(med)
         const isInj = isInjType(med) || typeLabel === 'inj' || typeLabel === 'susp inj'
@@ -2877,7 +2878,7 @@ export default function AppointmentDetailsPage() {
                                     {(() => {
                                       const times = med.frequence ? med.frequence.split(',').filter(t => t.trim()) : []
                                       const meal = med.dosage || ""
-                                      const dur = med.duree || ""
+                                      const dur = printableDuration(med.duree)
 
                                       let text = "1 comprimé"
                                       if (times.length > 0) text += ` ${times.map(t => t.toLowerCase()).join(', ')}`

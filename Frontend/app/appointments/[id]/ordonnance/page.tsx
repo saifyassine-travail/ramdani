@@ -29,6 +29,7 @@ import {
 import { cn } from "../../../../lib/utils"
 import { apiClient, resolveDocumentBackgroundUrl, type Appointment, type Medicament, type Analysis } from "../../../../lib/api"
 import OrdonnancePrintPreview from "../../../../components/ordonnance-print-preview"
+import { printableDuration } from "../../../../lib/ordonnance-format"
 
 interface MedicationForm {
   ID_Medicament: number | string
@@ -207,7 +208,7 @@ function escapeHtml(s: string): string {
 // One medication block for the ordonnance (2 lines: name + posology).
 function getMedicationHTML(med: MedicationForm, index: number): string {
   const { doses, mealTiming } = parseMedFrequence(med.pivot?.frequence || '')
-  const duration = med.pivot?.duree || ''
+  const duration = printableDuration(med.pivot?.duree)
   const fullName = med.name || 'Médicament'
   const typeLabel = getMedTypeLabel(med)
   const isInj = isInjType(med) || typeLabel === 'inj' || typeLabel === 'susp inj'

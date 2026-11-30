@@ -80,6 +80,24 @@ export function formatDoseQty(raw: string): string {
   return `${whole} et ${word}`
 }
 
+// A duration of zero is the doctor saying "no duration", not a duration of
+// zero days: "pendant 0 jours" on a prescription means nothing, and whoever
+// reads it has to guess. Returns "" for anything amounting to zero ("0", "00",
+// "0 jours", "0 mois", "0,0", a numeric 0) or to a negative, and leaves
+// everything else untouched — including text carrying no number at all
+// ("jusqu'à guérison"), which is a real instruction and must survive.
+// Only the LEADING quantity decides, so "10 jours" and "0,5 mois" are kept.
+export function printableDuration(duree?: string | number | null): string {
+  if (duree === null || duree === undefined) return ""
+  const text = String(duree).trim()
+  if (!text) return ""
+  const match = text.match(/-?\d+(?:[.,]\d+)?/)
+  if (!match) return text
+  const value = parseFloat(match[0].replace(",", "."))
+  if (!Number.isFinite(value) || value <= 0) return ""
+  return text
+}
+
 export function getMedTypeLabel(med: { type?: string; type_category?: string; name?: string }): string {
   const cat = (med.type_category || "").toLowerCase()
   const raw = (med.type || "").toLowerCase()
@@ -118,7 +136,7 @@ export function getMedTypeLabel(med: { type?: string; type_category?: string; na
 // One medication block for the ordonnance (name + posology), 1-based numbered.
 export function getMedicationHTML(med: OrdMed, index: number): string {
   const { doses, mealTiming } = parseMedFrequence(med.pivot?.frequence || "")
-  const duration = med.pivot?.duree || ""
+  const duration = printableDuration(med.pivot?.duree)
   const fullName = med.name || "Médicament"
   const typeLabel = getMedTypeLabel(med)
   const isInj = isInjType(med) || typeLabel === "inj" || typeLabel === "susp inj"
