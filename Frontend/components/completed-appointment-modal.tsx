@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -16,6 +16,9 @@ interface CompletedAppointmentModalProps {
   patientName: string
   onSaved?: (message: string) => void
   onPlanAnother?: () => void
+  /** Called just before the first write leaves, so the board can invalidate
+   *  any poll reply still in flight (see useAppointments.trackWrite). */
+  onBeforeWrite?: () => void
 }
 
 export default function CompletedAppointmentModal({
@@ -25,6 +28,7 @@ export default function CompletedAppointmentModal({
   patientName,
   onSaved,
   onPlanAnother,
+  onBeforeWrite,
 }: CompletedAppointmentModalProps) {
   const [payement, setPayement] = useState<string>("")
   const [credit, setCredit] = useState<string>("")
@@ -34,12 +38,23 @@ export default function CompletedAppointmentModal({
 
   const isFreeConsultation = Boolean(appointment?.is_free_consultation)
 
-  // Seed from the appointment each time the modal opens.
+  // Seed from the appointment each time the modal opens, keyed on WHICH
+  // appointment rather than on the object's identity: the board refreshes every
+  // 5s and hands down a new object each time, which re-ran this effect and
+  // overwrote the half-typed amount with the stored one mid-edit.
+  const seededFor = useRef<number | null>(null)
+  const seededMutuelle = useRef<boolean>(false)
   useEffect(() => {
-    if (!open || !appointment) return
+    if (!open || !appointment) {
+      if (!open) seededFor.current = null
+      return
+    }
+    if (seededFor.current === appointment.ID_RV) return
+    seededFor.current = appointment.ID_RV
     setPayement(appointment.is_free_consultation ? "0" : (appointment.payement != null ? String(appointment.payement) : ""))
     setCredit(appointment.credit != null ? String(appointment.credit) : "")
     setMutuelle(Boolean(appointment.mutuelle))
+    seededMutuelle.current = Boolean(appointment.mutuelle)
   }, [open, appointment])
 
   // Persist whatever changed to payement / credit / mutuelle.
@@ -49,18 +64,31 @@ export default function CompletedAppointmentModal({
     const id = appointment.ID_RV
     const newPayement = Number.parseFloat(payement) || 0
     const newCredit = Number.parseFloat(credit) || 0
-    const origPayement = Number(appointment.payement) || 0
-    const origCredit = Number(appointment.credit) || 0
-    const origMutuelle = Boolean(appointment.mutuelle)
 
-    if (!isFreeConsultation && newPayement !== origPayement) {
-      await apiClient.updatePrice(id, newPayement)
+    // Tell the board a write is on its way, so a reply already in flight from
+    // its 5s poll is discarded instead of restoring the old amount.
+    onBeforeWrite?.()
+
+    // Sent unconditionally, no longer compared against `appointment`. That
+    // object is a snapshot taken when the modal opened; once the board polled,
+    // "unchanged" could mean "identical to a value the doctor never saw", and
+    // the write was skipped while the UI claimed it saved. Writing the same
+    // number twice is harmless; not writing it is what people reported.
+    if (!isFreeConsultation) {
+      const res = await apiClient.updatePrice(id, newPayement)
+      if (!res.success) throw new Error(res.message || "Prix non enregistré")
     }
-    if (newCredit !== origCredit) {
-      await apiClient.updateCredit(id, newCredit)
-    }
-    if (mutuelle !== origMutuelle) {
-      await apiClient.toggleMutuelle(id)
+    const creditRes = await apiClient.updateCredit(id, newCredit)
+    if (!creditRes.success) throw new Error(creditRes.message || "Crédit non enregistré")
+
+    // Sends the explicit value rather than asking for a flip, so re-saving the
+    // same state is a no-op instead of an inversion. seededMutuelle is what the
+    // switch was actually showing, which is the only state the doctor consented
+    // to — not the possibly-newer board object.
+    if (mutuelle !== seededMutuelle.current) {
+      const mutRes = await apiClient.toggleMutuelle(id, mutuelle)
+      if (!mutRes.success) throw new Error(mutRes.message || "Mutuelle non enregistrée")
+      seededMutuelle.current = mutuelle
     }
   }
 

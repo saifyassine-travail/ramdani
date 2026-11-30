@@ -218,7 +218,7 @@ const Dashboard = () => {
 
   const {
     appointments: serverData, loading, error,
-    updateAppointmentStatus, toggleMutuelle, deleteAppointment, refetch,
+    updateAppointmentStatus, toggleMutuelle, deleteAppointment, refetch, trackWrite,
   } = useAppointments(selectedDate)
 
   const { currentDate, appointmentCounts, navigateMonth, refetch: refetchCounts } = useCalendar()
@@ -1182,6 +1182,7 @@ const Dashboard = () => {
           refetch(selectedDateRef.current, true)
         }}
         onPlanAnother={() => setControlApt(completedApt)}
+        onBeforeWrite={trackWrite}
       />
 
       <PlanControlModal

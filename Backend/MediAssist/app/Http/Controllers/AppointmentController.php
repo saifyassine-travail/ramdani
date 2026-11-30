@@ -242,10 +242,19 @@ class AppointmentController extends Controller
         try {
             $validated = $request->validate([
                 'appointment_id' => 'required|integer|exists:appointments,ID_RV',
+                // Optional, and the reason this is no longer only a toggle: a
+                // blind flip is not idempotent, so when the board showed a
+                // stale value and the user clicked again to correct it, the
+                // second request flipped the row straight back. A caller that
+                // knows which value it wants now sends it; callers that omit
+                // it keep the original flip behaviour.
+                'mutuelle' => 'sometimes|boolean',
             ]);
 
             $appointment = Appointment::findOrFail($validated['appointment_id']);
-            $appointment->mutuelle = ! $appointment->mutuelle;
+            $appointment->mutuelle = array_key_exists('mutuelle', $validated)
+                ? (bool) $validated['mutuelle']
+                : ! $appointment->mutuelle;
             $appointment->save();
 
             return response()->json([

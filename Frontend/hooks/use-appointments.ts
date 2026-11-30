@@ -30,6 +30,28 @@ export function useAppointments(selectedDate?: string) {
     appointmentsRef.current = appointments
   }, [appointments])
 
+  // The board polls every 5s, so there is almost always a GET in flight. A poll
+  // that LEFT before a price/mutuelle/credit write necessarily read the old
+  // value, and nothing stopped its reply from landing after the write and
+  // putting that old value back on screen — the doctor saw 250 save and revert
+  // to 300, then changed it again, which is how a mutuelle toggle could end up
+  // flipped back to where it started.
+  //
+  // writeSeq counts local writes. A fetch records it on departure and throws
+  // its own answer away if the count moved while it was away. fetchSeq/appliedSeq
+  // do the same for plain overtaking: two polls in flight can resolve in the
+  // wrong order, and the older one must not win.
+  const writeSeqRef = useRef(0)
+  const fetchSeqRef = useRef(0)
+  const appliedSeqRef = useRef(0)
+
+  // Call immediately BEFORE sending any write, so every reply already in flight
+  // is invalidated — not after, which would leave the gap this fixes.
+  const trackWrite = useCallback(() => {
+    writeSeqRef.current += 1
+    cacheRef.current.clear()
+  }, [])
+
   const mapStatusToKey = (status: string): keyof GroupedAppointments => {
     const statusMap: Record<string, keyof GroupedAppointments> = {
       Programmé: "scheduled",
@@ -66,7 +88,16 @@ export function useAppointments(selectedDate?: string) {
       if (!forceRefresh) setLoading(true)
       setError(null)
 
+      const mySeq = ++fetchSeqRef.current
+      const writeSeqAtDeparture = writeSeqRef.current
+
       const response = await apiClient.getAppointments(date, forceRefresh)
+
+      // This answer was read before a local write that has since been sent, so
+      // it cannot know about it. Applying it is what put the old price back.
+      if (writeSeqRef.current !== writeSeqAtDeparture) return
+      // A later fetch already painted the board; this one is stale.
+      if (mySeq < appliedSeqRef.current) return
 
       if (response.success && response.data) {
         const grouped: GroupedAppointments = {
@@ -88,6 +119,7 @@ export function useAppointments(selectedDate?: string) {
           })
         }
 
+        appliedSeqRef.current = mySeq
         cacheRef.current.set(cacheKey, grouped)
         setAppointments(grouped)
         setLoading(false)
@@ -141,6 +173,7 @@ export function useAppointments(selectedDate?: string) {
           return newAppointments
         })
 
+        trackWrite()
         const response = await apiClient.updateAppointmentStatus(appointmentId, newStatus)
 
         if (!response.success) {
@@ -162,7 +195,7 @@ export function useAppointments(selectedDate?: string) {
         return { success: false, message: errorMessage }
       }
     },
-    [fetchAppointments, selectedDate],
+    [fetchAppointments, selectedDate, trackWrite],
   )
 
   const setMutuelleValue = useCallback((appointmentId: number, value: boolean) => {
@@ -196,7 +229,9 @@ export function useAppointments(selectedDate?: string) {
       setMutuelleValue(appointmentId, !previous)
 
       try {
-        const response = await apiClient.toggleMutuelle(appointmentId)
+        trackWrite()
+        // Explicit value, not a flip: it already knows the target state.
+        const response = await apiClient.toggleMutuelle(appointmentId, !previous)
         if (!response.success) throw new Error(response.message || "Impossible de modifier la mutuelle")
         // Align with the server's authoritative value
         setMutuelleValue(appointmentId, Boolean(response.data?.mutuelle))
@@ -209,11 +244,12 @@ export function useAppointments(selectedDate?: string) {
         return { success: false, message: errorMessage }
       }
     },
-    [setMutuelleValue],
+    [setMutuelleValue, trackWrite],
   )
 
   const deleteAppointment = useCallback(async (appointmentId: number) => {
     try {
+      trackWrite()
       const response = await apiClient.deleteAppointment(appointmentId)
 
       if (response.success) {
@@ -238,7 +274,7 @@ export function useAppointments(selectedDate?: string) {
       console.error("Delete appointment failed:", err)
       return { success: false, message: errorMessage }
     }
-  }, [])
+  }, [trackWrite])
 
   // Appointments can be created from places that don't go through this hook
   // (e.g. the "Planifier un autre RV" / "Nouveau RV" dialogs call apiClient
@@ -301,5 +337,9 @@ export function useAppointments(selectedDate?: string) {
     updateAppointmentStatus,
     toggleMutuelle,
     deleteAppointment,
+    // For writes sent from outside this hook (the completed-appointment modal
+    // edits payement/credit directly through apiClient). Without it, those
+    // writes stay invisible to the guard above and a poll still overwrites them.
+    trackWrite,
   }
 }

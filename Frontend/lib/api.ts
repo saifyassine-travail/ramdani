@@ -567,15 +567,20 @@ class ApiClient {
     })
   }
 
-  async toggleMutuelle(appointmentId: number): Promise<ApiResponse<{ mutuelle: number | boolean }>> {
+  /** `value` makes this idempotent; omitting it flips, as the endpoint
+   *  originally did. Prefer passing the value you want: a flip sent twice
+   *  (because the board showed a stale state) lands back where it started. */
+  async toggleMutuelle(appointmentId: number, value?: boolean): Promise<ApiResponse<{ mutuelle: number | boolean }>> {
     return this.request("/appointments/toggle-mutuelle", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        appointment_id: appointmentId,
-      }),
+      body: JSON.stringify(
+        value === undefined
+          ? { appointment_id: appointmentId }
+          : { appointment_id: appointmentId, mutuelle: value },
+      ),
     })
   }
 
