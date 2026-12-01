@@ -12,6 +12,10 @@ COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
 WORKDIR /var/www
 
+# FPM pool sizing / request ceiling. Copied on its own line so editing it does
+# not invalidate the composer layer below.
+COPY docker/php-fpm-pool.conf /usr/local/etc/php-fpm.d/zz-mediassist.conf
+
 COPY . .
 
 ENV COMPOSER_PROCESS_TIMEOUT=0

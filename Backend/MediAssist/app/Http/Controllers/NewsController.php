@@ -20,6 +20,12 @@ class NewsController extends Controller
 {
     private const CACHE_KEY = 'medical_news_feed_v2';
     private const CACHE_MINUTES = 30;
+    /** Last successful feed, served while a refresh is in flight. */
+    private const LAST_GOOD_KEY = 'medical_news_feed_v2:last_good';
+    /** Held by the single request allowed to talk to the public sites. */
+    private const REFRESH_LOCK_KEY = 'medical_news_feed_v2:refreshing';
+    /** Longer than a full fetch (measured ~77s) so the lock cannot expire mid-run. */
+    private const REFRESH_LOCK_SECONDS = 150;
     private const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
         . '(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
     /** Nombre max d'articles dont on va chercher l'image sur la page source. */
@@ -101,11 +107,64 @@ class NewsController extends Controller
 
     public function index(Request $request)
     {
-        if ($request->boolean('refresh')) {
-            Cache::forget(self::CACHE_KEY);
+        $fresh = Cache::get(self::CACHE_KEY);
+
+        if ($fresh && !$request->boolean('refresh')) {
+            return response()->json(['success' => true, 'stale' => false] + $fresh);
         }
 
-        $payload = Cache::remember(self::CACHE_KEY, now()->addMinutes(self::CACHE_MINUTES), function () {
+        // Only ONE request at a time is allowed to go out to the 8 public sites.
+        // Measured end to end at 77s (8 sources fetched one after another, each
+        // with its own timeout, plus per-article image enrichment), and PHP-FPM
+        // has a small worker pool: before this, every visitor who arrived after
+        // the 30-minute cache expired started their own 77s fetch and held a
+        // worker for it, so a few of them starved the pool and the whole
+        // application crawled. ?refresh=true made that reachable on demand.
+        //
+        // Everyone who does not get the lock is served the last good feed
+        // immediately. News is reference reading: minutes-old copy now beats a
+        // current one that freezes the clinic's board.
+        $lock = Cache::lock(self::REFRESH_LOCK_KEY, self::REFRESH_LOCK_SECONDS);
+
+        if (!$lock->get()) {
+            $lastGood = Cache::get(self::LAST_GOOD_KEY);
+
+            if ($lastGood) {
+                return response()->json(['success' => true, 'stale' => true] + $lastGood);
+            }
+
+            // Nothing cached at all and a refresh is already running: say so
+            // instead of queueing behind it.
+            return response()->json([
+                'success' => true,
+                'stale' => true,
+                'items' => [],
+                'sources' => [],
+                'fetched_at' => null,
+                'message' => 'Actualités en cours de récupération, réessayez dans un instant.',
+            ]);
+        }
+
+        try {
+            $payload = $this->buildFeed();
+            Cache::put(self::CACHE_KEY, $payload, now()->addMinutes(self::CACHE_MINUTES));
+            // Kept far longer than the fresh copy: it is the fallback served to
+            // everyone while a refresh is in flight, so it must outlive it.
+            Cache::put(self::LAST_GOOD_KEY, $payload, now()->addDays(7));
+
+            return response()->json(['success' => true, 'stale' => false] + $payload);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /**
+     * Fetches every source and assembles the feed. Slow by nature (external
+     * sites); callers must ensure only one runs at a time — see index().
+     */
+    private function buildFeed(): array
+    {
+        {
             $items = [];
             $status = [];
 
@@ -143,9 +202,7 @@ class NewsController extends Controller
                 'sources' => $status,
                 'fetched_at' => now()->toIso8601String(),
             ];
-        });
-
-        return response()->json(['success' => true] + $payload);
+        }
     }
 
     // ── HTTP ────────────────────────────────────────────────────────────

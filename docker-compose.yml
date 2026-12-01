@@ -9,6 +9,11 @@ services:
     volumes:
       - ./Backend/MediAssist:/var/www
       - /var/www/vendor
+      # Same file the Dockerfile COPYs, mounted as well so the pool sizing can
+      # be changed and applied with a container restart instead of an image
+      # rebuild — which matters on a machine that is in clinical use and was
+      # not always able to reach Docker Hub.
+      - ./Backend/MediAssist/docker/php-fpm-pool.conf:/usr/local/etc/php-fpm.d/zz-mediassist.conf:ro
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:

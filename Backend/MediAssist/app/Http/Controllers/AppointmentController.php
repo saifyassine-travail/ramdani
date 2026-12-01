@@ -10,6 +10,7 @@ use App\Models\AppNotification;
 use App\Models\CaseDescription;
 use App\Models\Medicament;
 use App\Models\Patient;
+use App\Services\ActivityLogger;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -252,10 +253,12 @@ class AppointmentController extends Controller
             ]);
 
             $appointment = Appointment::findOrFail($validated['appointment_id']);
+            $previousMutuelle = (bool) $appointment->mutuelle;
             $appointment->mutuelle = array_key_exists('mutuelle', $validated)
                 ? (bool) $validated['mutuelle']
                 : ! $appointment->mutuelle;
             $appointment->save();
+            $this->logFinancialChange($appointment, 'mutuelle', $previousMutuelle, (bool) $appointment->mutuelle);
 
             return response()->json([
                 'success' => true,
@@ -280,6 +283,40 @@ class AppointmentController extends Controller
      * POST /api/appointments/toggle-free-consultation
      * Body: { appointment_id }
      */
+    /**
+     * Audit entry for a change to money on an appointment.
+     *
+     * These endpoints are open to reception (role nurse) because reception is
+     * who records payment here; this trail is what replaces the restriction
+     * that used to stand in for accountability. It records the old and the new
+     * value, so a payment quietly zeroed out is visible afterwards rather than
+     * merely prevented. A no-op write (the same value sent again, which the
+     * save dialog now does deliberately) is not logged — it would bury the
+     * real changes.
+     */
+    private function logFinancialChange(Appointment $appointment, string $field, $old, $new): void
+    {
+        if ((string) $old === (string) $new) {
+            return;
+        }
+
+        $format = static fn ($v) => is_bool($v) || $v === null
+            ? var_export($v, true)
+            : (string) $v;
+
+        ActivityLogger::log(
+            'appointment.' . $field . '_changed',
+            sprintf(
+                'RV #%d — %s : %s -> %s',
+                $appointment->ID_RV,
+                $field,
+                $format($old),
+                $format($new),
+            ),
+            $appointment,
+        );
+    }
+
     public function toggleFreeConsultation(Request $request)
     {
         try {
@@ -288,6 +325,7 @@ class AppointmentController extends Controller
             ]);
 
             $appointment = Appointment::findOrFail($validated['appointment_id']);
+            $previousFree = (bool) $appointment->is_free_consultation;
             $appointment->is_free_consultation = ! $appointment->is_free_consultation;
 
             if ($appointment->is_free_consultation) {
@@ -305,6 +343,15 @@ class AppointmentController extends Controller
             }
 
             $appointment->save();
+            // Waiving a fee moves money, so it is audited like the others, and
+            // the resulting amount is named explicitly: "free" alone would not
+            // show that a 300 DH consultation became 0.
+            $this->logFinancialChange(
+                $appointment,
+                'consultation_gratuite',
+                $previousFree ? 'oui' : 'non',
+                ($appointment->is_free_consultation ? 'oui' : 'non') . ' (payement ' . $appointment->payement . ')',
+            );
 
             return response()->json([
                 'success' => true,
@@ -596,13 +643,15 @@ if (!empty($caseData)) {
             ]);
 
             $appointment = Appointment::findOrFail($validated['appointment_id']);
+            $previousPrice = $appointment->payement;
             $appointment->payement = $validated['price'];
-            
+
             if (array_key_exists('medical_acts', $validated)) {
                 $appointment->medical_acts = $validated['medical_acts'];
             }
 
             $appointment->save();
+            $this->logFinancialChange($appointment, 'payement', $previousPrice, $appointment->payement);
             
             // Clear statistics cache
             \Illuminate\Support\Facades\Cache::forget('dashboard_stats_v1');
@@ -718,8 +767,10 @@ if (!empty($caseData)) {
         ]);
 
         $appointment = Appointment::with('patient')->findOrFail($validated['id_appointment']);
+        $previousCredit = $appointment->credit;
         $appointment->credit = $validated['credit'];
         $appointment->save();
+        $this->logFinancialChange($appointment, 'credit', $previousCredit, $appointment->credit);
 
         // Notify when the patient still owes money so the debt isn't forgotten.
         if ((float) $validated['credit'] > 0) {

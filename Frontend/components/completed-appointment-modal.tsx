@@ -99,8 +99,13 @@ export default function CompletedAppointmentModal({
       await persistChanges()
       onSaved?.("Rendez-vous mis à jour")
       onOpenChange(false)
-    } catch {
-      onSaved?.("Erreur lors de la mise à jour")
+    } catch (e) {
+      // The server's own reason, not a generic line. A refused price edit says
+      // "Accès réservé..." — staff were reading "Erreur lors de la mise à
+      // jour", assuming a glitch, and retrying something that could not work.
+      // The dialog also STAYS OPEN on failure, so the amount they typed is
+      // still there instead of being discarded along with the message.
+      onSaved?.(e instanceof Error && e.message ? `Erreur : ${e.message}` : "Erreur lors de la mise à jour")
     } finally {
       setSaving(false)
     }
@@ -116,14 +121,21 @@ export default function CompletedAppointmentModal({
     setPlanning(true)
     try {
       await persistChanges()
-      onSaved?.("Rendez-vous mis à jour")
-    } catch {
-      onSaved?.("Erreur lors de la mise à jour")
-    } finally {
+    } catch (e) {
+      // Reported as: edit the payment, go on to plan the next appointment, come
+      // back and the amount is gone. The hand-off used to sit in `finally`, so
+      // it ran even when the save had failed — the staff were carried into the
+      // next screen with a generic error behind them and no reason to doubt the
+      // amount had been recorded. A failed save now keeps this dialog open with
+      // the typed amount still in it, and goes nowhere.
+      onSaved?.(e instanceof Error && e.message ? `Erreur : ${e.message}` : "Erreur lors de la mise à jour")
       setPlanning(false)
-      onOpenChange(false)
-      onPlanAnother?.()
+      return
     }
+    onSaved?.("Rendez-vous mis à jour")
+    setPlanning(false)
+    onOpenChange(false)
+    onPlanAnother?.()
   }
 
   return (

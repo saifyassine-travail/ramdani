@@ -32,14 +32,23 @@ Route::middleware(['api', 'auth:sanctum'])->group(function () {
         Route::post('/reorder', [AppointmentController::class, 'reorder']);
         Route::post('/toggle-mutuelle', [AppointmentController::class, 'toggleMutuelle']);
         // OWASP A04: financial actions were auth:sanctum only — any staff
-        // role (incl. receptionist) could set an arbitrary price or zero
-        // out a due payment. Restricted to the roles who actually decide
-        // pricing; update-status stays open to all staff (queue management).
-        Route::post('/toggle-free-consultation', [AppointmentController::class, 'toggleFreeConsultation'])->middleware('role:admin,doctor');
+        // role could set an arbitrary price or zero out a due payment.
+        //
+        // 'nurse' is included because in this practice reception records the
+        // payment: excluding it did not protect anything, it just made the
+        // work impossible. The server refused 76 price edits from one nurse
+        // over three days (activity_logs, security.access_denied) and the UI
+        // reported a generic error, so the amounts were simply lost and the
+        // staff retried. The accountability that restriction was meant to
+        // provide now comes from the audit entry each of these endpoints
+        // writes (old value -> new value, who, when) — see
+        // AppointmentController::logFinancialChange. update-status stays open
+        // to all staff (queue management).
+        Route::post('/toggle-free-consultation', [AppointmentController::class, 'toggleFreeConsultation'])->middleware('role:admin,doctor,nurse');
         Route::put('/{id}/details', [AppointmentController::class, 'editAppointmentDetails']);
         Route::get('/{id}/last-info', [AppointmentController::class, 'getLastAppointmentInfo']);
-        Route::post('/update-price', [AppointmentController::class, 'updatePrice'])->middleware('role:admin,doctor');
-        Route::post('/update-credit', [AppointmentController::class, 'updateCredit'])->middleware('role:admin,doctor');
+        Route::post('/update-price', [AppointmentController::class, 'updatePrice'])->middleware('role:admin,doctor,nurse');
+        Route::post('/update-credit', [AppointmentController::class, 'updateCredit'])->middleware('role:admin,doctor,nurse');
         Route::get('/{id}/edit-data', [AppointmentController::class, 'showEditData']);
         Route::get('/search-medicaments', [AppointmentController::class, 'searchMedicaments']);
         Route::get('/search-analyses', [AppointmentController::class, 'searchAnalyses']);
