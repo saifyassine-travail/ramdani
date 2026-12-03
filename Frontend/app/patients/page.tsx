@@ -22,6 +22,10 @@ type SortField = "first_name" | "birth_day" | "last_appointment_date"
 
 const BLOOD_TYPES = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"]
 
+// Mirrors PatientController::SEARCH_RESULT_LIMIT. Only used to tell the user
+// the list was cut — the server is what enforces it.
+const SEARCH_RESULT_LIMIT = 60
+
 export default function PatientsPage() {
   const router = useRouter()
   const { toast } = useToast()
@@ -686,6 +690,16 @@ export default function PatientsPage() {
                 </tbody>
               </table>
             </div>
+
+            {/* The search endpoint caps its reply (PatientController::SEARCH_RESULT_LIMIT).
+                Say so, instead of letting a capped list read as the full answer —
+                a very short term matches thousands of patients. */}
+            {debouncedSearchTerm && patients.length >= SEARCH_RESULT_LIMIT && (
+              <div className="px-6 py-3 border-t border-amber-200 bg-amber-50 text-sm text-amber-800">
+                Les {SEARCH_RESULT_LIMIT} premiers résultats sont affichés. Ajoutez des lettres,
+                un numéro de téléphone ou une CIN pour affiner la recherche.
+              </div>
+            )}
 
             {!debouncedSearchTerm && totalPages > 1 && (
               <div className="px-6 py-4 border-t border-gray-200 bg-gray-50">

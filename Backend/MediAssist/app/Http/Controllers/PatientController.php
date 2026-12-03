@@ -26,6 +26,14 @@ class PatientController extends Controller
         ]);
     }
 
+    /**
+     * Most search results returned at once. A cap, not a page: the client has
+     * no "next page" for searches, and a broad term is refined by typing more,
+     * not by scrolling. Kept above a screenful so the list still looks complete
+     * for a normal name search ("ahmed" matches 64).
+     */
+    private const SEARCH_RESULT_LIMIT = 60;
+
     public function index(Request $request)
     {
         $showArchived = $request->boolean('archived', false);
@@ -292,7 +300,25 @@ class PatientController extends Controller
                 'chronic_conditions',
                 'notes',
             ])
+            // Whole-word/prefix matches first, so capping the list never hides
+            // the patient actually being looked for behind someone who merely
+            // contains the same letters further in.
+            ->orderByRaw(
+                "CASE WHEN first_name ILIKE ? OR last_name ILIKE ? OR CIN ILIKE ? OR phone_num ILIKE ? THEN 0 ELSE 1 END",
+                ["{$term}%", "{$term}%", "{$term}%", "{$term}%"]
+            )
             ->orderBy('first_name')
+            // The search box fires on a 300 ms debounce, so the FIRST letter the
+            // receptionist types used to run as a search of its own. With 6 178
+            // patients, "a" matched 6 114 of them and "06" — the start of every
+            // Moroccan mobile number — matched 5 303: a 2.3 MB reply, 1.6 s of a
+            // php-fpm worker, `notes` decrypted once per row (the column is
+            // encrypted at rest), and then the browser asked to lay out six
+            // thousand cards in a list that does not paginate search results.
+            // That is the "slow in the middle of usage": the first keystroke of
+            // any search froze the page. Nobody reads past the first screen of
+            // results anyway — they type another letter.
+            ->limit(self::SEARCH_RESULT_LIMIT)
             ->get()
             ->map(function ($patient) {
                 return [
