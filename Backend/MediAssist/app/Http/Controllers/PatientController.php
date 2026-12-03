@@ -303,8 +303,11 @@ class PatientController extends Controller
             // Whole-word/prefix matches first, so capping the list never hides
             // the patient actually being looked for behind someone who merely
             // contains the same letters further in.
+            // "CIN" stays quoted: Postgres folds an unquoted identifier to
+            // lower case, and the column is upper case, so a bare CIN here is
+            // an undefined-column error at runtime.
             ->orderByRaw(
-                "CASE WHEN first_name ILIKE ? OR last_name ILIKE ? OR CIN ILIKE ? OR phone_num ILIKE ? THEN 0 ELSE 1 END",
+                'CASE WHEN first_name ILIKE ? OR last_name ILIKE ? OR "CIN" ILIKE ? OR phone_num ILIKE ? THEN 0 ELSE 1 END',
                 ["{$term}%", "{$term}%", "{$term}%", "{$term}%"]
             )
             ->orderBy('first_name')
