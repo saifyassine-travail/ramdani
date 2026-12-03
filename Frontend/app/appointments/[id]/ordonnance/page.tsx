@@ -42,10 +42,10 @@ import {
   resolveDoseUnit,
   printableDuration,
   getMedicationHTML as formatMedicationHTML,
+  escapeHtml,
   type MedDose,
 } from "../../../../lib/ordonnance-format"
 import OrdonnancePrintPreview from "../../../../components/ordonnance-print-preview"
-import { printableDuration } from "../../../../lib/ordonnance-format"
 
 interface MedicationForm {
   ID_Medicament: number | string

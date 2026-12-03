@@ -64,7 +64,7 @@ import {
   resolveDoseUnit,
   printableDuration,
   getMedicationHTML as formatMedicationHTML,
-  printableDuration,
+  escapeHtml,
 } from "../../../lib/ordonnance-format"
 
 interface MedicationForm {
@@ -117,6 +117,13 @@ interface LastAppointmentData {
 // All posology parsing and ordonnance formatting lives in lib/ordonnance-format,
 // shared with the standalone ordonnance page and the patient-file quick print.
 // This page used to carry its own copy, which drifted from the others.
+/**
+ * Une ligne d'ordonnance encore vide — celle qui attend le médicament suivant
+ * — ne doit ni s'imprimer ni s'enregistrer.
+ */
+const isFilledMed = (m: MedicationForm): boolean =>
+  Boolean(m.ID_Medicament) || Boolean((m.name || "").trim())
+
 function getMedicationHTML(med: MedicationForm, index: number): string {
   return formatMedicationHTML(med, index)
 }

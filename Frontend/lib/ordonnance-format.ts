@@ -277,7 +277,12 @@ export function printableDuration(duree: string | number | null | undefined): st
   return s
 }
 
-function escapeHtml(s: string): string {
+/**
+ * Exported because the appointment and ordonnance pages build print HTML of
+ * their own (patient name, header fields) and need the same escaping. They
+ * each used to carry a private copy.
+ */
+export function escapeHtml(s: string): string {
   return s
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
