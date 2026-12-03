@@ -71,11 +71,9 @@ class PatientController extends Controller
 
         if ($request->has('mutuelle')) {
             if ($request->boolean('mutuelle')) {
-                $query->whereNotNull('mutuelle')->where('mutuelle', '!=', '');
+                $query->whereNot(fn ($q) => $q->withoutMutuelle());
             } else {
-                $query->where(function ($q) {
-                    $q->whereNull('mutuelle')->orWhere('mutuelle', '');
-                });
+                $query->where(fn ($q) => $q->withoutMutuelle());
             }
         }
 

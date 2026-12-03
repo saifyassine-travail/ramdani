@@ -17,6 +17,15 @@ import { Search, Archive, Eye, Edit, Undo, Plus, User, Phone, FileText, AlertCir
 import { formatGlobalDate } from "@/lib/format-date"
 import { formatName } from "@/lib/utils"
 import { isMinor } from "@/lib/age"
+import {
+  MUTUELLE_NONE,
+  MUTUELLE_OTHER,
+  MUTUELLE_OPTIONS,
+  MUTUELLE_OTHER_OPTIONS,
+  mutuelleDisplay,
+  mutuelleToForm,
+  mutuelleToStored,
+} from "@/lib/mutuelle"
 
 type SortField = "first_name" | "birth_day" | "last_appointment_date"
 
@@ -624,7 +633,8 @@ export default function PatientsPage() {
                                         <span className="font-medium">Email:</span> {patient.email || "N/A"}
                                       </p>
                                       <p>
-                                        <span className="font-medium">Mutuelle:</span> {patient.mutuelle || "Aucune"}
+                                        <span className="font-medium">Mutuelle:</span>{" "}
+                                        {mutuelleDisplay(patient.mutuelle) || "Aucune"}
                                       </p>
                                     </div>
                                   </div>
@@ -843,8 +853,8 @@ function PatientForm({
     guardian_relation: initialData?.guardian_relation || "father",
     phone_num: initialData?.phone_num || "",
     email: initialData?.email || "",
-    mutuelle: initialData?.mutuelle || "",
-    autre_mutuelle: initialData?.autre_mutuelle || "",
+    mutuelle: mutuelleToForm(initialData?.mutuelle).mutuelle,
+    autre_mutuelle: mutuelleToForm(initialData?.mutuelle).autre_mutuelle,
     allergies: initialData?.allergies || "",
     chronic_conditions: initialData?.chronic_conditions || "",
 
@@ -947,7 +957,7 @@ function PatientForm({
 
     const submitData = {
       ...formData,
-      mutuelle: formData.mutuelle === "AUTRE" ? formData.autre_mutuelle : formData.mutuelle,
+      mutuelle: mutuelleToStored(formData.mutuelle, formData.autre_mutuelle),
     }
     onSubmit(submitData)
   }
@@ -1141,15 +1151,16 @@ function PatientForm({
               <SelectValue placeholder="Aucune" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="NONE">Aucune</SelectItem>
-              <SelectItem value="CNSS">CNSS</SelectItem>
-              <SelectItem value="CNOPS">CNOPS</SelectItem>
-              <SelectItem value="FAR">FAR</SelectItem>
-              <SelectItem value="ONE">ONE</SelectItem>
-              <SelectItem value="AUTRE">AUTRE</SelectItem>
+              <SelectItem value={MUTUELLE_NONE}>Aucune</SelectItem>
+              {MUTUELLE_OPTIONS.map((o) => (
+                <SelectItem key={o.value} value={o.value}>
+                  {o.label}
+                </SelectItem>
+              ))}
+              <SelectItem value={MUTUELLE_OTHER}>AUTRE</SelectItem>
             </SelectContent>
           </Select>
-          {formData.mutuelle === "AUTRE" && (
+          {formData.mutuelle === MUTUELLE_OTHER && (
             <div className="mt-2">
               <Label htmlFor="autre_mutuelle">Sélectionner l'assurance</Label>
               <Select
@@ -1160,16 +1171,11 @@ function PatientForm({
                   <SelectValue placeholder="Choisir une assurance" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="AXA">AXA</SelectItem>
-                  <SelectItem value="RMA">RMA</SelectItem>
-                  <SelectItem value="CHIM">CHIM</SelectItem>
-                  <SelectItem value="MASS">MASS</SelectItem>
-                  <SelectItem value="BP">BP</SelectItem>
-                  <SelectItem value="WAFA">WAFA</SelectItem>
-                  <SelectItem value="SAHAM">SAHAM</SelectItem>
-                  <SelectItem value="ATAL">ATAL</SelectItem>
-                  <SelectItem value="MGB">MGB</SelectItem>
-                  <SelectItem value="AUTRE">AUTRE</SelectItem>
+                  {MUTUELLE_OTHER_OPTIONS.map((o) => (
+                    <SelectItem key={o.value} value={o.value}>
+                      {o.label}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>

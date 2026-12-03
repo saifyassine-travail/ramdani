@@ -20,6 +20,15 @@ import PatientSummaryCard, { type PatientSummaryCardHandle } from "@/components/
 import { formatGlobalDate } from "@/lib/format-date"
 import { formatName } from "@/lib/utils"
 import { isMinor } from "@/lib/age"
+import {
+  MUTUELLE_NONE,
+  MUTUELLE_OTHER,
+  MUTUELLE_OPTIONS,
+  MUTUELLE_OTHER_OPTIONS,
+  mutuelleDisplay,
+  mutuelleToForm,
+  mutuelleToStored,
+} from "@/lib/mutuelle"
 import { useAuth } from "@/hooks/use-auth"
 import FacturePrintPreview from "@/components/facture-print-preview"
 import CertificatePrintPreview from "@/components/certificate-print-preview"
@@ -1018,10 +1027,10 @@ export default function PatientDetailsPage() {
                   <span className="text-sm text-gray-600">
                     {patient.gender === "Female" ? "Femme" : "Homme"}, {calculateAge(patient.birth_day)}
                   </span>
-                  {patient.mutuelle && (
+                  {mutuelleDisplay(patient.mutuelle) && (
                     <Badge variant="secondary" className="bg-blue-100 text-blue-800">
                       <Shield className="h-3 w-3 mr-1" />
-                      {patient.mutuelle}
+                      {mutuelleDisplay(patient.mutuelle)}
                     </Badge>
                   )}
                   {patient.blood_type && (
@@ -1749,7 +1758,11 @@ function PatientForm({
     guardian_relation: initialData?.guardian_relation || "father",
     phone_num: initialData?.phone_num || "",
     email: initialData?.email || "",
-    mutuelle: initialData?.mutuelle || "none",
+    // Derived, not taken raw: a patient stored as "AXA" or "FAR" used to open
+    // this modal with an empty mutuelle box, because neither was a top-level
+    // option. mutuelleToForm maps the stored value onto the two selects.
+    mutuelle: mutuelleToForm(initialData?.mutuelle).mutuelle,
+    autre_mutuelle: mutuelleToForm(initialData?.mutuelle).autre_mutuelle,
     allergies: initialData?.allergies || "",
     chronic_conditions: initialData?.chronic_conditions || "",
     notes: initialData?.notes || "",
@@ -1762,7 +1775,7 @@ function PatientForm({
     e.preventDefault()
     const submitData = {
       ...formData,
-      mutuelle: formData.mutuelle === "none" ? "" : formData.mutuelle,
+      mutuelle: mutuelleToStored(formData.mutuelle, formData.autre_mutuelle),
     }
     onSubmit(submitData)
   }
@@ -1882,12 +1895,44 @@ function PatientForm({
               <SelectValue placeholder="Aucune" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="none">Aucune</SelectItem>
-              <SelectItem value="CNSS">CNSS</SelectItem>
-              <SelectItem value="CNOPS">CNOPS</SelectItem>
-              <SelectItem value="Autre">Autre</SelectItem>
+              <SelectItem value={MUTUELLE_NONE}>Aucune</SelectItem>
+              {MUTUELLE_OPTIONS.map((o) => (
+                <SelectItem key={o.value} value={o.value}>
+                  {o.label}
+                </SelectItem>
+              ))}
+              <SelectItem value={MUTUELLE_OTHER}>AUTRE</SelectItem>
             </SelectContent>
           </Select>
+          {formData.mutuelle === MUTUELLE_OTHER && (
+            <div className="mt-2">
+              <Label htmlFor="autre_mutuelle">Sélectionner l'assurance</Label>
+              <Select
+                value={formData.autre_mutuelle || ""}
+                onValueChange={(value) => handleChange("autre_mutuelle", value)}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Choisir une assurance" />
+                </SelectTrigger>
+                <SelectContent>
+                  {MUTUELLE_OTHER_OPTIONS.map((o) => (
+                    <SelectItem key={o.value} value={o.value}>
+                      {o.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {/* An insurer recorded before the list existed would otherwise be
+                  invisible here and lost on save. */}
+              {formData.autre_mutuelle &&
+                !MUTUELLE_OTHER_OPTIONS.some((o) => o.value === formData.autre_mutuelle) && (
+                  <p className="mt-1 text-xs text-amber-700">
+                    Assurance enregistrée : « {formData.autre_mutuelle} ». Choisissez-en une dans la
+                    liste pour la remplacer.
+                  </p>
+                )}
+            </div>
+          )}
         </div>
 
         <div className="col-span-2">

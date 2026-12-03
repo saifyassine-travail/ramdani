@@ -22,6 +22,13 @@ import { useCalendar } from "@/hooks/use-calendar"
 import { formatGlobalDate } from "@/lib/format-date"
 import { formatName } from "@/lib/utils"
 import { isMinor } from "@/lib/age"
+import {
+  MUTUELLE_NONE,
+  MUTUELLE_OTHER,
+  MUTUELLE_OPTIONS,
+  MUTUELLE_OTHER_OPTIONS,
+  mutuelleToStored,
+} from "@/lib/mutuelle"
 
 const Calendar = () => (
   <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -143,7 +150,7 @@ const MedicalHeader = () => {
     guardian_relation: "father",
     phone_num: "",
     email: "",
-    mutuelle: "",
+    mutuelle: MUTUELLE_NONE,
     autre_mutuelle: "",
     allergies: "",
     chronic_conditions: "",
@@ -244,7 +251,15 @@ const MedicalHeader = () => {
     }
 
     try {
-      const response = await apiClient.createPatient(patientFormData)
+      const { autre_mutuelle, ...patientPayload } = patientFormData
+      const response = await apiClient.createPatient({
+        ...patientPayload,
+        mutuelle: mutuelleToStored(patientFormData.mutuelle, autre_mutuelle),
+        // useState infers `gender` as plain string from its "Female" default,
+        // which does not satisfy the API's "Male" | "Female". The radio group
+        // can only produce those two values.
+        gender: patientFormData.gender as "Male" | "Female",
+      })
 
       if (response.success) {
         toast({
@@ -262,7 +277,7 @@ const MedicalHeader = () => {
           guardian_relation: "father",
           phone_num: "",
           email: "",
-          mutuelle: "",
+          mutuelle: MUTUELLE_NONE,
           autre_mutuelle: "",
           allergies: "",
           chronic_conditions: "",
@@ -896,15 +911,16 @@ const MedicalHeader = () => {
                             <SelectValue placeholder="Sélectionner une mutuelle" />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="Aucun">Aucun</SelectItem>
-                            <SelectItem value="CNSS">CNSS</SelectItem>
-                            <SelectItem value="CNOPS">CNOPS</SelectItem>
-                            <SelectItem value="FAR">FAR</SelectItem>
-                            <SelectItem value="ONE">ONE</SelectItem>
-                            <SelectItem value="AUTRE">AUTRE</SelectItem>
+                            <SelectItem value={MUTUELLE_NONE}>Aucune</SelectItem>
+                            {MUTUELLE_OPTIONS.map((o) => (
+                              <SelectItem key={o.value} value={o.value}>
+                                {o.label}
+                              </SelectItem>
+                            ))}
+                            <SelectItem value={MUTUELLE_OTHER}>AUTRE</SelectItem>
                           </SelectContent>
                         </Select>
-                        {patientFormData.mutuelle === "AUTRE" && (
+                        {patientFormData.mutuelle === MUTUELLE_OTHER && (
                           <div className="mt-2">
                             <Label htmlFor="autre_mutuelle" className="text-gray-700">
                               Sélectionner l'assurance
@@ -919,15 +935,11 @@ const MedicalHeader = () => {
                                 <SelectValue placeholder="Choisir une assurance" />
                               </SelectTrigger>
                               <SelectContent>
-                                <SelectItem value="AXA">AXA</SelectItem>
-                                <SelectItem value="RMA">RMA</SelectItem>
-                                <SelectItem value="CHIM">CHIM</SelectItem>
-                                <SelectItem value="MASS">MASS</SelectItem>
-                                <SelectItem value="BP">BP</SelectItem>
-                                <SelectItem value="WAFA">WAFA</SelectItem>
-                                <SelectItem value="SAHAM">SAHAM</SelectItem>
-                                <SelectItem value="ATAL">ATAL</SelectItem>
-                                <SelectItem value="MGB">MGB</SelectItem>
+                                {MUTUELLE_OTHER_OPTIONS.map((o) => (
+                                  <SelectItem key={o.value} value={o.value}>
+                                    {o.label}
+                                  </SelectItem>
+                                ))}
                               </SelectContent>
                             </Select>
                           </div>

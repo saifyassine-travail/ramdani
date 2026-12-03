@@ -89,4 +89,24 @@ public function summaries()
 {
     return $this->hasMany(PatientSummary::class, 'ID_patient', 'ID_patient');
 }
+
+/**
+ * "No health insurance" — kept here so the list filter and any future caller
+ * agree on it.
+ *
+ * NULL and '' are the honest empties. The text values are sentinels that three
+ * patient forms used to write into the column as if they were insurer names;
+ * the live data still holds 1409 'Aucun' and 9 'NONE' rows. Without them the
+ * "Avec mutuelle" filter reported 1418 uninsured patients as insured.
+ *
+ * 'AUTRE' is deliberately absent: it means "another insurer, name not
+ * recorded", so those 109 patients do have insurance.
+ */
+public function scopeWithoutMutuelle(\Illuminate\Database\Eloquent\Builder $query): \Illuminate\Database\Eloquent\Builder
+{
+    return $query->where(function ($q) {
+        $q->whereNull('mutuelle')
+            ->orWhereRaw("lower(trim(mutuelle)) in ('', 'none', 'aucun', 'aucune', 'null', '-')");
+    });
+}
 }
