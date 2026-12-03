@@ -57,10 +57,19 @@ class Patient extends Model
     {
         return $this->hasMany(Certificate::class, 'ID_patient');
     }
+    /**
+     * The patient's most recent actual visit.
+     *
+     * A slot they never turned up for is not a visit, so it must not become the
+     * answer to "Dernière Visite". It also has to agree with the visit list in
+     * the patient file (PatientController::show), which hides those rows — a
+     * date shown above a table that does not contain it reads as a bug.
+     */
     public function lastAppointment()
 {
     return $this->hasOne(Appointment::class, 'ID_patient', 'ID_patient')
         ->where('appointment_date', '<=', now())
+        ->whereNot(fn ($q) => $q->patientDidNotCome())
         ->latest('appointment_date');
 }
 

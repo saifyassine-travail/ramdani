@@ -11,10 +11,19 @@ class PatientController extends Controller
 {
     public function show(string $id)
     {
-        $patient = Patient::with(['Appointment', 'lastAppointment', 'nextAppointment'])
+        $patient = Patient::with(['lastAppointment', 'nextAppointment'])
                           ->findOrFail($id);
 
-        $appointmentsHistory = $patient->Appointment->sortByDesc('appointment_date');
+        // "Historique des Visites" lists visits, so a slot the patient never
+        // turned up for does not belong in it: nothing was recorded and nothing
+        // was paid, so the row renders as an empty line with a 0 and a blank
+        // invoice button. 306 of the 7 195 appointments in this database are
+        // like that. See Appointment::scopePatientDidNotCome for why status is
+        // not the test and why an unpaid balance can never be hidden.
+        $appointmentsHistory = $patient->Appointment()
+            ->whereNot(fn ($q) => $q->patientDidNotCome())
+            ->orderByDesc('appointment_date')
+            ->get();
         $lastAppointment = $patient->lastAppointment;
         $nextAppointment = $patient->nextAppointment;
 

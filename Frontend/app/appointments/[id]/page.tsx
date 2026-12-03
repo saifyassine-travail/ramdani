@@ -2819,9 +2819,23 @@ export default function AppointmentDetailsPage() {
                     <p className="text-xs text-gray-500 ml-8">{lastAppointment.date}</p>
                   </CardHeader>
                   <CardContent className="p-4">
+                    {/* The vital signs and the custom measures count as data.
+                        This test used to look only at the case description,
+                        the medicines and the analyses, so a visit that recorded
+                        a weight, a pulse, a tension and a glycémie printed
+                        "Aucune donnée disponible." — and because this is a
+                        ternary, the block that would have displayed them never
+                        rendered. The data was there and the panel denied it. */}
                     {!lastAppointment.case_description &&
                       (!lastAppointment.medicaments || lastAppointment.medicaments.length === 0) &&
-                      (!lastAppointment.analyses || lastAppointment.analyses.length === 0) ? (
+                      (!lastAppointment.analyses || lastAppointment.analyses.length === 0) &&
+                      !lastAppointment.tall &&
+                      !lastAppointment.weight &&
+                      !lastAppointment.temperature &&
+                      !lastAppointment.pulse &&
+                      !lastAppointment.blood_pressure &&
+                      (!lastAppointment.custom_measures_values ||
+                        Object.keys(lastAppointment.custom_measures_values).length === 0) ? (
                       <div className="text-center py-8 text-gray-500">
                         <p className="text-sm">Aucune donnée disponible.</p>
                       </div>

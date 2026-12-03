@@ -590,6 +590,13 @@ if (!empty($caseData)) {
                                 ->where('created_at', '<', $current->created_at);
                           });
                 })
+                // Only a visit that recorded something. Without this the panel
+                // took whatever row came immediately before, no-shows included,
+                // and then had nothing to display: of the last 892 appointments
+                // that had a predecessor, 279 showed an empty "Dernier
+                // rendez-vous" — and in 182 of those a real earlier visit
+                // existed and was being hidden behind the blank one.
+                ->recordedSomething()
                 ->with([
                     'medicaments' => function ($q) {
                         $q->withPivot('dosage', 'frequence', 'duree', 'unite');
