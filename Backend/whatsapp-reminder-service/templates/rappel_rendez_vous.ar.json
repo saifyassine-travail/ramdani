@@ -1,0 +1,19 @@
+{
+  "name": "rappel_rendez_vous",
+  "language": "ar",
+  "category": "UTILITY",
+  "components": [
+    {
+      "type": "BODY",
+      "text": "مرحبا {{1}}،\n\nنذكركم بموعدكم المقرر يوم {{2}} في العيادة.\n\nنرجو التواصل معنا في حال رغبتم في تأجيله.",
+      "example": {
+        "body_text": [
+          [
+            "Fatima",
+            "13/09/2026"
+          ]
+        ]
+      }
+    }
+  ]
+}

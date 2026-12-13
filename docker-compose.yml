@@ -98,6 +98,10 @@ services:
       WHATSAPP_PHONE_NUMBER_ID: "${WHATSAPP_PHONE_NUMBER_ID:-}"
       WHATSAPP_TEMPLATE_NAME: "${WHATSAPP_TEMPLATE_NAME:-rappel_rendez_vous}"
       WHATSAPP_TEMPLATE_LANG: "${WHATSAPP_TEMPLATE_LANG:-fr}"
+      # Needed to read a template's review status and to submit a new wording.
+      # Optional: left empty, the service discovers it from the token's own
+      # granular scopes (/debug_token), so Settings works without it.
+      WHATSAPP_WABA_ID: "${WHATSAPP_WABA_ID:-}"
       # Kill switch for the daily poller (see reminders/apps.py). "true" keeps
       # the service running and queryable but sends nothing: used to hold
       # reminders while a replacement template is still PENDING Meta review,

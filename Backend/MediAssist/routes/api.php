@@ -253,6 +253,24 @@ Route::prefix('settings')->middleware('auth:sanctum')->group(function () {
     });
 });
 
+// WHATSAPP REMINDER (Settings -> Rappels WhatsApp)
+// Clinic-wide, not per-user, so it sits outside the /settings group that keys
+// everything on the signed-in user. Reading is open to any authenticated user
+// (the dashboard shows whether reminders are live); changing it, and anything
+// that talks to Meta, needs the "settings" permission.
+Route::prefix('whatsapp-reminder')->middleware('auth:sanctum')->group(function () {
+    Route::get('/', [App\Http\Controllers\WhatsappReminderController::class, 'show']);
+
+    Route::middleware('permission:settings')->group(function () {
+        Route::put('/', [App\Http\Controllers\WhatsappReminderController::class, 'update']);
+        Route::get('/preview', [App\Http\Controllers\WhatsappReminderController::class, 'preview']);
+        // Writes to the clinic's WhatsApp Business Account — throttled because
+        // Meta penalises repeated submissions of the same template.
+        Route::post('/template/submit', [App\Http\Controllers\WhatsappReminderController::class, 'submitTemplate'])
+            ->middleware('throttle:6,60');
+    });
+});
+
 // USER MANAGEMENT (Admin only)
 Route::prefix('users')->middleware(['auth:sanctum', 'role:admin'])->group(function () {
     Route::get('/', [App\Http\Controllers\SettingsController::class, 'getUsers']);

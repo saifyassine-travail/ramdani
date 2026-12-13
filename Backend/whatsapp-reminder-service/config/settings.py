@@ -73,3 +73,34 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# Django's default logging configures handlers only for the "django" logger,
+# so this service's own logger.info() calls went nowhere: the scheduler never
+# announced itself, and — worse for an unattended job — the daily
+# "reminder batch: {...}" summary was invisible. That summary is the only
+# evidence the job ran, so send `reminders` at INFO to stdout, where
+# `docker logs mediassist_whatsapp_reminder` picks it up.
+LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO").upper()
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "standard": {
+            "format": "[{asctime}] {levelname} {name}: {message}",
+            "style": "{",
+        },
+    },
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "formatter": "standard",
+        },
+    },
+    "loggers": {
+        "reminders": {"handlers": ["console"], "level": LOG_LEVEL, "propagate": False},
+        # Only its complaints (missed run, job errors) — not one line per poll.
+        "apscheduler": {"handlers": ["console"], "level": "WARNING", "propagate": False},
+        "django": {"handlers": ["console"], "level": "INFO", "propagate": False},
+    },
+}

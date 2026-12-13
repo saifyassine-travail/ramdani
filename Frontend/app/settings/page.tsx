@@ -18,6 +18,7 @@ import FactureLayoutEditor from "@/components/facture-layout-editor"
 import CertificateLayoutEditor from "@/components/certificate-layout-editor"
 import ActivityLogPanel from "@/components/activity-log-panel"
 import ClosedDaysManager from "@/components/closed-days-manager"
+import WhatsappReminderSettings from "@/components/whatsapp-reminder-settings"
 import { CERTIFICATE_VARIABLES, DEFAULT_CERTIFICATE_TEMPLATE } from "@/lib/certificate-template"
 import { useAuth } from "@/hooks/use-auth"
 
@@ -1112,29 +1113,13 @@ export default function SettingsPage() {
                 </Select>
               </div>
 
-              <div className="space-y-2">
-                <Label>Heure d'envoi du rappel WhatsApp (veille du rendez-vous)</Label>
-                <Select
-                  value={String(settings?.whatsapp_reminder_hour ?? 11)}
-                  onValueChange={(value) => setSettings({ ...settings, whatsapp_reminder_hour: Number(value) })}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {Array.from({ length: 24 }, (_, hour) => (
-                      <SelectItem key={hour} value={String(hour)}>
-                        {String(hour).padStart(2, "0")}:00
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <p className="text-sm text-gray-500">
-                  Les patients dont le rendez-vous est le lendemain reçoivent un rappel WhatsApp à cette heure.
-                </p>
-              </div>
             </CardContent>
           </Card>
+
+          {/* Clinic-wide, loaded separately from the per-user settings above:
+              the reminder is a property of the cabinet, not of whoever is
+              signed in. See the whatsapp_reminder_settings migration. */}
+          <WhatsappReminderSettings canEdit={user?.role === "admin"} />
 
           {/* Display Settings */}
           <Card>

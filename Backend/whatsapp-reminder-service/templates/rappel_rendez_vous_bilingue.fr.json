@@ -1,0 +1,19 @@
+{
+  "name": "rappel_rendez_vous_bilingue",
+  "language": "fr",
+  "category": "UTILITY",
+  "components": [
+    {
+      "type": "BODY",
+      "text": "Rappel de rendez-vous / تذكير بموعد\n\nPatient / المريض(ة) : {{1}}\nDate / التاريخ : {{2}}\nCabinet : Dr Ouafae ELMEHRAOUI / الدكتورة وفاء المهراوي\n\nEn cas d'empêchement, merci de prévenir le cabinet.\nفي حال تعذر الحضور، نرجو إشعار العيادة. شكرا لكم.",
+      "example": {
+        "body_text": [
+          [
+            "Fatima",
+            "13/09/2026"
+          ]
+        ]
+      }
+    }
+  ]
+}

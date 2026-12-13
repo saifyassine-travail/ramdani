@@ -1910,6 +1910,49 @@ class ApiClient {
     return this.request("/settings", {}, true) // always skip cache for settings
   }
 
+  // ── WhatsApp reminder (Settings -> Rappels WhatsApp) ────────────────────
+  // Clinic-wide, so it is not part of /settings (which is per-user).
+
+  /**
+   * Stored settings plus the live state: whether the poller runs, whether the
+   * credentials exist, and what Meta says about the template. `skipTemplate`
+   * avoids the outbound call to Meta when only the stored values are wanted.
+   */
+  async getWhatsappReminder(skipTemplate = false): Promise<ApiResponse<any>> {
+    const qs = skipTemplate ? "?skip_template=1" : ""
+    return this.request(`/whatsapp-reminder${qs}`, {}, true)
+  }
+
+  async updateWhatsappReminder(settings: any): Promise<ApiResponse<any>> {
+    requestCache.delete(`${this.baseURL}/whatsapp-reminder`)
+    requestCache.delete(`${this.baseURL}/whatsapp-reminder?skip_template=1`)
+    return this.request("/whatsapp-reminder", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(settings),
+    })
+  }
+
+  /** Who the next batch would message. Sends nothing. */
+  async previewWhatsappReminder(): Promise<ApiResponse<any>> {
+    return this.request("/whatsapp-reminder/preview", {}, true)
+  }
+
+  /**
+   * Submits the wording to Meta for review. This creates a real template on
+   * the clinic's WhatsApp Business Account and Meta refuses a second
+   * submission of the same name and language, so only call it from an
+   * explicit confirmed action.
+   */
+  async submitWhatsappTemplate(): Promise<ApiResponse<any>> {
+    requestCache.delete(`${this.baseURL}/whatsapp-reminder`)
+    return this.request("/whatsapp-reminder/template/submit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    })
+  }
+
   // Past case-description texts, used as the history source for inline auto-suggest
   async getCaseDescriptionSuggestions(): Promise<ApiResponse<string[]>> {
     const response = await this.request<{ success: boolean; data: string[] }>("/case-descriptions/suggestions")
